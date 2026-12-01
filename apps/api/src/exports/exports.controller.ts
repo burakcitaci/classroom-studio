@@ -1,9 +1,9 @@
 import { BadRequestException, Controller, Get, Header, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
-import { check } from '../http/validation.js';
-import { StudioStore } from '../persistence/studio-store.js';
-import { exportDocx, exportPrint } from './assessment-export.js';
+import { check } from '../http/validation.ts';
+import { StudioStore } from '../persistence/studio-store.ts';
+import { exportDocx, exportPrint } from './assessment-export.ts';
 
 const copySchema = z.enum(['student', 'teacher']);
 const formatSchema = z.enum(['docx', 'print']);

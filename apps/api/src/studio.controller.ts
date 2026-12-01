@@ -1,11 +1,12 @@
 import { BadRequestException, Body, Controller, Get, Header, Inject, Param, Post, ServiceUnavailableException, StreamableFile } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { StudioConfig } from './config/studio-config.js';
-import type { Generator } from './generation/assessment/assessment-schema.js';
-import { ProviderError } from './providers/provider-request.js';
-import { check } from './http/validation.js';
-import { GENERATOR } from './providers/providers.module.js';
+import { StudioConfig } from './config/studio-config.ts';
+import type { Generator } from './generation/generation-provider.ts';
+import { canReviewWithGemini } from './providers/gemini-client.ts';
+import { ProviderError } from './providers/provider-request.ts';
+import { check } from './http/validation.ts';
+import { GENERATOR } from './providers/providers.module.ts';
 
 const sampleSchema = z.enum(['notes', 'exam']);
 const geminiSetup = z.strictObject({
@@ -29,16 +30,7 @@ export class StudioController {
   async connectGemini(@Body() body: unknown) {
     if (this.config.provider !== 'ollama') throw new BadRequestException('Enable Ollama to use Gemini review.');
     const { key, model } = check(geminiSetup, body);
-    const available = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model), {
-      headers: { 'x-goog-api-key': key },
-      redirect: 'error',
-      signal: AbortSignal.timeout(10000),
-    }).then(async response => {
-      if (!response.ok) return false;
-      const metadata = z.object({ supportedGenerationMethods: z.array(z.string()) }).parse(await response.json());
-      return metadata.supportedGenerationMethods.includes('generateContent');
-    }).catch(() => false);
-    if (!available) throw new BadRequestException('Could not connect to Gemini. Check the API key and model ID.');
+    if (!await canReviewWithGemini(key, model)) throw new BadRequestException('Could not connect to Gemini. Check the API key and model ID.');
     this.config.geminiKey = key;
     this.config.geminiModel = model;
     return this.status();

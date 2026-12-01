@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { classroomSchema, classTopicSchema, lessonSchema } from '../../../../libs/contracts/src/index.js';
-import { check } from '../http/validation.js';
-import { ClassroomsService } from './classrooms.service.js';
+import { classroomSchema, classTopicSchema, lessonSchema } from '../../../../libs/contracts/src/index.ts';
+import { check } from '../http/validation.ts';
+import { ClassroomsService } from './classrooms.service.ts';
 
 const archiveSchema = z.strictObject({ archived: z.boolean() });
 

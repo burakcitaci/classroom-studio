@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { initialSettings, normalizeSectionHeading } from '../dist/api/libs/contracts/src/index.js';
-import { retrieve } from '../dist/api/apps/api/src/sources/retrieval.js';
-import { assessmentRequirements, isReferenceBoilerplate, isTaskOnlyPassage } from '../dist/api/apps/api/src/generation/assessment/assessment-quality.js';
-import { draftIssue, validateAssessment, generationParameters } from '../dist/api/apps/api/src/generation/assessment/assessment-schema.js';
-import { qualityOutput } from '../dist/api/apps/api/src/generation/assessment/quality-output.js';
+import { isReferenceBoilerplate, isTaskOnlyPassage, retrieve } from '../dist/api/apps/api/src/sources/retrieval.js';
+import { assessmentRequirements } from '../dist/api/apps/api/src/generation/assessment/assessment-requirements.js';
+import { draftIssue, validateAssessment } from '../dist/api/apps/api/src/generation/assessment/assessment-validation.js';
+import { generationParameters } from '../dist/api/apps/api/src/generation/generation-defaults.js';
+import { abiturTaskSlots } from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
 
 function context() {
@@ -104,7 +105,7 @@ test('keeps a valid Abitur draft after removing copied student instructions in o
 
 test('Abitur task slots and output budget are explicit, without changing ordinary generation limits', () => {
   const { settings } = context();
-  const schema = qualityOutput(settings.brief).schema;
+  const schema = abiturTaskSlots(settings.brief).schema;
   assert.deepEqual(Object.keys(schema.shape.sections.shape), ['area1', 'area2', 'area3']);
   assert.deepEqual(Object.keys(schema.shape.sections.shape.area1.shape.questions.shape), ['task1', 'task2']);
   assert.equal(generationParameters(settings).numPredict, 10000);
@@ -122,7 +123,7 @@ test('AFB prefixes are normalized once even when the model repeats them', () => 
     ...section, title: section.title.split(':')[0] + ': ' + section.title,
     questions: Object.fromEntries(section.questions.map((question, j) => ['task' + (j + 1), question])),
   }])) };
-  assert.equal(qualityOutput(context().settings.brief).project(raw).sections[2].title, 'AFB III: Bewertung');
+  assert.equal(abiturTaskSlots(context().settings.brief).project(raw).sections[2].title, 'AFB III: Bewertung');
 });
 
 for (const rag of ['Basic', 'Advanced', 'Graph']) {

@@ -1,10 +1,9 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { documentContextInputSchema, initialSettings, kinds, selectionSchema, settingsSchema, sourceLimit, topicTextLimit, updateSchema, uuid } from '../../../../libs/contracts/src/index.js';
-import { ClassroomsService } from '../classrooms/classrooms.service.js';
-import { check, editSchema } from '../http/validation.js';
-import { StudioStore } from '../persistence/studio-store.js';
-import { SourcesService } from '../sources/sources.service.js';
+import { documentContextInputSchema, kinds, selectionSchema, settingsSchema, sourceLimit, updateSchema, uuid } from '../../../../libs/contracts/src/index.ts';
+import { check, editSchema } from '../http/validation.ts';
+import { StudioStore } from '../persistence/studio-store.ts';
+import { DocumentsService } from './documents.service.ts';
 
 const createSchema = z.strictObject({
   kind: z.enum(kinds), settings: settingsSchema.optional(), context: documentContextInputSchema.optional(),
@@ -26,7 +25,7 @@ const renameSchema = z.strictObject({ name: z.string().trim().max(120), nameEdit
 
 @Controller('documents')
 export class DocumentsController {
-  constructor(private readonly store: StudioStore, private readonly classrooms: ClassroomsService, private readonly sources: SourcesService) {}
+  constructor(private readonly store: StudioStore, private readonly documents: DocumentsService) {}
 
   @Get()
   list() { return this.store.list(); }
@@ -35,48 +34,7 @@ export class DocumentsController {
   search(@Query() query: unknown) { return this.store.searchDocuments(check(searchSchema, query)); }
 
   @Post()
-  async create(@Body() body: unknown) {
-    const input = check(createSchema, body);
-    if (input.settings?.sources.length) throw new BadRequestException('Upload sources after creating the document.');
-    const settings = input.settings ?? initialSettings(input.kind);
-    const { context, selection } = input;
-    const planned = context ? await this.classrooms.prefill(settings, context) : settings;
-    if (!selection) return this.store.create(planned, context);
-    const classId = context?.classId;
-    if (!classId) throw new BadRequestException('Choose a class before selecting its topics and materials.');
-
-    return this.store.transaction(async () => {
-      const topics = await this.classrooms.topics(classId);
-      const ids = new Set(selection.topics === 'all' ? topics.map(topic => topic.id) : selection.topics);
-      const chosen = topics.filter(topic => ids.has(topic.id));
-      if (chosen.length !== ids.size) throw new BadRequestException('Choose topics from this class.');
-      if (chosen.length) {
-        const names = chosen.map(topic => topic.title).join(', ');
-        if (names.length > topicTextLimit) throw new BadRequestException('Choose fewer topics for this document.');
-        planned.brief.topics = names;
-        planned.brief.brief = settings.brief.brief || (planned.brief.language === 'de'
-          ? 'Erstelle ein Dokument zu den ausgewählten Themen.' : 'Create a document covering the selected topics.');
-      }
-      const materials = new Map((await this.sources.libraryMaterials(classId)).map(material => [material.id, material]));
-      for (const choice of selection.materials) {
-        const material = materials.get(choice.id);
-        if (material?.status !== 'ready') throw new BadRequestException('Choose materials that are ready in this class.');
-        if (ids.size && choice.role !== 'format' && !material.topicIds.some(id => ids.has(id))) {
-          throw new BadRequestException('Choose content materials that match the selected topics.');
-        }
-      }
-      const doc = await this.store.create(planned, context);
-      if (!selection.materials.length) return doc;
-      for (const choice of selection.materials) {
-        const source = await this.sources.attachMaterial(doc.id, choice.id);
-        planned.sources.push({ id: source.id, role: choice.role });
-      }
-      if (planned.automatic && selection.materials.some(choice => choice.role !== 'format' && materials.get(choice.id)?.type === 'file')) {
-        planned.rag = 'Basic';
-      }
-      return this.store.save(doc.id, { edit: doc.edit, settings: planned, draft: null });
-    });
-  }
+  create(@Body() body: unknown) { return this.documents.create(check(createSchema, body)); }
 
   @Get(':id')
   document(@Param('id') id: string) { return this.store.document(id); }
@@ -88,18 +46,15 @@ export class DocumentsController {
   save(@Param('id') id: string, @Body() body: unknown) { return this.store.save(id, check(updateSchema, body)); }
 
   @Patch(':id/location')
-  async file(@Param('id') id: string, @Body() body: unknown) {
+  updateLocation(@Param('id') id: string, @Body() body: unknown) {
     const { context, edit } = check(fileSchema, body);
-    const current = await this.store.document(id);
-    await this.classrooms.validateContext(context, current.context?.classId === context.classId);
-    return this.store.fileDocument(id, edit, context);
+    return this.documents.updateLocation(id, edit, context);
   }
 
   @Post(':id/duplicate')
-  async duplicate(@Param('id') id: string, @Body() body: unknown) {
+  duplicate(@Param('id') id: string, @Body() body: unknown) {
     const { edit, context, version } = check(duplicateSchema, body);
-    await this.classrooms.validateContext(context);
-    return this.store.duplicate(id, edit, context, version);
+    return this.documents.duplicate(id, edit, context, version);
   }
 
   @Get(':id/versions')

@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { StudioConfigModule } from '../config/studio-config.module.js';
-import { StudioConfig } from '../config/studio-config.js';
-import { StudioStore } from './studio-store.js';
+import { StudioConfigModule } from '../config/studio-config.module.ts';
+import { StudioConfig } from '../config/studio-config.ts';
+import { StudioStore } from './studio-store.ts';
 
 @Module({
   imports: [StudioConfigModule],

@@ -1,4 +1,4 @@
-import { terms } from '../../sources/retrieval.js';
+import { terms } from '../../sources/retrieval.ts';
 
 const examHeading = /\b(?:klassenarbeit|klausur|(?:sample|past|mock|practice)\s+(?:assessment|exam|test)|exam(?:ination)?\s+paper)\b/i;
 const answerKey = /^\s*(?:erwartungshorizont|lösungsblatt|musterlösungen|answer key|mark scheme)\b/im;

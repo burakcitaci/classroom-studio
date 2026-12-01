@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Pool, types, type PoolClient } from 'pg';
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { uuid, documentKind, readinessIssues, settingsSchema, type Assessment, type DocumentActivity, type DocumentContextInput, type DocumentPage, type DocumentSummary, type Job, type JobSummary, type Revision, type Settings, type Source, type StudioDocument, type Working } from '../../../../libs/contracts/src/index.js';
+import { uuid, documentKind, readinessIssues, settingsSchema, type Assessment, type DocumentActivity, type DocumentContextInput, type DocumentPage, type DocumentSummary, type Job, type JobSummary, type Revision, type Settings, type Source, type StudioDocument, type Working } from '../../../../libs/contracts/src/index.ts';
 
 export const now = () => new Date().toISOString();
 export const encode = (value: unknown) => JSON.stringify(value);

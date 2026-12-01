@@ -1,14 +1,14 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
-import { uuid, type ClassMaterial, type ClassMaterialInput, type LibraryMaterial } from '../../../../libs/contracts/src/index.js';
+import { uuid, type ClassMaterial, type ClassMaterialInput, type LibraryMaterial } from '../../../../libs/contracts/src/index.ts';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { unlinkSync, writeFileSync } from 'node:fs';
 import { fork } from 'node:child_process';
-import { MAX_SOURCES, MAX_UPLOAD, normalize, splitText } from './extract-text.js';
-import type { VectorIndex } from './retrieval.js';
-import { encode, now, StudioStore, type SourceRow } from '../persistence/studio-store.js';
-import { ProviderError } from '../providers/provider-request.js';
-import { VECTOR_INDEX } from '../providers/providers.module.js';
+import { MAX_SOURCES, MAX_UPLOAD, normalize, splitText } from './extract-text.ts';
+import type { VectorIndex } from './retrieval.ts';
+import { encode, now, StudioStore, type SourceRow } from '../persistence/studio-store.ts';
+import { ProviderError } from '../providers/provider-request.ts';
+import { VECTOR_INDEX } from '../providers/providers.module.ts';
 
 type Extracted = { text: string; chunks: string[] };
 const extensions = new Set(['.pdf', '.docx', '.txt']);

@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { generationSchema, uuid } from '../../../../libs/contracts/src/index.js';
-import { check, editSchema } from '../http/validation.js';
-import { GenerationService } from './generation.service.js';
+import { generationSchema, uuid } from '../../../../libs/contracts/src/index.ts';
+import { check, editSchema } from '../http/validation.ts';
+import { GenerationService } from './generation.service.ts';
 
 const enqueueSchema = z.strictObject({ edit: editSchema, settings: generationSchema });
 

@@ -2,9 +2,9 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { randomUUID } from 'node:crypto';
 import type {
   Classroom, ClassroomDetail, ClassroomInput, ClassroomSummary, ClassTopic, DocumentContextInput, Lesson, LessonInput, Settings,
-} from '../../../../libs/contracts/src/index.js';
-import { uuid, documentKind } from '../../../../libs/contracts/src/index.js';
-import { now, StudioStore } from '../persistence/studio-store.js';
+} from '../../../../libs/contracts/src/index.ts';
+import { uuid, documentKind } from '../../../../libs/contracts/src/index.ts';
+import { now, StudioStore } from '../persistence/studio-store.ts';
 
 interface ClassroomRow extends Omit<Classroom, 'archived' | 'schoolYear'> {
   archived: number;

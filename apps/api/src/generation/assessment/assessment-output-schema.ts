@@ -1,0 +1,17 @@
+import { z } from 'zod';
+import { questionBodySchema } from '../../../../../libs/contracts/src/index.ts';
+
+const modelQuestion = questionBodySchema.extend({ citations: z.array(z.number().int().positive()).max(8) });
+export const modelAssessmentSchema = z.strictObject({
+  title: z.string().trim().min(1).max(180),
+  instructions: z.string().max(2500),
+  sections: z.array(z.strictObject({
+    title: z.string().trim().min(1).max(140),
+    instructions: z.string().max(1500),
+    questions: z.array(modelQuestion).min(1).max(30),
+  })).min(1).max(8),
+  teacherNotes: z.string().max(3500),
+  warnings: z.array(z.string().trim().min(1).max(500)).max(12),
+});
+export type ModelAssessment = z.infer<typeof modelAssessmentSchema>;
+export type ModelQuestion = z.infer<typeof modelQuestion>;

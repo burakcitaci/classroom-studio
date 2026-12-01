@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { assessmentMarkPlan, plannedOutput } from '../dist/api/apps/api/src/generation/assessment/mark-plan.js';
+import { assessmentMarkPlan, markedTaskSlots } from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
 import { examQuestionCheck } from '../dist/api/apps/api/src/generation/assessment/exam-reference.js';
-import { validateAssessment } from '../dist/api/apps/api/src/generation/assessment/assessment-schema.js';
+import { validateAssessment } from '../dist/api/apps/api/src/generation/assessment/assessment-validation.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
 import { GenerationService } from '../dist/api/apps/api/src/generation/generation.service.js';
 import { StudioController } from '../dist/api/apps/api/src/studio.controller.js';
@@ -188,7 +188,7 @@ test('uses a fixed point budget for explicit AFB percentages', () => {
     brief: 'AFB I (Reproduktion): ca. 40%\nAFB II (Anwendung): ca. 40%\nAFB III (Transfer): ca. 20%' };
   const plan = assessmentMarkPlan(brief);
   assert.deepEqual(plan.map(group => group.tasks.map(task => task.marks)), [[6, 6], [6, 6], [6]]);
-  const { project } = plannedOutput(plan);
+  const { project } = markedTaskSlots(plan);
   const item = { prompt: 'Describe a concrete example.', answer: 'A sample answer.', rubric: 'Six points.', lines: 2, citations: [] };
   const sections = Object.fromEntries(plan.map(group => [group.key, { title: group.area, instructions: '',
     questions: Object.fromEntries(group.tasks.map(task => [task.key, item])) }]));

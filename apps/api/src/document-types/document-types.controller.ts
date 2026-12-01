@@ -1,8 +1,8 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { documentTypeInputSchema } from '../../../../libs/contracts/src/index.js';
-import { check } from '../http/validation.js';
-import { DocumentTypesService } from './document-types.service.js';
+import { documentTypeInputSchema } from '../../../../libs/contracts/src/index.ts';
+import { check } from '../http/validation.ts';
+import { DocumentTypesService } from './document-types.service.ts';
 
 const updateSchema = documentTypeInputSchema.extend({ edit: z.number().int().nonnegative(), archived: z.boolean().default(false) });
 @Controller('document-types')

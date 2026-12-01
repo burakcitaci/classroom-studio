@@ -1,7 +1,7 @@
 import { AlignmentType, BorderStyle, Document, Footer, HeadingLevel, Packer, PageNumber, Paragraph,
   Tab, TabStopType, TextRun } from 'docx';
-import type { Assessment, Settings } from '../../../../libs/contracts/src/index.js';
-import { normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index.js';
+import type { Assessment, Settings } from '../../../../libs/contracts/src/index.ts';
+import { normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index.ts';
 
 type Copy = 'student' | 'teacher';
 

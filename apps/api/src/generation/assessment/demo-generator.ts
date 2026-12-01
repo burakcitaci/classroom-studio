@@ -1,4 +1,5 @@
-import type { GenerationContext, Generator, ModelOutput, ModelQuestion } from './assessment-schema.js';
+import type { GenerationContext, Generator } from '../generation-provider.ts';
+import type { ModelAssessment, ModelQuestion } from './assessment-output-schema.ts';
 
 const ecosystem = {
   en: [
@@ -83,7 +84,7 @@ export class DemoGenerator implements Generator {
     const split = Math.ceil(count / 2);
     const titleTopic = isEcosystem ? (language === 'de' ? 'Ökosysteme' : 'Ecosystems') : topic;
     const kind = brief.documentType?.title ?? labels.kinds[['Exam', 'Quiz', 'Worksheet', 'Practice Test', 'Custom'].indexOf(brief.kind)];
-    const output: ModelOutput = {
+    const output: ModelAssessment = {
       title: (titleTopic + ' · ' + kind).slice(0, 180),
       instructions: labels.instruction,
       sections: [{ title: labels.sections[0], instructions: '', questions: questions.slice(0, split) }],

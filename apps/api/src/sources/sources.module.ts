@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ClassroomsModule } from '../classrooms/classrooms.module.js';
-import { PersistenceModule } from '../persistence/persistence.module.js';
-import { ProvidersModule } from '../providers/providers.module.js';
-import { SourcesController } from './sources.controller.js';
-import { SourcesService } from './sources.service.js';
-import { ClassLibraryController } from './class-library.controller.js';
+import { ClassroomsModule } from '../classrooms/classrooms.module.ts';
+import { PersistenceModule } from '../persistence/persistence.module.ts';
+import { ProvidersModule } from '../providers/providers.module.ts';
+import { SourcesController } from './sources.controller.ts';
+import { SourcesService } from './sources.service.ts';
+import { ClassLibraryController } from './class-library.controller.ts';
 
 @Module({
   imports: [ClassroomsModule, PersistenceModule, ProvidersModule],

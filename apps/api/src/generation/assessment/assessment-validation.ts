@@ -1,49 +1,23 @@
 import { randomUUID } from 'node:crypto';
-import { z } from 'zod';
-import { assessmentSchema, questionBodySchema, type Assessment, type Evidence, type Generation, type Job, type Question, type ReviewFinding } from '../../../../../libs/contracts/src/index.js';
-import { ProviderError } from '../../providers/provider-request.js';
-import { comparable, examQuestionCheck } from './exam-reference.js';
-import { assessmentRequirements } from './assessment-quality.js';
+import { assessmentSchema, type Assessment } from '../../../../../libs/contracts/src/index.ts';
+import { ProviderError } from '../../providers/provider-request.ts';
+import type { GenerationContext } from '../generation-provider.ts';
+import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema.ts';
+import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements.ts';
+import { comparable, examQuestionCheck } from './exam-reference.ts';
 
-const modelQuestion = questionBodySchema.extend({ citations: z.array(z.number().int().positive()).max(8) });
-export const outputSchema = z.strictObject({
-  title: z.string().trim().min(1).max(180),
-  instructions: z.string().max(2500),
-  sections: z.array(z.strictObject({
-    title: z.string().trim().min(1).max(140),
-    instructions: z.string().max(1500),
-    questions: z.array(modelQuestion).min(1).max(30),
-  })).min(1).max(8),
-  teacherNotes: z.string().max(3500),
-  warnings: z.array(z.string().trim().min(1).max(500)).max(12),
-});
-export type ModelOutput = z.infer<typeof outputSchema>;
-export type ModelQuestion = z.infer<typeof modelQuestion>;
+// Check explicit subject labels. Terms inside tasks may legitimately cross subjects.
+const subjectLabels = [
+  /^(?:geographie|geografie|geography|erdkunde)\b/,
+  /^(?:chemie|chemistry)\b/,
+  /^(?:biologie|biology)\b/,
+  /^(?:physik|physics)\b/,
+  /^(?:mathematik|mathematics|maths?)\b/,
+];
+const examTitlePrefix = /^(?:(?:abitur(?:pr[uü]fung|klausur|orientiert(?:e[rsnm]?)?)?|[uü]bungsklausur|pr[uü]fung|klausur|exam|assessment|fach|in|f[uü]r)\s+)+/;
 
-export const PROMPT_VERSION = 'assessment-v9';
-export const parameters = { temperature: 0.2, seed: 42, numPredict: 5500 };
-export function generationParameters(settings: Generation) {
-  return { ...parameters, numPredict: !settings.questionId && assessmentRequirements(settings.brief) ? 10000 : parameters.numPredict };
-}
-export type FactPassage = Pick<Evidence, 'sourceId' | 'name' | 'ordinal' | 'text'>;
-export interface Generator {
-  model: string;
-  listModels?(): Promise<string[]>;
-  extractFacts?(settings: Generation, passages: FactPassage[]): Promise<{ evidence: Evidence[]; usage?: Job['usage']; warnings?: string[] }>;
-  generate(context: GenerationContext): Promise<{ output: unknown; usage?: Job['usage']; warnings?: string[] }>;
-  reviewSources?(model: string, context: GenerationContext, draft: ModelOutput): Promise<{ output: unknown; usage?: Job['usage'] }>;
-  revise?(context: GenerationContext, draft: ModelOutput, findings: ReviewFinding[]): Promise<{ output: unknown; usage?: Job['usage']; warnings?: string[] }>;
-}
-export interface GenerationContext {
-  settings: Generation;
-  evidence: Evidence[];
-  format: Evidence[];
-  existing?: Question;
-  referenceText?: string[];
-}
-
-export function atlasPlaceholder(brief: Generation['brief']) {
-  return /atlas/i.test(brief.brief) ? brief.brief.match(/\bS\.\s*_{2,}/i)?.[0] : undefined;
+function subjectGroup(label: string) {
+  return subjectLabels.findIndex(aliases => aliases.test(label));
 }
 
 function copiesTeacherGuidance(studentText: string, context: GenerationContext) {
@@ -56,7 +30,7 @@ function copiesTeacherGuidance(studentText: string, context: GenerationContext) 
 }
 
 export function removeCopiedInstructions(output: unknown, context: GenerationContext) {
-  const parsed = outputSchema.safeParse(output);
+  const parsed = modelAssessmentSchema.safeParse(output);
   if (!parsed.success) return { output, warnings: [] };
   const draft = parsed.data;
   const fields = [draft, ...draft.sections];
@@ -73,18 +47,12 @@ export function removeCopiedInstructions(output: unknown, context: GenerationCon
     : 'Copied teacher guidance was removed from the student instructions. Check the instructions before sharing.'] };
 }
 
-export function draftIssue(output: ModelOutput, context: GenerationContext) {
+export function draftIssue(output: ModelAssessment, context: GenerationContext) {
   const questions = output.sections.flatMap(section => section.questions);
   const issues: string[] = [];
-  // Check explicit subject labels. Terms inside tasks may legitimately cross subjects.
-  const subjectLabel = /^(geographie|geografie|geography|erdkunde|chemie|chemistry|biologie|biology|physik|physics|mathematik|mathematics|maths?)\b/;
-  const subjectGroup = (label: string) => ['geograph|geograf|erdkunde', 'chemi|chemistry', 'biolog', 'physi', 'math']
-    .findIndex(prefix => new RegExp('^(?:' + prefix + ')').test(label));
-  const subject = comparable(context.settings.brief.subject).match(subjectLabel)?.[0];
-  const titleSubject = comparable(output.title)
-    .replace(/^(?:(?:abitur(?:pr[uü]fung|klausur|orientiert(?:e[rsnm]?)?)?|[uü]bungsklausur|pr[uü]fung|klausur|exam|assessment|fach|in|f[uü]r)\s+)+/, '')
-    .match(subjectLabel)?.[0];
-  if (!context.existing && subject && titleSubject && subjectGroup(subject) !== subjectGroup(titleSubject)) {
+  const subject = subjectGroup(comparable(context.settings.brief.subject));
+  const titleSubject = subjectGroup(comparable(output.title).replace(examTitlePrefix, ''));
+  if (!context.existing && subject >= 0 && titleSubject >= 0 && subject !== titleSubject) {
     issues.push('The draft title names a different subject. Rewrite the assessment for the subject selected in the plan: ' +
       context.settings.brief.subject + '. Use only material that supports that subject and its learning objectives.');
   }
@@ -96,16 +64,11 @@ export function draftIssue(output: ModelOutput, context: GenerationContext) {
     if (questions.length < requirements.minimumQuestions) issues.push('The Abitur practice is too short. Supply at least ' + requirements.minimumQuestions + ' substantial tasks, including application and evaluation, rather than a definition quiz.');
     if (output.sections.length < requirements.minimumSections) issues.push('Create separate sections for ' + requirements.cognitiveAreas.join(', ') + '.');
     if (requirements.cognitiveAreas.length) {
-      const areas = [
-        { title: /\bAFB\s*I\b|reproduktion|grundwissen|recall/i, task: /./s },
-        { title: /\bAFB\s*II\b|anwendung|analyse|application|analysis/i, task: /analys|erklär|erläut|vergleich|untersuch|berechn|anwenden|wende|explain|compare|apply|calculat/i },
-        { title: /\bAFB\s*III\b|transfer|bewertung|beurteilung|evaluation/i, task: /beurteil|bewert|erörter|diskut|begründe|begr[uü]nd|entwick|prüf|evaluate|assess|justify|discuss|propose|design|argue|stellung/i },
-      ];
-      areas.forEach((area, index) => {
-        const sections = output.sections.filter(section => area.title.test(section.title));
-        if (!sections.some(section => section.questions.some(question => area.task.test(question.prompt)))) issues.push('Missing substantive tasks for ' + requirements.cognitiveAreas[index] + '. Use that AFB label in the section title and an appropriate task operator.');
-        if (context.evidence.length && sections.length && !sections.some(section => section.questions.some(question => question.citations.length))) issues.push('Ground ' + requirements.cognitiveAreas[index] + ' in the supplied excerpts and cite its supporting evidence.');
-      });
+      for (const area of afbAreas) {
+        const sections = output.sections.filter(section => area.heading.test(section.title));
+        if (!sections.some(section => section.questions.some(question => area.operator.test(question.prompt)))) issues.push('Missing substantive tasks for ' + area.label + '. Use that AFB label in the section title and an appropriate task operator.');
+        if (context.evidence.length && sections.length && !sections.some(section => section.questions.some(question => question.citations.length))) issues.push('Ground ' + area.label + ' in the supplied excerpts and cite its supporting evidence.');
+      }
     }
   }
   const expected = context.existing?.points ?? context.settings.brief.totalPoints;
@@ -133,7 +96,7 @@ export function draftIssue(output: ModelOutput, context: GenerationContext) {
 }
 
 export function validateAssessment(raw: unknown, context: GenerationContext, previous?: Assessment | null): Assessment {
-  const result = outputSchema.safeParse(raw);
+  const result = modelAssessmentSchema.safeParse(raw);
   if (!result.success) throw new ProviderError('The model returned an incomplete assessment. Try a shorter or more specific brief.');
   const { settings, evidence, existing, format } = context;
   const output = result.data;

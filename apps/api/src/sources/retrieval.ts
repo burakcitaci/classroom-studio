@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { Evidence, Settings } from '../../../../libs/contracts/src/index.js';
-import type { Chunk, SourceRow } from '../persistence/studio-store.js';
-import { assessmentRequirements, isReferenceBoilerplate, isTaskOnlyPassage } from '../generation/assessment/assessment-quality.js';
+import type { Evidence, Settings } from '../../../../libs/contracts/src/index.ts';
+import type { Chunk, SourceRow } from '../persistence/studio-store.ts';
+import { assessmentRequirements } from '../generation/assessment/assessment-requirements.ts';
 
 export interface Hit { id: string; score: number }
 export interface VectorIndex {
@@ -53,6 +53,19 @@ function keywordRank(query: string, documents: Map<string, string[]>) {
       return sum + (freq ? idf.get(word)! * (freq * 2.2) / (freq + 1.2 * (0.25 + 0.75 * doc.length / (avg || 1))) : 0);
     }, 0),
   })).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score).slice(0, 32);
+}
+
+export function isReferenceBoilerplate(text: string) {
+  const lines = text.split('\n').filter(line => line.trim());
+  const contents = lines.filter(line => /\.{3,}|(?:[.·]\s*){5,}/.test(line)).length;
+  if ((contents >= 2 && contents / lines.length >= 0.5) || (contents >= 3 && contents / lines.length >= 0.25)) return true;
+  if (/^\s*(?:inhalt(?:sverzeichnis)?|table of contents|vorwort|preface|foreword|impressum|copyright)\b/i.test(text)) return true;
+  return /mit diesem buch halten sie|liebe schülerinnen und schüler|online[-– ]?code|umschlaginnenseite|digitale ergänzung zum buch|am ende der teilkapitel|all rights reserved|alle rechte vorbehalten/i.test(text);
+}
+
+export function isTaskOnlyPassage(text: string) {
+  const tasks = [...text.matchAll(/^\s*\d+[.)]?\s+(?:(?:a|b|c)\s+)?(?:vergleichen|erklären|erstellen|nennen|beschreiben|beurteilen|berechnen|compare|explain|describe|evaluate|calculate)\b/gim)];
+  return tasks.length >= 2;
 }
 
 export async function retrieve(

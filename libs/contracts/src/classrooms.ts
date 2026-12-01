@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { ClassMaterial, DocumentSummary, SourceRole, SourceStatus } from './index.js';
+import type { ClassMaterial, DocumentSummary, SourceRole, SourceStatus } from './index.ts';
 
 export const classTopicSchema = z.strictObject({ title: z.string().trim().min(1, 'Enter a topic title.').max(100) });
 export const classMaterialSchema = z.strictObject({

@@ -1,11 +1,11 @@
 import { Body, Controller, Get, Param, Patch, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
-import { classMaterialSchema, type ClassLibrary } from '../../../../libs/contracts/src/index.js';
-import { ClassroomsService } from '../classrooms/classrooms.service.js';
-import { check } from '../http/validation.js';
-import { MAX_UPLOAD } from './extract-text.js';
-import { SourcesService } from './sources.service.js';
+import { classMaterialSchema, type ClassLibrary } from '../../../../libs/contracts/src/index.ts';
+import { ClassroomsService } from '../classrooms/classrooms.service.ts';
+import { check } from '../http/validation.ts';
+import { MAX_UPLOAD } from './extract-text.ts';
+import { SourcesService } from './sources.service.ts';
 
 const uploadSchema = z.strictObject({ name: z.string().trim().min(1).max(220), topicIds: z.string().max(10_000) });
 

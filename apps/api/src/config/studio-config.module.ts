@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { StudioConfig } from './studio-config.js';
+import { StudioConfig } from './studio-config.ts';
 
 @Module({
   providers: [{ provide: StudioConfig, useFactory: () => new StudioConfig(process.env) }],

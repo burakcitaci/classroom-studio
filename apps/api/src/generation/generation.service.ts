@@ -1,14 +1,17 @@
 import { BadRequestException, ConflictException, Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { reviewOutputSchema, type Assessment, type Brief, type Generation, type Job, type Question, type ReviewPass } from '../../../../libs/contracts/src/index.js';
-import { generationParameters, outputSchema, PROMPT_VERSION, type FactPassage, type GenerationContext, type Generator, validateAssessment } from './assessment/assessment-schema.js';
-import { factPassages, isExamReference } from './assessment/exam-reference.js';
-import { ProviderError } from '../providers/provider-request.js';
-import { retrieve, type VectorIndex } from '../sources/retrieval.js';
-import { decode, encode, now, StudioStore, type JobRow } from '../persistence/studio-store.js';
-import { StudioConfig } from '../config/studio-config.js';
-import { GENERATOR, VECTOR_INDEX } from '../providers/providers.module.js';
-import { reviewWithGemini } from '../providers/gemini-review.js';
+import { reviewOutputSchema, type Assessment, type Brief, type Generation, type Job, type Question, type ReviewPass } from '../../../../libs/contracts/src/index.ts';
+import { modelAssessmentSchema } from './assessment/assessment-output-schema.ts';
+import { validateAssessment } from './assessment/assessment-validation.ts';
+import { generationParameters, PROMPT_VERSION } from './generation-defaults.ts';
+import type { GenerationContext, Generator } from './generation-provider.ts';
+import { prepareGenerationSources } from './generation-sources.ts';
+import { ProviderError } from '../providers/provider-request.ts';
+import type { VectorIndex } from '../sources/retrieval.ts';
+import { decode, encode, now, StudioStore, type JobRow } from '../persistence/studio-store.ts';
+import { StudioConfig } from '../config/studio-config.ts';
+import { GENERATOR, VECTOR_INDEX } from '../providers/providers.module.ts';
+import { reviewWithGemini } from '../providers/gemini-client.ts';
 
 interface Input {
   settings: Generation;
@@ -126,42 +129,9 @@ export class GenerationService implements OnApplicationBootstrap {
       settings.brief.subject = classroom?.subject.trim() ?? '';
     }
     audit.settings = settings;
-    const requested = await this.store.selectedSources(row.doc_id, settings, true);
-    const chunksBySource = new Map(await Promise.all(requested.map(async source => [source.id, await this.store.chunks(source.id)] as const)));
-    const chunks = (id: string) => chunksBySource.get(id) ?? [];
-    const text = (id: string) => chunks(id).map(chunk => chunk.text).join('\n');
-    const examPassages: FactPassage[] = [];
-    const selected = requested.map(source => {
-      if (settings.brief.documentType?.audience === 'teacher') return source;
-      if (source.role === 'format' || source.type !== 'file' || !isExamReference(source.name, text(source.id))) return source;
-      if (this.generator.extractFacts && settings.rag !== 'Off') {
-        examPassages.push(...factPassages(chunks(source.id)).map(({ ordinal, text }) => ({
-          sourceId: source.id, name: source.name, ordinal, text,
-        })));
-      } else {
-        audit.warnings.push('“' + source.name + '” was recognized as an exam and used for format only.');
-      }
-      return { ...source, role: 'format' as const };
-    });
-    const formatOnly = selected.some(source => source.role === 'format') &&
-      !selected.some(source => source.type === 'file' && source.role !== 'format');
-    const retrievalSettings = formatOnly ? { ...settings, rag: 'Off' as const } : settings;
-    if (formatOnly && settings.rag !== 'Off' && !examPassages.length) {
-      audit.warnings.push('Generated from the brief, format hints and any selected notes because no teaching files were selected.');
-    }
-    const usable = selected.filter(source => source.type === 'note' || source.status === 'ready' ||
-      (source.role !== 'content' && (retrievalSettings.rag === 'Off' || source.role === 'format') && source.chunks > 0));
-    if (usable.length < selected.length) {
-      audit.warnings.push('Some selected sources are still processing or need attention.');
-    }
-    const evidence = await retrieve(this.index, row.doc_id, retrievalSettings, usable, chunks, existing?.prompt);
-    audit.evidence = evidence;
-    if (retrievalSettings.rag !== 'Off' && !evidence.some(item => item.use === 'content') && !examPassages.length) {
-      throw new ProviderError('No useful content excerpts were found. Try different materials, choose another mode, or switch to Off.');
-    }
-    if (selected.some(source => source.role !== 'content') && !evidence.some(item => item.use === 'format')) {
-      audit.warnings.push('The selected format sample had no readable passages.');
-    }
+    const { evidence, examPassages, referenceText } = await prepareGenerationSources(this.store, this.index, {
+      documentId: row.doc_id, settings, existing, extractExamFacts: Boolean(this.generator.extractFacts),
+    }, audit);
     if (audit.model !== (settings.generationModel ?? this.generator.model) ||
         (settings.generationModel && !this.generator.listModels) || audit.promptVersion !== PROMPT_VERSION) {
       throw new ProviderError('Generation settings changed after this request was queued. Start a new attempt.');
@@ -185,9 +155,8 @@ export class GenerationService implements OnApplicationBootstrap {
       }
       await this.write(row.id, audit);
     }
-    const context = { settings, existing, evidence: evidence.filter(item => item.use !== 'format'),
-      format: evidence.filter(item => item.use === 'format'),
-      referenceText: usable.filter(source => (settings.brief.documentType?.audience === 'teacher' && retrievalSettings.rag !== 'Off') || source.role === 'format').map(source => text(source.id)) };
+    const context: GenerationContext = { settings, existing, referenceText,
+      evidence: evidence.filter(item => item.use !== 'format'), format: evidence.filter(item => item.use === 'format') };
     const response = await this.generator.generate(context);
     providerWarnings.push(...(response.warnings ?? []));
     this.addUsage(audit, response.usage);
@@ -222,7 +191,7 @@ export class GenerationService implements OnApplicationBootstrap {
     output: unknown, previous: Assessment | null, warnings: string[]) {
     const baseline = validateAssessment(output, context, previous);
     const review = audit.review!;
-    const raw = outputSchema.parse(output);
+    const raw = modelAssessmentSchema.parse(output);
     const count = raw.sections.reduce((sum, section) => sum + section.questions.length, 0);
     if (context.evidence.length) {
       audit.reviewStep = 'checkingSources';
@@ -254,7 +223,7 @@ export class GenerationService implements OnApplicationBootstrap {
       const revised = await this.generator.revise!(context, raw, findings);
       this.addUsage(audit, revised.usage);
       warnings.push(...(revised.warnings ?? []));
-      const candidate = outputSchema.parse(revised.output);
+      const candidate = modelAssessmentSchema.parse(revised.output);
       const draft = validateAssessment(candidate, context, previous);
       if (encode(candidate) === encode(raw)) return baseline;
       review.revision = 'applied';

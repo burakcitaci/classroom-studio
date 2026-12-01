@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { reviewOutputSchema, type Brief } from '../../../../libs/contracts/src/index.js';
-import type { ModelOutput } from '../generation/assessment/assessment-schema.js';
-import { ProviderError } from './provider-request.js';
+import { reviewOutputSchema, type Brief } from '../../../../libs/contracts/src/index.ts';
+import type { ModelAssessment } from '../generation/assessment/assessment-output-schema.ts';
+import { ProviderError } from './provider-request.ts';
 
 const responseSchema = z.object({
   candidates: z.array(z.object({
@@ -16,7 +16,7 @@ const responseSchema = z.object({
 });
 const { $schema: _dialect, ...geminiResponseSchema } = z.toJSONSchema(reviewOutputSchema);
 
-export async function reviewWithGemini(key: string, model: string, brief: Brief, draft: ModelOutput) {
+export async function reviewWithGemini(key: string, model: string, brief: Brief, draft: ModelAssessment) {
   const assessment = {
     title: draft.title,
     instructions: draft.instructions,
@@ -27,7 +27,7 @@ export async function reviewWithGemini(key: string, model: string, brief: Brief,
     })),
   };
   const input = { language: brief.language, plan: brief.brief, grade: brief.grade, totalPoints: brief.totalPoints, assessment };
-  const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+  const response = await fetch(modelEndpoint(model) + ':generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     signal: AbortSignal.timeout(60_000),
@@ -46,4 +46,20 @@ export async function reviewWithGemini(key: string, model: string, brief: Brief,
   const usage = result.usageMetadata;
   return { output, usage: usage && { input: usage.promptTokenCount,
     output: (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0) } };
+}
+
+function modelEndpoint(model: string) {
+  return 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model);
+}
+
+export async function canReviewWithGemini(key: string, model: string) {
+  return fetch(modelEndpoint(model), {
+    headers: { 'x-goog-api-key': key },
+    redirect: 'error',
+    signal: AbortSignal.timeout(10000),
+  }).then(async response => {
+    if (!response.ok) return false;
+    const metadata = z.object({ supportedGenerationMethods: z.array(z.string()) }).parse(await response.json());
+    return metadata.supportedGenerationMethods.includes('generateContent');
+  }).catch(() => false);
 }

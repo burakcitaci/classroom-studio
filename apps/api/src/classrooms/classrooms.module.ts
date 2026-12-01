@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
-import { PersistenceModule } from '../persistence/persistence.module.js';
-import { ClassroomsController } from './classrooms.controller.js';
-import { ClassroomsService } from './classrooms.service.js';
+import { PersistenceModule } from '../persistence/persistence.module.ts';
+import { ClassroomsController } from './classrooms.controller.ts';
+import { ClassroomsService } from './classrooms.service.ts';
 
 @Module({
   imports: [PersistenceModule],

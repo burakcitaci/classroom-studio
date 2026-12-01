@@ -1,9 +1,9 @@
 import { Body, Controller, Delete, Get, Param, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
-import { check, editSchema } from '../http/validation.js';
-import { MAX_UPLOAD } from './extract-text.js';
-import { SourcesService } from './sources.service.js';
+import { check, editSchema } from '../http/validation.ts';
+import { MAX_UPLOAD } from './extract-text.ts';
+import { SourcesService } from './sources.service.ts';
 
 const noteSchema = z.strictObject({ name: z.string().trim().min(1).max(120), text: z.string().trim().min(1).max(9000) });
 
