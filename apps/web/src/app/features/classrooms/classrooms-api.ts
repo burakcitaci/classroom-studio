@@ -1,6 +1,6 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, effect, inject, resource, type Signal } from '@angular/core';
 import type {
-  Classroom, ClassroomDetail, ClassroomInput, ClassroomSummary, Lesson, LessonInput,
+  Classroom, ClassroomDetail, ClassroomInput, ClassroomSummary, ClassLibrary, ClassMaterialInput, ClassTopic, Lesson, LessonInput, LibraryMaterial,
 } from '../../../../../../libs/contracts/src';
 import { StudioApi } from '../../core/studio-api';
 
@@ -11,6 +11,38 @@ export class ClassroomsApi {
   list() { return this.api.request<ClassroomSummary[]>('/classes'); }
 
   detail(id: string) { return this.api.request<ClassroomDetail>('/classes/' + encodeURIComponent(id)); }
+
+  watchLibrary(classId: Signal<string | undefined>) {
+    const library = resource({ params: classId, loader: ({ params }) => this.api.request<ClassLibrary>('/classes/' + params + '/library') });
+    effect(onCleanup => {
+      if (library.isLoading() || !library.hasValue() || !library.value().materials.some(item => item.status === 'extracting' || item.status === 'indexing')) return;
+      const timer = setTimeout(() => library.reload(), 1500);
+      onCleanup(() => clearTimeout(timer));
+    });
+    return library;
+  }
+
+  saveTopic(classId: string, title: string, id?: string) {
+    return this.api.request<ClassTopic>('/classes/' + classId + '/topics' + (id ? '/' + id : ''), {
+      method: id ? 'PATCH' : 'POST', body: { title },
+    });
+  }
+
+  moveTopic(classId: string, id: string, direction: 'up' | 'down') {
+    return this.api.request<ClassTopic[]>('/classes/' + classId + '/topics/' + id + '/move', { method: 'POST', body: { direction } });
+  }
+
+  uploadMaterial(classId: string, file: File, input: ClassMaterialInput) {
+    const form = new FormData();
+    form.set('file', file);
+    form.set('name', input.name);
+    form.set('topicIds', input.topicIds.join(','));
+    return this.api.request<LibraryMaterial>('/classes/' + classId + '/library/files', { method: 'POST', body: form });
+  }
+
+  saveMaterial(classId: string, id: string, input: ClassMaterialInput) {
+    return this.api.request<LibraryMaterial>('/classes/' + classId + '/library/materials/' + id, { method: 'PATCH', body: input });
+  }
 
   saveClass(input: ClassroomInput, id?: string) {
     return this.api.request<Classroom>(id ? '/classes/' + id : '/classes', {

@@ -1,5 +1,34 @@
 import { z } from 'zod';
-import type { DocumentSummary } from './index.js';
+import type { ClassMaterial, DocumentSummary, SourceRole, SourceStatus } from './index.js';
+
+export const classTopicSchema = z.strictObject({ title: z.string().trim().min(1, 'Enter a topic title.').max(100) });
+export const classMaterialSchema = z.strictObject({
+  name: z.string().trim().min(1, 'Enter a material title.').max(220),
+  topicIds: z.array(z.uuid()),
+});
+
+export interface ClassTopic {
+  id: string;
+  title: string;
+}
+
+export type ClassMaterialInput = z.infer<typeof classMaterialSchema>;
+
+export interface LibraryMaterial extends ClassMaterial {
+  topicIds: string[];
+  status: SourceStatus;
+  error: string | null;
+}
+
+export interface ClassLibrary {
+  topics: ClassTopic[];
+  materials: LibraryMaterial[];
+}
+
+export interface ClassDocumentSelection {
+  topics: 'all' | string[];
+  materials: { id: string; role: SourceRole }[];
+}
 
 export const classroomSchema = z.strictObject({
   title: z.string().trim().min(1, 'Enter a class title.').max(120),

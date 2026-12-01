@@ -10,6 +10,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.goto('/?view=documents');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await expect(page.getByText('Demo mode', { exact: true }).filter({ visible: true })).toBeVisible();
+  await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   await page.getByRole('dialog').getByRole('combobox', { name: /^Document type/ }).selectOption({ label: 'Exam' });
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -77,7 +78,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.locator('[data-sonner-toast][data-type="success"]').filter({ hasText: 'Version 2 saved.' })).toBeVisible();
   await expect(page.locator('main > .message.good')).toHaveCount(0);
   const headerActions = page.locator('.document-header');
-  await expect(headerActions.getByRole('button', { name: 'Organize', exact: true })).toBeVisible();
+  await expect(headerActions.getByText('Document actions', { exact: true })).toBeVisible();
   await expect(headerActions.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
   const previewButton = page.getByRole('button', { name: 'Preview', exact: true });
   const studentPreview = page.waitForEvent('popup');
@@ -153,7 +154,8 @@ test('mobile library and example workspace fit the viewport and automatically se
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: info.outputPath('mobile-library.png'), fullPage: true });
-  await page.getByLabel('More options', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Try a sample exam' }).filter({ visible: true }).click();
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
   await page.getByText('Advanced settings', { exact: true }).click();
@@ -175,7 +177,7 @@ test('long exam title leaves room for Ollama and draft actions', async ({ page }
   const saved = await page.request.patch('/api/documents/' + doc.id, { data: {
     edit: doc.edit,
     settings: { ...doc.settings, generationModel: 'llama3.1:8b',
-      brief: { ...doc.settings.brief, subject: 'Geography', grade: 'Grade 5', language: 'de' } },
+      brief: { ...doc.settings.brief, brief: 'Erstelle eine Prüfung zur Orientierung auf der Erde.', subject: 'Geography', grade: 'Grade 5', language: 'de' } },
     draft: { title, instructions: '', evidence: [], warnings: [], teacherNotes: '',
       sections: [{ id: crypto.randomUUID(), title: 'Orientierung', instructions: '', questions: [
         { id: crypto.randomUUID(), prompt: 'Welche Himmelsrichtung liegt gegenüber von Norden?',
@@ -191,7 +193,6 @@ test('long exam title leaves room for Ollama and draft actions', async ({ page }
   const model = page.getByRole('combobox', { name: 'Ollama model', exact: true });
   const generate = page.getByRole('button', { name: 'Generate new draft', exact: true });
   await expect(heading).toBeVisible();
-  await page.locator('.model-menu summary').click();
   await expect(model).toHaveValue('llama3.1:8b');
   await expect(generate).toBeEnabled();
   await expect(generate).toBeVisible();

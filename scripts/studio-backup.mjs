@@ -8,8 +8,10 @@ import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.j
 
 const tables = [
   'classrooms', 'lessons', 'documents', 'document_types', 'sources', 'class_materials', 'chunks', 'revisions', 'jobs',
+  'class_topics', 'class_material_topics',
 ];
-const positioned = ['lessons', 'sources', 'jobs'];
+const optionalTables = new Set(['class_topics', 'class_material_topics']);
+const positioned = ['lessons', 'sources', 'jobs', 'class_topics'];
 const manifestName = 'classroom-studio-backup.json';
 const schemaName = /^[a-z][a-z0-9_]{0,62}$/;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,7 +50,8 @@ async function create(directory) {
 async function inspect(directory) {
   const backup = JSON.parse(await readFile(join(directory, manifestName), 'utf8'));
   if (backup.format !== 1 || !Array.isArray(backup.migrations) ||
-    !tables.every(table => Array.isArray(backup.records?.[table])) || !backup.uploads ||
+    !tables.every(table => Array.isArray(backup.records?.[table]) ||
+      (optionalTables.has(table) && !backup.migrations.includes('006-class-topics.sql') && backup.records?.[table] === undefined)) || !backup.uploads ||
     typeof backup.uploads !== 'object' || Array.isArray(backup.uploads)) {
     throw new Error('This directory does not contain a supported Classroom Studio backup.');
   }
@@ -61,7 +64,7 @@ async function inspect(directory) {
     const upload = await readFile(join(directory, 'uploads', id));
     if (sha256(upload) !== backup.uploads[id]) throw new Error('An original upload could not be verified.');
   }
-  console.table(Object.fromEntries([...tables.map(table => [table, backup.records[table].length]), ['original uploads', ids.size]]));
+  console.table(Object.fromEntries([...tables.map(table => [table, backup.records[table]?.length ?? 0]), ['original uploads', ids.size]]));
   return backup;
 }
 

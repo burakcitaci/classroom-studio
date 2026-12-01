@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, type OnApplicationBootstrap } from '@nestjs/common';
-import { uuid, type ClassMaterial } from '../../../../libs/contracts/src/index.js';
+import { uuid, type ClassMaterial, type ClassMaterialInput, type LibraryMaterial } from '../../../../libs/contracts/src/index.js';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { unlinkSync, writeFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { VECTOR_INDEX } from '../providers/providers.module.js';
 
 type Extracted = { text: string; chunks: string[] };
 const extensions = new Set(['.pdf', '.docx', '.txt']);
+const libraryName = 'COALESCE(m.display_name, s.name)';
 
 function extractFile(path: string, extension: string): Promise<Extracted> {
   return new Promise((resolve, reject) => {
@@ -40,24 +41,39 @@ export class SourcesService implements OnApplicationBootstrap {
   onApplicationBootstrap() { void this.drain(); }
 
   async addFile(doc: string, file: Express.Multer.File | undefined) {
+    return this.get(doc, await this.storeFile(file, doc));
+  }
+
+  async addClassFile(classId: string, input: ClassMaterialInput, file: Express.Multer.File | undefined) {
+    const id = await this.storeFile(file, null, { classId, ...input });
+    return this.libraryMaterial(classId, id);
+  }
+
+  private async storeFile(file: Express.Multer.File | undefined, doc: string | null, material?: ClassMaterialInput & { classId: string }) {
     if (!file || !file.size || file.size > MAX_UPLOAD) throw new BadRequestException('Choose a non-empty PDF, DOCX or TXT file up to 10 MB.');
     const base = file.originalname.split(/[/\\]/).at(-1) ?? '';
     const extension = extname(base).toLowerCase();
     if (!extensions.has(extension)) throw new BadRequestException('Upload a PDF, DOCX, or UTF-8 TXT file.');
     const id = randomUUID();
-    await this.store.transaction(async () => {
-      await this.checkCapacity(doc);
-      writeFileSync(this.store.file(id), file.buffer, { flag: 'wx' });
-      try {
+    let written = false;
+    try {
+      await this.store.transaction(async () => {
+        if (doc) await this.checkCapacity(doc);
+        writeFileSync(this.store.file(id), file.buffer, { flag: 'wx' });
+        written = true;
         await this.store.run('INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, $3, $4, $5, $6)',
-          id, doc, base.replace(/[\u0000-\u001F]/g, '').slice(0, 220), 'file', extension, 'extracting');
-      } catch (error) {
-        unlinkSync(this.store.file(id));
-        throw error;
-      }
-    });
+          id, doc, material?.name ?? base.replace(/[\u0000-\u001F]/g, '').slice(0, 220), 'file', extension, 'extracting');
+        if (material) {
+          await this.store.run('INSERT INTO class_materials (class_id, source_id) VALUES ($1, $2)', material.classId, id);
+          await this.setMaterialTopics(material.classId, id, material.topicIds);
+        }
+      });
+    } catch (error) {
+      if (written) unlinkSync(this.store.file(id));
+      throw error;
+    }
     void this.drain();
-    return this.get(doc, id);
+    return id;
   }
 
   async addNote(doc: string, name: string, input: string) {
@@ -106,7 +122,7 @@ export class SourcesService implements OnApplicationBootstrap {
           }
         }
         try {
-          await this.index.prepare(source.doc_id, source.id, await this.store.chunks(source.id));
+          if (source.doc_id) await this.index.prepare(source.doc_id, source.id, await this.store.chunks(source.id));
           await this.store.run("UPDATE sources SET status = 'ready', error = NULL, retryable = 0 WHERE id = $1", source.id);
         } catch (error) {
           const message = error instanceof ProviderError ? error.message : 'The index could not be built. Check Ollama and Qdrant, then retry.';
@@ -133,16 +149,48 @@ export class SourcesService implements OnApplicationBootstrap {
   private async checkCapacity(doc: string) {
     const current = await this.store.document(doc, true);
     if (current.sources.filter(source => !source.archived).length >= MAX_SOURCES) {
-      throw new BadRequestException('This document already has eight active sources. Archive an unused source first.');
+      throw new BadRequestException('This document has reached its source limit. Archive an unused source first.');
     }
   }
 
   async materials(doc: string): Promise<ClassMaterial[]> {
     const current = await this.store.document(doc);
     if (!current.context) return [];
-    return this.store.all<ClassMaterial>(`SELECT m.source_id AS id, s.name, s.type
+    return this.store.all<ClassMaterial>(`SELECT m.source_id AS id, ${libraryName} AS name, s.type
       FROM class_materials m JOIN sources s ON m.source_id = s.id
-      WHERE m.class_id = $1 ORDER BY lower(s.name), s.id`, current.context.classId);
+      WHERE m.class_id = $1 AND s.status = 'ready' ORDER BY lower(${libraryName}), s.id`, current.context.classId);
+  }
+
+  libraryMaterials(classId: string, id?: string) {
+    return this.store.all<LibraryMaterial>(`SELECT s.id, ${libraryName} AS name, s.type, s.status, s.error,
+      ARRAY(SELECT t.topic_id FROM class_material_topics t WHERE t.class_id = m.class_id AND t.source_id = s.id) AS "topicIds"
+      FROM class_materials m JOIN sources s ON s.id = m.source_id
+      WHERE m.class_id = $1 AND ($2::uuid IS NULL OR s.id = $2) ORDER BY lower(${libraryName}), s.id`, classId, id ?? null);
+  }
+
+  async updateClassMaterial(classId: string, id: string, input: ClassMaterialInput) {
+    if (!uuid.safeParse(id).success) throw new NotFoundException('Material was not found in this class.');
+    return this.store.transaction(async () => {
+      if (!(await this.store.run('UPDATE class_materials SET display_name = $1 WHERE class_id = $2 AND source_id = $3', input.name, classId, id)).changes) {
+        throw new NotFoundException('Material was not found in this class.');
+      }
+      await this.setMaterialTopics(classId, id, input.topicIds);
+      return this.libraryMaterial(classId, id);
+    });
+  }
+
+  private async libraryMaterial(classId: string, id: string) {
+    const [material] = await this.libraryMaterials(classId, id);
+    if (!material) throw new NotFoundException('Material was not found in this class.');
+    return material;
+  }
+
+  private async setMaterialTopics(classId: string, id: string, topicIds: string[]) {
+    const ids = [...new Set(topicIds)];
+    const topics = await this.store.all<{ id: string }>('SELECT id FROM class_topics WHERE class_id = $1 AND id = ANY($2::uuid[])', classId, ids);
+    if (topics.length !== ids.length) throw new BadRequestException('Choose topics from this class.');
+    await this.store.run('DELETE FROM class_material_topics WHERE class_id = $1 AND source_id = $2', classId, id);
+    await this.store.run('INSERT INTO class_material_topics (class_id, source_id, topic_id) SELECT $1, $2, unnest($3::uuid[])', classId, id, ids);
   }
 
   async shareMaterial(doc: string, id: string) {
@@ -162,8 +210,8 @@ export class SourcesService implements OnApplicationBootstrap {
     const sourceId = await this.store.transaction(async () => {
       const current = await this.store.document(doc, true);
       const source = current.context && uuid.safeParse(id).success && await this.store.one<SourceRow>(
-        `SELECT s.* FROM class_materials m JOIN sources s ON m.source_id = s.id
-         WHERE m.class_id = $1 AND m.source_id = $2`, current.context.classId, id);
+        `SELECT s.*, ${libraryName} AS name FROM class_materials m JOIN sources s ON m.source_id = s.id
+         WHERE m.class_id = $1 AND m.source_id = $2 AND s.status = 'ready'`, current.context.classId, id);
       if (!source) throw new NotFoundException('Material was not found in this class.');
       const existing = current.sources.find(item => !item.archived && (item.id === id || item.materialId === id));
       if (existing) return existing.id;

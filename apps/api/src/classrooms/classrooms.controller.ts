@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { classroomSchema, lessonSchema } from '../../../../libs/contracts/src/index.js';
+import { classroomSchema, classTopicSchema, lessonSchema } from '../../../../libs/contracts/src/index.js';
 import { check } from '../http/validation.js';
 import { ClassroomsService } from './classrooms.service.js';
 
@@ -27,6 +27,22 @@ export class ClassroomsController {
   @Patch(':classId/status')
   archive(@Param('classId') classId: string, @Body() body: unknown) {
     return this.classrooms.archive(classId, check(archiveSchema, body).archived);
+  }
+
+  @Post(':classId/topics')
+  createTopic(@Param('classId') classId: string, @Body() body: unknown) {
+    return this.classrooms.saveTopic(classId, check(classTopicSchema, body).title);
+  }
+
+  @Patch(':classId/topics/:topicId')
+  renameTopic(@Param('classId') classId: string, @Param('topicId') topicId: string, @Body() body: unknown) {
+    return this.classrooms.saveTopic(classId, check(classTopicSchema, body).title, topicId);
+  }
+
+  @Post(':classId/topics/:topicId/move')
+  moveTopic(@Param('classId') classId: string, @Param('topicId') topicId: string, @Body() body: unknown) {
+    const { direction } = check(z.strictObject({ direction: z.enum(['up', 'down']) }), body);
+    return this.classrooms.moveTopic(classId, topicId, direction);
   }
 
   @Post(':classId/lessons')

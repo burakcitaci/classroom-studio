@@ -309,6 +309,69 @@ test('classroom planning scopes lessons, prefills documents and preserves drafts
   assert.equal((await client.json(path)).classroom.archived, false);
 });
 
+test('generation uses the filed classroom subject when the plan subject is blank', async () => {
+  const classroom = await client.json('/classes', { method: 'POST', body: { title: 'Geography 11', subject: 'Geography', grade: '11' } });
+  const unfiled = await client.create();
+  const filed = await client.json('/documents/' + unfiled.id + '/location', { method: 'PATCH', body: {
+    edit: unfiled.edit, context: { classId: classroom.id, lessonId: null },
+  } });
+  assert.equal(filed.settings.brief.subject, '');
+  const settings = { ...filed.settings, rag: 'Off', brief: { ...filed.settings.brief, brief: 'Assess students on landforms.' } };
+  const done = await client.terminal(filed.id, await client.attempt(filed, settings));
+  assert.equal(done.stage, 'succeeded', done.error);
+  assert.equal(done.settings.brief.subject, 'Geography');
+  const generated = await client.doc(filed.id);
+  assert.equal(generated.settings.brief.subject, 'Geography');
+
+  const override = { ...generated.settings, brief: { ...generated.settings.brief, subject: 'Earth science' } };
+  const next = await client.terminal(filed.id, await client.attempt(generated, override));
+  assert.equal(next.stage, 'succeeded', next.error);
+  assert.equal(next.settings.brief.subject, 'Earth science');
+});
+
+test('class topics and named library files set the scope and exact sources of a new document', async () => {
+  const classroom = await client.json('/classes', { method: 'POST', body: { title: 'Geography 5', subject: 'Geography', grade: '5', language: 'de' } });
+  const path = '/classes/' + classroom.id;
+  const topic = title => client.json(path + '/topics', { method: 'POST', body: { title } });
+  const [weather, maps, europe] = [await topic('Wetter'), await topic('Kartenlesen'), await topic('Europa')];
+  await client.json(path + '/topics/' + weather.id, { method: 'PATCH', body: { title: 'Wetter und Klima' } });
+  const reordered = await client.json(path + '/topics/' + maps.id + '/move', { method: 'POST', body: { direction: 'up' } });
+  assert.deepEqual(reordered.map(item => item.id), [maps.id, weather.id, europe.id]);
+
+  const upload = (name, topics, text) => {
+    const body = new FormData();
+    body.set('file', new Blob([pdf(text)]), 'scan.pdf');
+    body.set('name', name);
+    body.set('topicIds', topics.join(','));
+    return client.json(path + '/library/files', { method: 'POST', body });
+  };
+  const weatherPdf = await upload('Wetter – Grundlagen', [weather.id], 'Weather describes short-term atmospheric conditions.');
+  const mapsPdf = await upload('Karten und Europa', [maps.id, europe.id], 'Map scales relate distances on a map to real distance.');
+  const formatPdf = await upload('Klausurvorlage', [], 'Assessment layout with space for student answers.');
+  const library = await until(async () => {
+    const result = await client.json(path + '/library');
+    return result.materials.length === 3 && result.materials.every(item => item.status === 'ready') && result;
+  });
+  assert.deepEqual(library.materials.find(item => item.id === weatherPdf.id).topicIds, [weather.id]);
+  await client.json(path + '/library/materials/' + weatherPdf.id, {
+    method: 'PATCH', body: { name: 'Wetter – Grundlagen', topicIds: [weather.id, europe.id] },
+  });
+  const create = selection => ({ method: 'POST', body: { kind: 'Exam', context: { classId: classroom.id, lessonId: null }, selection } });
+  assert.equal((await client.send('/documents', create({ topics: [weather.id], materials: [{ id: mapsPdf.id, role: 'content' }] }))).status, 400);
+  assert.deepEqual((await client.json(path)).documents, []);
+  const document = await client.json('/documents', create({ topics: [weather.id, maps.id], materials: [
+    { id: weatherPdf.id, role: 'content' }, { id: formatPdf.id, role: 'format' },
+  ] }));
+  assert.equal(document.settings.brief.topics, 'Kartenlesen, Wetter und Klima');
+  assert.equal(document.settings.rag, 'Basic');
+  assert.deepEqual(document.sources.map(item => item.name), ['Wetter – Grundlagen', 'Klausurvorlage']);
+  assert.deepEqual(document.settings.sources, [
+    { id: document.sources[0].id, role: 'content' }, { id: document.sources[1].id, role: 'format' },
+  ]);
+  const all = await client.json('/documents', create({ topics: 'all', materials: [{ id: mapsPdf.id, role: 'content' }] }));
+  assert.equal(all.settings.brief.topics, 'Kartenlesen, Wetter und Klima, Europa');
+});
+
 test('readiness, source retirement, class materials and duplication preserve teacher work', async () => {
   const classroom = await client.json('/classes', { method: 'POST', body: { title: 'Reuse 8A', subject: 'Geography', grade: '8' } });
   const context = { classId: classroom.id, lessonId: null };
@@ -316,7 +379,8 @@ test('readiness, source retirement, class materials and duplication preserve tea
   const path = '/documents/' + original.id;
   const addNote = name => client.json(path + '/notes', { method: 'POST', body: { name, text: 'Contour lines represent elevation.' } });
   const note = await addNote('Map notes');
-  for (let index = 0; index < 7; index++) await addNote('Notes ' + index);
+  const { sourceLimit } = await import('../dist/api/libs/contracts/src/index.js');
+  for (let index = 1; index < sourceLimit; index++) await addNote('Notes ' + index);
   assert.equal((await client.send(path + '/notes', { method: 'POST', body: { name: 'Extra', text: 'An extra note.' } })).status, 400);
 
   const settings = { ...original.settings, brief: { ...original.settings.brief, totalPoints: 5 }, sources: [{ id: note.id, role: 'content' }] };

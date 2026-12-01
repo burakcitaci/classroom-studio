@@ -1,11 +1,16 @@
 import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { documentContextInputSchema, initialSettings, kinds, settingsSchema, updateSchema, uuid } from '../../../../libs/contracts/src/index.js';
+import { documentContextInputSchema, initialSettings, kinds, selectionSchema, settingsSchema, sourceLimit, topicTextLimit, updateSchema, uuid } from '../../../../libs/contracts/src/index.js';
 import { ClassroomsService } from '../classrooms/classrooms.service.js';
 import { check, editSchema } from '../http/validation.js';
 import { StudioStore } from '../persistence/studio-store.js';
+import { SourcesService } from '../sources/sources.service.js';
 
-const createSchema = z.strictObject({ kind: z.enum(kinds), settings: settingsSchema.optional(), context: documentContextInputSchema.optional() });
+const createSchema = z.strictObject({
+  kind: z.enum(kinds), settings: settingsSchema.optional(), context: documentContextInputSchema.optional(),
+  selection: z.strictObject({ topics: z.union([z.literal('all'), z.array(uuid)]), materials: z.array(selectionSchema).max(sourceLimit)
+    .refine(items => new Set(items.map(item => item.id)).size === items.length, 'Choose each material only once.') }).optional(),
+});
 const fileSchema = z.strictObject({ edit: editSchema, context: documentContextInputSchema });
 const commitSchema = z.strictObject({ edit: editSchema, kind: z.enum(['Teacher', 'Ready']), acceptWarnings: z.boolean().default(false) });
 const duplicateSchema = fileSchema.extend({ version: uuid.optional() });
@@ -21,7 +26,7 @@ const renameSchema = z.strictObject({ name: z.string().trim().max(120), nameEdit
 
 @Controller('documents')
 export class DocumentsController {
-  constructor(private readonly store: StudioStore, private readonly classrooms: ClassroomsService) {}
+  constructor(private readonly store: StudioStore, private readonly classrooms: ClassroomsService, private readonly sources: SourcesService) {}
 
   @Get()
   list() { return this.store.list(); }
@@ -34,7 +39,43 @@ export class DocumentsController {
     const input = check(createSchema, body);
     if (input.settings?.sources.length) throw new BadRequestException('Upload sources after creating the document.');
     const settings = input.settings ?? initialSettings(input.kind);
-    return this.store.create(input.context ? await this.classrooms.prefill(settings, input.context) : settings, input.context);
+    const { context, selection } = input;
+    const planned = context ? await this.classrooms.prefill(settings, context) : settings;
+    if (!selection) return this.store.create(planned, context);
+    const classId = context?.classId;
+    if (!classId) throw new BadRequestException('Choose a class before selecting its topics and materials.');
+
+    return this.store.transaction(async () => {
+      const topics = await this.classrooms.topics(classId);
+      const ids = new Set(selection.topics === 'all' ? topics.map(topic => topic.id) : selection.topics);
+      const chosen = topics.filter(topic => ids.has(topic.id));
+      if (chosen.length !== ids.size) throw new BadRequestException('Choose topics from this class.');
+      if (chosen.length) {
+        const names = chosen.map(topic => topic.title).join(', ');
+        if (names.length > topicTextLimit) throw new BadRequestException('Choose fewer topics for this document.');
+        planned.brief.topics = names;
+        planned.brief.brief = settings.brief.brief || (planned.brief.language === 'de'
+          ? 'Erstelle ein Dokument zu den ausgewählten Themen.' : 'Create a document covering the selected topics.');
+      }
+      const materials = new Map((await this.sources.libraryMaterials(classId)).map(material => [material.id, material]));
+      for (const choice of selection.materials) {
+        const material = materials.get(choice.id);
+        if (material?.status !== 'ready') throw new BadRequestException('Choose materials that are ready in this class.');
+        if (ids.size && choice.role !== 'format' && !material.topicIds.some(id => ids.has(id))) {
+          throw new BadRequestException('Choose content materials that match the selected topics.');
+        }
+      }
+      const doc = await this.store.create(planned, context);
+      if (!selection.materials.length) return doc;
+      for (const choice of selection.materials) {
+        const source = await this.sources.attachMaterial(doc.id, choice.id);
+        planned.sources.push({ id: source.id, role: choice.role });
+      }
+      if (planned.automatic && selection.materials.some(choice => choice.role !== 'format' && materials.get(choice.id)?.type === 'file')) {
+        planned.rag = 'Basic';
+      }
+      return this.store.save(doc.id, { edit: doc.edit, settings: planned, draft: null });
+    });
   }
 
   @Get(':id')

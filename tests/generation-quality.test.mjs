@@ -52,6 +52,15 @@ test('respects explicit smaller scope and keeps ordinary quizzes and teacher gui
   assert.match(draftIssue(unsupported, context()), /Ground AFB II/);
 });
 
+test('rejects a chemistry exam title for a geography plan and accepts geography tasks that mention chemistry', () => {
+  const ctx = context();
+  ctx.settings.brief.subject = 'Geografie';
+  const draft = completeDraft();
+  assert.throws(() => validateAssessment({ ...draft, title: 'Abitur Chemie – Reaktionsgleichungen' }, ctx), /different subject.*Geografie/);
+  assert.throws(() => validateAssessment({ ...draft, title: 'Abiturorientierte Übungsklausur – Chemie' }, ctx), /different subject.*Geografie/);
+  assert.equal(validateAssessment({ ...draft, title: 'Geographie – Chemie vulkanischer Gase' }, ctx).sections.length, 3);
+});
+
 test('repairs a weak Abitur draft with quality feedback before accepting it', async t => {
   const ctx = context();
   const weak = completeDraft();
@@ -72,6 +81,25 @@ test('repairs a weak Abitur draft with quality feedback before accepting it', as
   assert.equal(calls, 2);
   assert.equal(validateAssessment(response.output, ctx).sections.flatMap(section => section.questions).length, 6);
   assert.equal(response.output.sections[0].title, 'AFB I: Reproduktion');
+});
+
+test('keeps a valid Abitur draft after removing copied student instructions in one call', async t => {
+  const ctx = context();
+  const draft = completeDraft();
+  draft.instructions = ctx.settings.brief.brief;
+  draft.sections[0].instructions = 'Verwenden Sie die Fachbegriffe aus dem Material.';
+  const structured = { ...draft, sections: Object.fromEntries(draft.sections.map((section, index) => [
+    'area' + (index + 1), { ...section, questions: Object.fromEntries(section.questions.map((question, i) => ['task' + (i + 1), question])) },
+  ])) };
+  const fetchMock = t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ message: { content: JSON.stringify(structured) } }));
+  const response = await new OllamaGenerator('http://localhost:11434', 'test-model').generate(ctx);
+  const valid = validateAssessment(response.output, ctx);
+  assert.equal(fetchMock.mock.callCount(), 1);
+  assert.equal(valid.instructions, '');
+  assert.equal(valid.sections[0].instructions, draft.sections[0].instructions);
+  assert.equal(valid.sections[0].questions[0].prompt, draft.sections[0].questions[0].prompt);
+  assert.match(response.warnings.join(' '), /Kopierte Planungshinweise/);
 });
 
 test('Abitur task slots and output budget are explicit, without changing ordinary generation limits', () => {

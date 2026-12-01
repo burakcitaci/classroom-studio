@@ -66,7 +66,10 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
     assert.equal((await store.searchDocuments({ query: '', page: 1 })).hasMore, true);
     assert.equal((await store.searchDocuments({ query: '', page: 6 })).items.length, 11);
     assert.equal((await store.jobRows(document)).length, 1);
-    assert.deepEqual(await store.all('SELECT name FROM migrations ORDER BY name'), [{ name: '001-initial.sql' }, { name: '002-document-types.sql' }, { name: '003-version-names.sql' }, { name: '004-source-archive.sql' }, { name: '005-class-materials.sql' }]);
+    assert.deepEqual(await store.all('SELECT name FROM migrations ORDER BY name'), [
+      { name: '001-initial.sql' }, { name: '002-document-types.sql' }, { name: '003-version-names.sql' },
+      { name: '004-source-archive.sql' }, { name: '005-class-materials.sql' }, { name: '006-class-topics.sql' },
+    ]);
     const saved = await Promise.allSettled([1, 2].map(number => store.save(document, {
       edit: persisted.edit, settings: { ...settings, brief: { ...settings.brief, brief: 'Edit ' + number } }, draft,
     })));
@@ -107,6 +110,13 @@ test('portable backup preserves database records and original files in a new wor
     await store.run("INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Map.txt', 'file', '.txt', 'ready')",
       sourceId, document.id);
     await writeFile(store.file(sourceId), 'A map legend explains symbols.');
+    const [classId, topicId, libraryId] = [randomUUID(), randomUUID(), randomUUID()];
+    await store.run("INSERT INTO classrooms (id, title, subject, grade, language, updated) VALUES ($1, 'Geography 5', 'Geography', '5', 'en', now())", classId);
+    await store.run("INSERT INTO class_topics (id, class_id, title) VALUES ($1, $2, 'Map skills')", topicId, classId);
+    await store.run("INSERT INTO sources (id, name, type, file_ext, status) VALUES ($1, 'Teacher map guide', 'file', '.txt', 'ready')", libraryId);
+    await store.run('INSERT INTO class_materials (class_id, source_id) VALUES ($1, $2)', classId, libraryId);
+    await store.run('INSERT INTO class_material_topics (class_id, source_id, topic_id) VALUES ($1, $2, $3)', classId, libraryId, topicId);
+    await writeFile(store.file(libraryId), 'The scale shows real-world distances.');
     await store.close();
     store = undefined;
     await backupCommand('create', backup);
@@ -116,6 +126,9 @@ test('portable backup preserves database records and original files in a new wor
     store = await StudioStore.connect(restoredData, database.env.DATABASE_URL, restoredSchema);
     assert.equal((await store.document(document.id)).sources[0].id, sourceId);
     assert.equal(await readFile(store.file(sourceId), 'utf8'), 'A map legend explains symbols.');
+    assert.equal(await readFile(store.file(libraryId), 'utf8'), 'The scale shows real-world distances.');
+    assert.deepEqual(await store.one('SELECT title FROM class_topics WHERE id = $1', topicId), { title: 'Map skills' });
+    assert.deepEqual(await store.one('SELECT topic_id FROM class_material_topics WHERE source_id = $1', libraryId), { topic_id: topicId });
   } finally {
     await store?.close();
     await dropTestSchema(restoredSchema);

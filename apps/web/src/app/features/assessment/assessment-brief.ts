@@ -6,7 +6,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
-import { modes, type RagMode } from '../../../../../../libs/contracts/src';
+import { modes, topicTextLimit, type RagMode } from '../../../../../../libs/contracts/src';
 import { SourceMaterials } from '../sources/source-materials';
 
 @Component({
@@ -23,6 +23,7 @@ export class AssessmentBrief {
   protected showTypes = false;
   protected readonly hasSelectedType = (type: DocumentType) => type.id === this.vm.settings.brief.documentType?.id;
   protected readonly modes = modes;
+  protected readonly topicTextLimit = topicTextLimit;
   protected readonly modeInfo: Record<RagMode, string> = {
     Off: $localize`:@@ui_7c690a44b31f:Use your brief and pasted notes.`,
     Basic: $localize`:@@ui_f4f3deac8bcf:Find excerpts with similar meaning.`,

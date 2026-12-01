@@ -12,7 +12,7 @@ export const decode = <T>(value: string): T => JSON.parse(value) as T;
 
 export interface Chunk { id: string; source_id: string; ordinal: number; text: string }
 export interface SourceRow {
-  id: string; doc_id: string; name: string; type: Source['type']; file_ext: string | null;
+  id: string; doc_id: string | null; name: string; type: Source['type']; file_ext: string | null;
   status: Source['status']; preview: string; error: string | null; retryable: number; chunks: number;
   archived: boolean;
   original_id: string | null;
@@ -158,7 +158,8 @@ export class StudioStore {
     const { brief } = decode<Settings>(row.settings);
     const draft = row.draft ? decode<Assessment>(row.draft) : null;
     const context = contextView(row);
-    const plannedTitle = brief.topics ? brief.topics + ' · ' + documentKind(brief) : brief.subject || brief.brief.slice(0, 75);
+    const topics = brief.topics.length > 100 ? brief.topics.slice(0, 99).trimEnd() + '…' : brief.topics;
+    const plannedTitle = topics ? topics + ' · ' + documentKind(brief) : brief.subject || brief.brief.slice(0, 75);
     return { id: row.id, updated: row.updated, context, title: draft?.title ?? (plannedTitle || 'Untitled ' + documentKind(brief).toLowerCase()),
       kind: brief.kind, documentType: brief.documentType, subject: brief.subject, grade: brief.grade, language: brief.language,
       status: row.ready ? 'Ready' : draft ? 'Draft' : 'Planning' };

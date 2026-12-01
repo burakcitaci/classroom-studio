@@ -7,7 +7,8 @@ export * from './classrooms.js';
 
 export const kinds = ['Exam', 'Quiz', 'Worksheet', 'Practice Test', 'Custom'] as const;
 export const modes = ['Off', 'Basic', 'Advanced', 'Graph'] as const;
-export const sourceLimit = 8;
+export const sourceLimit = 16;
+export const topicTextLimit = 3500;
 export const roles = ['format', 'content', 'both'] as const;
 export const roleLabels = { format: 'Match this format', content: 'Use this content', both: 'Both' } as const;
 export type RagMode = typeof modes[number];
@@ -22,7 +23,7 @@ export const briefSchema = z.strictObject({
   brief: z.string().trim().max(3500),
   subject: optionalText(120),
   grade: optionalText(80),
-  topics: optionalText(350),
+  topics: optionalText(topicTextLimit),
   language: z.enum(['en', 'de']).default('en'),
   duration: z.number().int().min(1).max(480).nullable().default(null),
   difficulty: z.enum(['Mixed', 'Introductory', 'Standard', 'Challenging']).default('Mixed'),

@@ -1,7 +1,4 @@
-<studio-page-header [title]="ui('Documents')" [description]="ui('Find and create assessments for any class or lesson.')">
-  <details class="overflow-menu"><summary class="btn ghost" [attr.aria-label]="ui('More options')"><studio-icon name="more" /></summary><div class="menu-popover"><button class="btn ghost" [disabled]="vm.busy" (click)="vm.create(createKind, true)"><studio-icon name="spark" />{{ ui('Try a sample exam') }}</button></div></details>
-  <button studioButton variant="primary" type="button" (click)="openCreate()"><studio-icon name="plus" />{{ ui('Create document') }}</button>
-</studio-page-header>
+<studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')" />
 
 <section class="library" i18n-aria-label="@@ui_911b44bdfad4" aria-label="Document library">
   <div class="library-toolbar">
@@ -64,29 +61,8 @@
     <div class="empty-library">
       <span class="empty-icon"><studio-icon [name]="hasFilters ? 'search' : 'docs'" /></span>
       <h3>{{ hasFilters ? ui('No matching documents') : ui('No documents yet') }}</h3>
-      <p>{{ hasFilters ? ui('Try a different search or clear the filters.') : ui('Create a document or try the sample exam to see how Studio works.') }}</p>
-      @if (!hasFilters) { <button class="btn" (click)="vm.create(createKind, true)" [disabled]="vm.busy"><studio-icon name="spark" />{{ ui('Try a sample exam') }}</button> }
+      <p>{{ hasFilters ? ui('Try a different search or clear the filters.') : ui('Open Classes to create a document.') }}</p>
       @if (hasFilters) { <button type="button" class="btn small" (click)="clearFilters()" i18n="@@ui_412226715c56">Clear filters</button> }
     </div>
   }
 </section>
-
-@if (showCreate) {
-  <studio-teacher-dialog i18n-title="@@ui_fc51cb7ddc24" title="Create document" i18n-description="@@ui_a92f92b4ff4b" description="Choose the kind of assessment you want to make."
-    [busy]="vm.busy" (closed)="showCreate = false">
-    @if (!vm.documentTypes.items().length) { <p>{{ copy.noTypes }}</p><button class="btn" (click)="vm.openTypes(true)">{{ copy.manageTypes }}</button> }
-    <form (ngSubmit)="createDocument()">
-      @if (createError()) { <div class="message danger" role="alert">{{ createError() }}</div> }
-      <label class="field"><span i18n="@@ui_300b6ef0cdd8">Document type</span>
-        <select name="create-kind" [(ngModel)]="createKind">
-
-          @for (type of vm.documentTypes.items(); track type.id) { <option [value]="type.id">{{ type.title }}</option> }
-        </select>
-      </label>
-      <div class="button-row justify-end mt-5">
-        <button class="btn" type="button" [disabled]="vm.busy" (click)="showCreate = false" i18n="@@ui_77dfd2135f4d">Cancel</button>
-        <button brnButton class="btn primary" type="submit" [disabled]="vm.busy || !createKind" i18n="@@ui_fc51cb7ddc24">Create document</button>
-      </div>
-    </form>
-  </studio-teacher-dialog>
-}

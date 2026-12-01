@@ -5,14 +5,20 @@
       <studio-status-badge [status]="doc.ready ? 'Ready' : vm.draft ? 'Draft' : 'Planning'" />
       <span>
         {{ vm.typeTitle }} · {{ vm.settings.brief.language === 'de' ? ui('German') : ui('English') }}
+        @if (vm.settings.brief.subject) { · {{ vm.settings.brief.subject }} }
         @if (vm.settings.brief.grade) { · {{ vm.settings.brief.grade }} }
         @if (vm.draft) { · {{ points(vm.draft) }} <ng-container i18n="@@ui_819f41f05837">points</ng-container> }
       </span>
 
     </div>
     <div class="document-header-actions">
-      <button class="btn" type="button" aria-haspopup="dialog" [disabled]="vm.savingPlan" (click)="showFiling = true">{{ ui('Organize') }}</button>
-      <button class="btn" type="button" aria-haspopup="dialog" [disabled]="vm.busy || vm.planEditing" (click)="showDuplicate = true" i18n="@@duplicateDocument">Duplicate document</button>
+      <details class="overflow-menu">
+        <summary class="btn"><ng-container i18n="@@documentActions">Document actions</ng-container> <studio-icon name="down" /></summary>
+        <div class="menu-popover">
+          <button class="btn ghost" type="button" aria-haspopup="dialog" [disabled]="vm.savingPlan" (click)="showFiling = true">{{ ui('Organize') }}</button>
+          <button class="btn ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy || vm.planEditing" (click)="showDuplicate = true" i18n="@@duplicateDocument">Duplicate document</button>
+        </div>
+      </details>
       @if (vm.draft) {
         <button class="btn" type="button" aria-haspopup="dialog" (click)="vm.toggleExports()"><studio-icon name="download" />{{ ui('Export') }}</button>
         @if (selectedTab === 'editor') { <button class="btn primary ready-action" [disabled]="vm.busy || doc.ready" (click)="editor()?.markReady()"><studio-icon name="check" />{{ doc.ready ? ui('Ready') : ui('Mark as ready') }}</button> }

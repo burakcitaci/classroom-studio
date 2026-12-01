@@ -120,6 +120,11 @@ export class GenerationService implements OnApplicationBootstrap {
     const input = decode<Input>(row.input);
     const { existing } = input;
     const settings = { ...input.settings, brief: briefLimits(input.settings.brief) };
+    if (!settings.brief.subject.trim()) {
+      const classroom = await this.store.one<{ subject: string }>(
+        'SELECT c.subject FROM documents d JOIN classrooms c ON c.id = d.class_id WHERE d.id = $1', row.doc_id);
+      settings.brief.subject = classroom?.subject.trim() ?? '';
+    }
     audit.settings = settings;
     const requested = await this.store.selectedSources(row.doc_id, settings, true);
     const chunksBySource = new Map(await Promise.all(requested.map(async source => [source.id, await this.store.chunks(source.id)] as const)));

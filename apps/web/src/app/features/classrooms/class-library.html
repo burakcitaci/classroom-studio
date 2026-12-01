@@ -1,0 +1,149 @@
+<section class="panel class-library" [attr.aria-busy]="library.isLoading() && !library.hasValue()">
+  @if (library.error(); as issue) {
+    <div class="message danger" role="alert">{{ message(issue) }}</div>
+    <button class="btn" type="button" (click)="library.reload()" i18n="@@ui_042c862e4467">Try again</button>
+  } @else if (!library.hasValue()) {
+    <p role="status" i18n="@@libraryLoading">Loading class materials and topics…</p>
+  } @else if (section() === 'topics') {
+    <div class="section-head">
+      <div><h2 i18n="@@ui_07e4f9c27860">Topics</h2>
+        <p i18n="@@topicHelp">Organize the school year into topics and use them to set the scope of a document.</p></div>
+      @if (!archived()) {
+        <button class="btn primary" type="button" (click)="editTopic()" [disabled]="busy()"><studio-icon name="plus" />{{ topicHeading.add }}</button>
+      }
+    </div>
+    @if (error() && !editingTopic()) { <p class="message danger" role="alert">{{ error() }}</p> }
+    <ul class="library-list">
+      @for (topic of topics(); track topic.id) {
+        <li class="library-row">
+          <div><strong>{{ topic.title }}</strong><small i18n="@@topicMaterialCount">Materials: {{ count(topic.id) }}</small></div>
+          @if (!archived()) {
+            <div class="button-row">
+              <button class="btn small" type="button" (click)="editTopic(topic)" [disabled]="busy()"
+                i18n-aria-label="@@topicRenameLabel" aria-label="Rename {{ topic.title }}"><studio-icon name="edit" /><span i18n="@@topicRenameAction">Rename</span></button>
+              <button class="btn small topic-move" type="button" [disabled]="$first || busy()" (click)="moveTopic(topic, 'up')"
+                i18n-aria-label="@@topicMoveUp" aria-label="Move {{ topic.title }} up">↑</button>
+              <button class="btn small topic-move" type="button" [disabled]="$last || busy()" (click)="moveTopic(topic, 'down')"
+                i18n-aria-label="@@topicMoveDown" aria-label="Move {{ topic.title }} down">↓</button>
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="library-empty" i18n="@@topicEmpty">Add your first topic, for example Weather and Climate.</li>
+      }
+    </ul>
+  } @else {
+    <div class="section-head">
+      <div><h2 i18n="@@classMaterials">Class materials</h2>
+        <p i18n="@@libraryHelp">Upload teaching materials once and reuse them in documents for this class.</p></div>
+      @if (!archived()) {
+        <input #files class="sr-only" type="file" multiple accept=".pdf,.docx,.txt" i18n-aria-label="@@libraryAddFiles" aria-label="Add files"
+          (change)="stage(files.files); files.value = ''">
+        <button class="btn primary" type="button" [disabled]="busy()" (click)="files.click()"><studio-icon name="upload" />
+          <span i18n="@@libraryAddFiles">Add files</span></button>
+      }
+    </div>
+    @if (feedback()) { <p role="status" class="form-help">{{ feedback() }}</p> }
+    @if (topics().length && materials().length) {
+      <label class="field library-filter"><span i18n="@@libraryFilter">Filter materials by topic</span>
+        <select [ngModel]="filter()" (ngModelChange)="filter.set($event)">
+          <option value="" i18n="@@libraryAllMaterials">All materials</option>
+          @for (topic of topics(); track topic.id) { <option [value]="topic.id">{{ topic.title }}</option> }
+          <option value="untagged" i18n="@@libraryUntagged">Without a topic</option>
+        </select>
+      </label>
+    }
+    <ul class="library-list">
+      @for (material of visibleMaterials(); track material.id) {
+        <li class="library-row">
+          <div><strong>{{ material.name }}</strong>
+            <div class="library-tags">
+              @for (topic of topics(); track topic.id) {
+                @if (material.topicIds.includes(topic.id)) { <span class="badge">{{ topic.title }}</span> }
+              }
+              @if (material.status === 'ready') { <span class="badge green" i18n="@@libraryReady">Ready to use</span> }
+              @else if (material.status === 'error') { <span class="badge red">{{ ui('Needs attention') }}</span> }
+              @else { <span class="badge" i18n="@@libraryProcessing">Processing file…</span> }
+            </div>
+            @if (material.error) { <small class="source-error">{{ ui(material.error) }}</small> }
+          </div>
+          @if (!archived()) { <button class="btn small" type="button" (click)="editMaterial(material)" [disabled]="busy()"
+            i18n-aria-label="@@materialEditLabel" aria-label="Edit {{ material.name }}"><studio-icon name="edit" /><span i18n="@@materialEdit">Edit material</span></button> }
+        </li>
+      } @empty {
+        <li class="library-empty">
+          @if (filter()) { <ng-container i18n="@@libraryNoMatches">No materials match this filter.</ng-container> }
+          @else { <ng-container i18n="@@libraryEmpty">Add PDFs, Word documents or text files to build your class library.</ng-container> }
+        </li>
+      }
+    </ul>
+  }
+</section>
+
+@if (editingTopic(); as topic) {
+  <studio-teacher-dialog [title]="topic.id ? topicHeading.edit : topicHeading.add" [busy]="busy()" (closed)="closeDialog()">
+    <form (ngSubmit)="saveTopic(topic)">
+      @if (error()) { <p class="message danger" role="alert">{{ error() }}</p> }
+      <label class="field"><span i18n="@@topicTitle">Topic title</span><input name="title" required maxlength="100" [(ngModel)]="topicTitle" [disabled]="busy()"></label>
+      <div class="dialog-actions button-row">
+        <button class="btn" type="button" (click)="closeDialog()" [disabled]="busy()" i18n="@@ui_77dfd2135f4d">Cancel</button>
+        <button class="btn primary" type="submit" [disabled]="!topicTitle.trim() || busy()" i18n="@@topicSave">Save topic</button>
+      </div>
+    </form>
+  </studio-teacher-dialog>
+}
+
+@if (editingMaterial(); as material) {
+  <studio-teacher-dialog i18n-title="@@materialEdit" title="Edit material" [busy]="busy()" (closed)="closeDialog()">
+    @if (error()) { <p class="message danger" role="alert">{{ error() }}</p> }
+    <form (ngSubmit)="saveMaterial(material)">
+      <label class="field"><span i18n="@@materialTitle">Material title</span><input name="title" required maxlength="220" [(ngModel)]="material.name" [disabled]="busy()"></label>
+      <ng-container [ngTemplateOutlet]="topicChoices" [ngTemplateOutletContext]="{ $implicit: material }" />
+      <div class="dialog-actions button-row">
+        <button class="btn" type="button" (click)="closeDialog()" [disabled]="busy()" i18n="@@ui_77dfd2135f4d">Cancel</button>
+        <button class="btn primary" type="submit" [disabled]="busy() || !material.name.trim()" i18n="@@materialSave">Save material</button>
+      </div>
+    </form>
+  </studio-teacher-dialog>
+}
+
+@if (pending().length) {
+  <studio-teacher-dialog i18n-title="@@libraryUploadTitle" title="Name and upload files" [busy]="busy()" (closed)="closeDialog()">
+    @if (error()) { <p class="message danger" role="alert">{{ error() }}</p> }
+    <p class="form-help" i18n="@@libraryUploadHelp">Set a title and choose topics for each file. PDF, DOCX and TXT files can be up to 10 MB each.</p>
+    <div class="library-inline-form">
+      <label class="field"><span i18n="@@libraryNewTopic">New topic for these files</span><input [(ngModel)]="uploadTopic" maxlength="100" [disabled]="busy()" (keydown.enter)="uploadTopic.trim() && addUploadTopic()"></label>
+      <button class="btn small" type="button" [disabled]="!uploadTopic.trim() || busy()" (click)="addUploadTopic()" i18n="@@libraryCreateAndAssign">Create and assign</button>
+    </div>
+    <div class="library-list">
+      @for (item of pending(); track item.file) {
+        <section class="library-file">
+          <label class="field"><span i18n="@@materialTitle">Material title</span><input [(ngModel)]="item.name" maxlength="220" required [disabled]="busy()"></label>
+          <small class="form-help library-filename">{{ item.file.name }}</small>
+          <ng-container [ngTemplateOutlet]="topicChoices" [ngTemplateOutletContext]="{ $implicit: item }" />
+          @if (item.error) { <p class="message danger" role="alert">{{ item.error }}</p> }
+          <button class="link-button" type="button" (click)="skipFile(item)" [disabled]="busy()"
+            i18n="@@librarySkipFile">Skip this file</button>
+        </section>
+      }
+    </div>
+    <div class="dialog-actions button-row">
+      <button class="btn" type="button" (click)="closeDialog()" [disabled]="busy()" i18n="@@ui_77dfd2135f4d">Cancel</button>
+      <button class="btn primary" type="button" (click)="upload()" [disabled]="busy() || !canUpload()" i18n="@@libraryUploadFiles">Upload files</button>
+    </div>
+  </studio-teacher-dialog>
+}
+
+<ng-template #topicChoices let-item>
+  @if (topics().length) {
+    <fieldset class="library-topic-choices" [disabled]="busy()">
+      <legend i18n="@@libraryOptionalTopics">Topics (optional)</legend>
+      <div class="library-tags">
+        @for (topic of topics(); track topic.id) {
+          <label class="library-check"><input #topicCheck type="checkbox" [checked]="item.topicIds.includes(topic.id)"
+            (change)="toggleTopic(item, topic.id, topicCheck.checked)"><span>{{ topic.title }}</span></label>
+        }
+      </div>
+    </fieldset>
+  }
+</ng-template>

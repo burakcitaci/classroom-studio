@@ -10,7 +10,7 @@
         }
       </select>
     </label>
-    @if (classId) {
+    @if (lessons().length) {
       <label class="field"><ng-container i18n="@@ui_188ecdea21f3">Lesson</ng-container>
         <select name="lesson" [(ngModel)]="lessonId" [disabled]="loading() || saving()">
           <option value="" i18n="@@ui_adda9d3c2b48">Class only</option>

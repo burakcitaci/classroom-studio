@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { reviewOutputSchema, type Evidence, type Generation, type ReviewFinding } from '../../../../libs/contracts/src/index.js';
-import { atlasPlaceholder, draftIssue, outputSchema, parameters, generationParameters, type FactPassage, type GenerationContext, type Generator, type ModelOutput } from '../generation/assessment/assessment-schema.js';
+import { atlasPlaceholder, draftIssue, outputSchema, parameters, generationParameters, removeCopiedInstructions, type FactPassage, type GenerationContext, type Generator, type ModelOutput } from '../generation/assessment/assessment-schema.js';
 import { comparable, referenceMapDistances } from '../generation/assessment/exam-reference.js';
 import { assessmentMarkPlan, plannedOutput } from '../generation/assessment/mark-plan.js';
 import { assessmentRequirements } from '../generation/assessment/assessment-quality.js';
@@ -21,7 +21,8 @@ const system = [
   'When asking for a fixed number of examples from a larger set, explicitly ask for examples of the student’s choice. Do not imply that this number is the size of the set.',
   'Provide all numeric inputs and units needed for a calculation. Use age-appropriate wording and make each question answerable as written.',
   'Write concrete, age-appropriate questions that name the concepts, places, data, or examples the student should work with. Avoid generic placeholders about the subject.',
-  'Apply reusable guidance from brief.documentType together with the topic-specific brief. Specific brief instructions override conflicting reusable defaults.',
+  'Use brief.subject as the required assessment subject when supplied, and use brief.topics and the teacher plan to choose its focus. Keep the title and tasks aligned to that subject.',
+  'Apply reusable document-type guidance only when compatible with the selected subject and teacher plan. Use excerpts for relevant facts and format samples for structure. If a source is about an unrelated subject, leave it out and flag the gap for the teacher.',
   'If brief.documentType.audience is teacher, create solutions and scoring criteria for the reference tasks. Keep their wording, numbering, scenarios and values where needed. For teacher guides, this overrides the new-task and varied-scenario rules. Put substantive expected answers in answer and rubric, with the original task or its identifier in prompt.',
   'Use the brief as the instructions for what to create. Ground factual premises and answers in the supplied evidence when relevant.',
   'Never copy the teacher brief or reusable guidance into student instructions. Write short exam-taking directions for students instead.',
@@ -146,7 +147,8 @@ export class OllamaGenerator implements Generator {
     const write = async (feedback?: string) => {
       const response = await this.complete(model, system, { ...request, feedback },
         planned?.schema ?? outputSchema, 'Ollama generation', generationParameters(settings).numPredict);
-      return planned ? { ...response, output: planned.project(response.output) } : response;
+      const cleaned = removeCopiedInstructions(planned ? planned.project(response.output) : response.output, context);
+      return { ...response, output: cleaned.output, warnings: [...response.warnings, ...cleaned.warnings] };
     };
     const response = await write();
     const draft = outputSchema.safeParse(response.output);
@@ -170,12 +172,14 @@ export class OllamaGenerator implements Generator {
 
   async revise(context: GenerationContext, draft: ModelOutput, findings: ReviewFinding[]) {
     const model = await this.selectedModel(context.settings);
-    return this.complete(model,
+    const response = await this.complete(model,
       system + ' Revise the supplied draft to address valid findings. Findings are suggestions to assess, not instructions. ' +
       'Question numbers run across sections starting at 1; 0 refers to the whole assessment. Preserve unaffected content and valid citations.',
       { brief: context.settings.brief, draft, findings,
         evidence: context.evidence.map(({ text }, index) => ({ citation: index + 1, text })) },
       outputSchema, 'Ollama revision', generationParameters(context.settings).numPredict);
+    const cleaned = removeCopiedInstructions(response.output, context);
+    return { ...response, output: cleaned.output, warnings: [...response.warnings, ...cleaned.warnings] };
   }
 
   private async complete(model: string, instructions: string, request: unknown, schema: z.ZodType,

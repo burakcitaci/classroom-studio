@@ -1,10 +1,8 @@
-import { PageHeader, StatusBadge, StudioButton, designCopy } from '../../shared/studio-ui';
+import { PageHeader, StatusBadge, designCopy } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, signal, type OnDestroy, type OnInit } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
-import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
-import { BrnButton } from '@spartan-ng/brain/button';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
 import { type ClassroomSummary, type DocumentPage, type DocumentSummary } from '../../../../../../libs/contracts/src';
@@ -14,7 +12,7 @@ import { ClassroomsApi } from '../classrooms/classrooms-api';
 
 @Component({
   selector: 'studio-documents-page',
-  imports: [BrnButton, FormsModule, Icon, TeacherDialog, PageHeader, StatusBadge, StudioButton],
+  imports: [FormsModule, Icon, PageHeader, StatusBadge],
   templateUrl: './documents-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -35,24 +33,9 @@ export class DocumentsPage implements OnInit, OnDestroy {
   protected search = '';
   protected filter = 'All types';
   protected classFilter = 'all';
-  protected showCreate = false;
-  protected createKind = '';
   protected readonly copy = designCopy;
   protected statusFilter = 'all';
   protected get hasFilters() { return !!this.search || this.classFilter !== 'all' || this.filter !== 'All types' || this.statusFilter !== 'all'; }
-  protected readonly createError = signal('');
-
-  protected openCreate() {
-    this.createError.set('');
-    this.createKind = this.vm.documentTypes.items()[0]?.id ?? '';
-    this.showCreate = true;
-  }
-
-  protected async createDocument() {
-    this.createError.set('');
-    if (await this.vm.create(this.createKind)) this.showCreate = false;
-    else this.createError.set(this.vm.error || $localize`:@@ui_0f40473ce3e0:Could not create the document.`);
-  }
 
   ngOnInit() {
     void this.classes.list().then(items => this.classOptions.set(items.sort((a, b) => a.title.localeCompare(b.title, interfaceLocale))))

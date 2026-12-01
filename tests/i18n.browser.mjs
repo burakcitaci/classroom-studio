@@ -33,7 +33,7 @@ test('German interface follows browser language and safely switches to English',
 });
 
 test('language switching saves document edits and preserves exam language and enum values', async ({ page }) => {
-  await page.goto('/?view=documents&lang=en');
+  await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   await page.getByRole('dialog').getByRole('combobox', { name: /^Document type/ }).selectOption({ label: 'Exam' });
   await page.getByRole('dialog').getByRole('button', { name: 'Create document', exact: true }).click();
@@ -64,17 +64,17 @@ test('language switching saves document edits and preserves exam language and en
 
 test('German document creation sends stable schema values and fits a mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?view=documents');
+  await page.goto('/');
   await page.getByRole('button', { name: 'Dokument erstellen', exact: true }).click();
   await page.getByRole('dialog').getByRole('combobox', { name: /^Dokumenttyp/ }).selectOption({ label: 'Worksheet' });
   await page.getByRole('dialog').getByRole('button', { name: 'Dokument erstellen', exact: true }).click();
   await expect(page.locator('studio-assessment-brief').getByLabel('Dokumenttyp').locator('option:checked')).toHaveText('Worksheet');
   await expect(page.getByRole('tab', { name: 'Plan', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Entwurf erstellen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Plan speichern und Entwurf erstellen', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Menü öffnen', exact: true }).click();
   await page.locator('#mobile-interface-language').selectOption('en');
   await page.getByRole('dialog').getByRole('button', { name: /^(Sprache der Oberfläche|Interface language):/ }).click();
-  await expect(page.getByRole('button', { name: 'Generate draft', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save plan and generate', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });

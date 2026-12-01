@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { pdf } from './fixtures.mjs';
 
 test('plans a class and a lesson, reuses lesson context and finds the document again', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create class', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   const navigation = page.getByRole('navigation', { name: 'Workspace', exact: true });
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
@@ -25,13 +28,16 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await expect(page.getByRole('heading', { name: 'Biology · Grade 5', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
-  await page.getByRole('button', { name: 'Add lesson', exact: true }).click();
-  dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Lesson title').fill('Cells and living things');
-  await dialog.getByLabel('Lesson date').fill('2026-11-18');
-  await dialog.getByLabel('Description').fill('Compare two microscope images.');
-  await dialog.getByLabel('Learning goals').fill('Identify the cell wall and nucleus.');
-  await dialog.getByRole('button', { name: 'Add lesson', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Add lesson', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Lessons', exact: true })).toHaveCount(0);
+  const classId = new URL(page.url()).searchParams.get('class');
+  const legacy = await page.request.post('/api/classes/' + classId + '/lessons', { data: {
+    title: 'Cells and living things', date: '2026-11-18', description: 'Compare two microscope images.',
+    goals: 'Identify the cell wall and nucleus.',
+  } });
+  expect(legacy.ok()).toBeTruthy();
+  await page.reload();
+  await page.getByRole('button', { name: /Cells and living things.*0 documents/ }).click();
   await expect(page.getByRole('heading', { name: 'Cells and living things', exact: true })).toBeVisible();
   await expect(page.getByText('Identify the cell wall and nucleus.', { exact: true })).toBeVisible();
 
@@ -60,6 +66,7 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await page.getByLabel('Filter by class').selectOption({ label: 'Biology · Grade 5' });
   await expect(page.getByRole('button', { name: /^Plant and animal cells · Quiz/ }).first()).toBeVisible();
   await page.getByRole('button', { name: /^Plant and animal cells · Quiz/ }).first().click();
+  await page.getByText('Document actions', { exact: true }).click();
   await page.getByRole('button', { name: 'Organize', exact: true }).click();
   dialog = page.getByRole('dialog');
   const lessonPicker = dialog.getByRole('combobox', { name: 'Lesson', exact: true });
@@ -76,7 +83,7 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await page.getByRole('button', { name: 'Archive class' }).click();
   await expect(page.getByText(/This class is archived/)).toBeVisible();
   await page.getByRole('button', { name: 'Reopen class' }).click();
-  await expect(page.getByRole('button', { name: 'Add lesson', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
 });
 
 test('class materials and duplicates can be reused from a filed document', async ({ page }) => {
@@ -102,6 +109,7 @@ test('class materials and duplicates can be reused from a filed document', async
   await expect(page.getByRole('button', { name: 'Added', exact: true })).toBeDisabled();
   await page.getByLabel('What should Studio create?').fill('A worksheet about map scales.');
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+  await page.getByText('Document actions', { exact: true }).click();
   await page.getByRole('button', { name: 'Duplicate document' }).click();
   const dialog = page.getByRole('dialog', { name: 'Duplicate document' });
   await dialog.getByRole('combobox', { name: 'Lesson', exact: true }).selectOption({ label: 'Using maps' });
@@ -113,6 +121,62 @@ test('class materials and duplicates can be reused from a filed document', async
   expect(duplicate.context.lessonId).toBe(lesson.id);
   expect(duplicate.sources[0].name).toBe('Reusable map notes');
 });
+
+test('teachers name PDFs, organize topics and choose exact exam materials on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const classroom = await (await page.request.post('/api/classes', {
+    data: { title: 'Geography · Grade 5', subject: 'Geography', grade: '5' },
+  })).json();
+  await page.goto('/?class=' + classroom.id + '&lang=en');
+  await page.getByRole('button', { name: 'Topics', exact: true }).click();
+  await page.getByRole('button', { name: 'Add topic', exact: true }).click();
+  await page.getByRole('dialog').getByLabel('Topic title').fill('Weather and Climate');
+  await page.getByRole('button', { name: 'Save topic', exact: true }).click();
+  await expect(page.getByText('Weather and Climate', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Materials', exact: true }).click();
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'weather-scan.pdf', mimeType: 'application/pdf', buffer: pdf('Weather describes short-term atmospheric conditions.') },
+    { name: 'clouds-scan.pdf', mimeType: 'application/pdf', buffer: pdf('Cumulus clouds often form when warm air rises.') },
+    { name: 'layout-scan.pdf', mimeType: 'application/pdf', buffer: pdf('Assessment layout with space for student answers.') },
+  ]);
+  let dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Material title').first()).toHaveValue('weather-scan');
+  for (const [index, title] of ['Weather Basics', 'Cloud Types', 'Past Exam Layout'].entries()) {
+    await dialog.getByLabel('Material title').nth(index).fill(title);
+  }
+  await dialog.getByLabel('New topic for these files').fill('Maps');
+  await dialog.getByRole('button', { name: 'Create and assign' }).click();
+  const groups = dialog.getByRole('group', { name: 'Topics (optional)' });
+  await expect(groups.first().getByRole('checkbox', { name: 'Maps' })).toBeChecked();
+  for (const index of [0, 1]) {
+    await groups.nth(index).getByRole('checkbox', { name: 'Maps' }).uncheck();
+    await groups.nth(index).getByRole('checkbox', { name: 'Weather and Climate' }).check();
+  }
+  await dialog.getByRole('button', { name: 'Upload files', exact: true }).click();
+  await expect(page.getByText('Ready to use', { exact: true })).toHaveCount(3, { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Create document', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Document type').selectOption({ label: 'Exam' });
+  await dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true }).check();
+  await expect(dialog.getByRole('checkbox', { name: 'Weather Basics', exact: true })).toBeChecked();
+  await dialog.getByRole('checkbox', { name: 'Cloud Types', exact: true }).uncheck();
+  await expect(dialog.getByRole('checkbox', { name: 'Past Exam Layout', exact: true })).toHaveCount(0);
+  await dialog.getByLabel('Format reference (optional)').selectOption({ label: 'Past Exam Layout' });
+  await expect(dialog.getByText('Sources selected: 2 of 16')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
+  await expect(page.getByLabel('Topics', { exact: true })).toHaveValue('Weather and Climate');
+  const id = new URL(page.url()).searchParams.get('document');
+  const document = await (await page.request.get('/api/documents/' + id)).json();
+  assertSelectedMaterials(document);
+});
+
+function assertSelectedMaterials(document) {
+  const sources = new Map(document.sources.map(source => [source.id, source.name]));
+  expect(document.settings.sources.map(source => [sources.get(source.id), source.role])).toEqual([
+    ['Weather Basics', 'content'], ['Past Exam Layout', 'format'],
+  ]);
+}
 
 import { ensureDocumentTypes } from './type-fixtures.mjs';
 test.beforeEach(async ({ request }) => { await ensureDocumentTypes(request); });

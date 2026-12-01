@@ -55,7 +55,7 @@ export class DemoGenerator implements Generator {
     const { brief } = settings;
     const language = brief.language;
     const labels = localization[language];
-    const topic = brief.topics || brief.subject || brief.brief.slice(0, 80).replace(/[.!?]$/, '');
+    const topic = (brief.topics || brief.subject || brief.brief).slice(0, 80).trimEnd().replace(/[.!?]$/, '');
     const isEcosystem = /ecosystem|food chain|food web|ökosystem|nahrungskette|nahrungsnetz/i.test(
       [brief.brief, brief.subject, brief.topics].join(' '));
     const bank = isEcosystem ? ecosystem[language] : labels.generic(topic);

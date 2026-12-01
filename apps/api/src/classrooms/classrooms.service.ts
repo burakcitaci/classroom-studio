@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type {
-  Classroom, ClassroomDetail, ClassroomInput, ClassroomSummary, DocumentContextInput, Lesson, LessonInput, Settings,
+  Classroom, ClassroomDetail, ClassroomInput, ClassroomSummary, ClassTopic, DocumentContextInput, Lesson, LessonInput, Settings,
 } from '../../../../libs/contracts/src/index.js';
 import { uuid, documentKind } from '../../../../libs/contracts/src/index.js';
 import { now, StudioStore } from '../persistence/studio-store.js';
@@ -71,6 +71,50 @@ export class ClassroomsService {
     return this.get(id);
   }
 
+  topics(classId: string) {
+    return this.store.all<ClassTopic>('SELECT id, title FROM class_topics WHERE class_id = $1 ORDER BY position, id', classId);
+  }
+
+  async saveTopic(classId: string, title: string, topicId?: string): Promise<ClassTopic> {
+    return this.store.transaction(async () => {
+      await this.lockOpenClass(classId);
+      const id = topicId ?? randomUUID();
+      if (!uuid.safeParse(id).success) throw new NotFoundException('Topic was not found in this class.');
+      const duplicate = await this.store.one('SELECT id FROM class_topics WHERE class_id = $1 AND lower(title) = lower($2) AND id <> $3', classId, title, id);
+      if (duplicate) throw new BadRequestException('A topic with this title already exists.');
+      if (topicId) {
+        if (!(await this.store.run('UPDATE class_topics SET title = $1 WHERE class_id = $2 AND id = $3', title, classId, id)).changes) {
+          throw new NotFoundException('Topic was not found in this class.');
+        }
+      } else {
+        await this.store.run('INSERT INTO class_topics (id, class_id, title) VALUES ($1, $2, $3)', id, classId, title);
+      }
+      return { id, title };
+    });
+  }
+
+  async moveTopic(classId: string, topicId: string, direction: 'up' | 'down') {
+    return this.store.transaction(async () => {
+      await this.lockOpenClass(classId);
+      const items = await this.store.all<ClassTopic & { position: number }>(
+        'SELECT id, title, position FROM class_topics WHERE class_id = $1 ORDER BY position, id', classId);
+      const index = items.findIndex(item => item.id === topicId);
+      if (index === -1) throw new NotFoundException('Topic was not found in this class.');
+      const other = items[index + (direction === 'up' ? -1 : 1)];
+      if (other) {
+        const current = items[index];
+        await this.store.run('UPDATE class_topics SET position = CASE WHEN id = $1 THEN $3::bigint ELSE $4::bigint END WHERE id IN ($1, $2)',
+          current.id, other.id, other.position, current.position);
+      }
+      return this.topics(classId);
+    });
+  }
+
+  private async lockOpenClass(id: string) {
+    const classroom = await this.get(id, true);
+    if (classroom.archived) throw new BadRequestException('Reopen this class before editing its topics.');
+  }
+
   async createLesson(classId: string, input: LessonInput) {
     const classroom = await this.get(classId);
     if (classroom.archived) throw new BadRequestException('Reopen this class before adding a lesson.');
@@ -113,9 +157,9 @@ export class ClassroomsService {
     return { ...settings, brief };
   }
 
-  private async get(id: string): Promise<Classroom> {
+  private async get(id: string, lock = false): Promise<Classroom> {
     if (!uuid.safeParse(id).success) throw new NotFoundException('Class was not found.');
-    const row = await this.store.one<ClassroomRow>('SELECT * FROM classrooms WHERE id = $1', id);
+    const row = await this.store.one<ClassroomRow>('SELECT * FROM classrooms WHERE id = $1' + (lock ? ' FOR UPDATE' : ''), id);
     if (!row) throw new NotFoundException('Class was not found.');
     return classroomView(row);
   }

@@ -4,7 +4,7 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
   const title = 'Sheet lifecycle type';
   const original = 'Use source materials to create application tasks.';
   const type = await (await page.request.post('/api/document-types', { data: { title, guidance: original, audience: 'student' } })).json();
-  await page.goto('/?view=documents&lang=en');
+  await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const picker = page.getByRole('dialog').getByRole('combobox', { name: /^Document type/ });
   const savedTypes = await (await page.request.get('/api/document-types')).json();
@@ -33,18 +33,18 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
   await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0);
   const document = await (await page.request.get('/api/documents/' + documentId)).json();
   expect(document.settings.brief.documentType.guidance).toBe(original);
-  await page.goto('/?view=documents&lang=en');
+  await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByRole('dialog').locator('option[value="' + type.id + '"]')).toHaveCount(0);
 });
 
 test('an empty managed type list offers creation instead of hardcoded types', async ({ page }) => {
   await page.route('**/api/document-types', route => route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.continue());
-  await page.goto('/?view=documents&lang=en');
+  await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('combobox').locator('option')).toHaveCount(0);
-  await expect(dialog.getByRole('button', { name: 'Create document', exact: true })).toBeDisabled();
+  await expect(dialog.getByRole('combobox')).toHaveCount(0);
+  await expect(dialog.getByText(/No document types yet/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Manage document types', exact: true }).click();
   await expect(page).toHaveURL(/view=types/);
   await expect(page.getByRole('table')).toBeVisible();
@@ -67,7 +67,7 @@ test('saving a reusable type does not create a document; creation selects it fro
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('table')).toBeVisible();
-  await page.getByRole('navigation', { name: 'Workspace', exact: true }).getByRole('button', { name: 'Documents', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Workspace', exact: true }).getByRole('button', { name: 'Classes', exact: true }).click();
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: /^Document type/ }).selectOption({ label: 'Abitur practice' });

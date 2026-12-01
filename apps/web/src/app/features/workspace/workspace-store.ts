@@ -4,7 +4,7 @@ import { Notifications } from '../../core/notifications';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { Injectable, inject, signal, type OnDestroy } from '@angular/core';
-import { initialSettings, isActive, briefSchema, kinds, sourceLimit, summarizeJob, type ClassMaterial, type DocumentType, type Assessment, type Brief, type DocumentActivity, type DocumentContextInput, type Generation, type Job, type JobSummary,
+import { initialSettings, isActive, briefSchema, kinds, sourceLimit, summarizeJob, type ClassDocumentSelection, type ClassMaterial, type DocumentType, type Assessment, type Brief, type DocumentActivity, type DocumentContextInput, type Generation, type Job, type JobSummary,
   type Question, type RagMode, type Revision, type Settings, type Source, type SourceRole, type StudioDocument } from '../../../../../../libs/contracts/src';
 import { ApiError, StudioApi } from '../../core/studio-api';
 import { workspaceTabs, type Tab } from './workspace-tabs';
@@ -39,6 +39,16 @@ export class WorkspaceStore implements OnDestroy {
 
   provider: 'demo' | 'ollama' | undefined;
   geminiReview = false;
+  geminiModel = signal('');
+  async connectGemini(model: string, key: string) {
+    const status = await this.api.request<{ geminiModel?: string; geminiReview: boolean }>('/models/gemini', {
+      method: 'POST', body: { model, key },
+    });
+    this.geminiReview = status.geminiReview;
+    this.geminiModel.set(status.geminiModel ?? '');
+    this.cloudReviewConfirmed.set(false);
+    this.publish();
+  }
   readonly reviewMode = signal<ReviewMode>('standard');
   readonly preferredReviewer = signal('');
   readonly cloudReviewConfirmed = signal(false);
@@ -172,9 +182,10 @@ export class WorkspaceStore implements OnDestroy {
     window.addEventListener('popstate', this.pop);
     window.addEventListener('beforeunload', this.unload);
     void this.loadLocation();
-    void this.api.request<{ provider: 'demo' | 'ollama'; geminiReview?: boolean }>('/status').then(status => {
+    void this.api.request<{ provider: 'demo' | 'ollama'; geminiReview?: boolean; geminiModel?: string }>('/status').then(status => {
       this.provider = status.provider;
       this.geminiReview = status.geminiReview === true;
+      this.geminiModel.set(status.geminiModel ?? '');
       if (status.provider === 'ollama') void this.loadModels();
       this.publish();
     }).catch(() => this.fail($localize`:@@ui_5047a9efcde3:The local API could not be reached. Check that Classroom Studio is running.`));
@@ -384,7 +395,7 @@ export class WorkspaceStore implements OnDestroy {
     this.selectTab('compare');
   }
 
-  async create(kind: string, sample = false, context?: DocumentContextInput): Promise<boolean> {
+  async create(kind: string, sample = false, context?: DocumentContextInput, selection?: ClassDocumentSelection): Promise<boolean> {
     if (this.busy) return false;
     this.busy = true;
     this.error = '';
@@ -397,7 +408,7 @@ export class WorkspaceStore implements OnDestroy {
       settings.brief.language = interfaceLocale;
       if (sample) Object.assign(settings.brief, { brief: $localize`:@@ui_92e28b36fde1:Create a Year 7 exam on ecosystems, food chains, decomposers and pollination.`,
         subject: $localize`:@@ui_ffa48e0bbc31:Biology`, grade: $localize`:@@ui_8d4ce3e592ee:Year 7`, topics: $localize`:@@ui_1f5cbd1c9bff:Ecosystems and food chains`, duration: 35, totalPoints: 20 });
-      const doc = await this.api.request<StudioDocument>('/documents', { method: 'POST', body: { kind: settings.brief.kind, settings, ...(context ? { context } : {}) } });
+      const doc = await this.api.request<StudioDocument>('/documents', { method: 'POST', body: { kind: settings.brief.kind, settings, context, selection } });
       await this.open(doc.id, 'brief', true);
       if (sample) {
         const [notes, exam] = await Promise.all([

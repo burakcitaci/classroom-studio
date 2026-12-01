@@ -46,16 +46,51 @@ export function atlasPlaceholder(brief: Generation['brief']) {
   return /atlas/i.test(brief.brief) ? brief.brief.match(/\bS\.\s*_{2,}/i)?.[0] : undefined;
 }
 
+function copiesTeacherGuidance(studentText: string, context: GenerationContext) {
+  const teacherText = [context.settings.brief.brief, context.settings.brief.documentType?.guidance ?? ''];
+  const normalized = ' ' + comparable(studentText) + ' ';
+  return teacherText.some(text => {
+    const words = comparable(text).split(' ').filter(Boolean);
+    return words.some((_, index) => index + 12 <= words.length && normalized.includes(' ' + words.slice(index, index + 12).join(' ') + ' '));
+  });
+}
+
+export function removeCopiedInstructions(output: unknown, context: GenerationContext) {
+  const parsed = outputSchema.safeParse(output);
+  if (!parsed.success) return { output, warnings: [] };
+  const draft = parsed.data;
+  const fields = [draft, ...draft.sections];
+  if (!copiesTeacherGuidance(fields.map(field => field.instructions).join(' '), context)) return { output, warnings: [] };
+  for (const field of fields) {
+    if (copiesTeacherGuidance(field.instructions, context)) field.instructions = '';
+  }
+  // A copied passage can span more than one instruction field.
+  if (copiesTeacherGuidance(fields.map(field => field.instructions).join(' '), context)) {
+    for (const field of fields) field.instructions = '';
+  }
+  return { output: draft, warnings: [context.settings.brief.language === 'de'
+    ? 'Kopierte Planungshinweise wurden aus den Anweisungen für Schülerinnen und Schüler entfernt. Prüfe die Anweisungen vor der Weitergabe.'
+    : 'Copied teacher guidance was removed from the student instructions. Check the instructions before sharing.'] };
+}
+
 export function draftIssue(output: ModelOutput, context: GenerationContext) {
   const questions = output.sections.flatMap(section => section.questions);
   const issues: string[] = [];
-  const studentText = [output.instructions, ...output.sections.map(section => section.instructions)].map(comparable).join(' ');
-  const teacherText = [context.settings.brief.brief, context.settings.brief.documentType?.guidance ?? ''];
-  const copiedBrief = teacherText.some(text => {
-    const words = comparable(text).split(' ').filter(Boolean);
-    return words.length >= 12 && words.some((_, index) => index + 12 <= words.length && studentText.includes(words.slice(index, index + 12).join(' ')));
-  });
-  if (copiedBrief) issues.push('Student instructions copy the teacher brief or reusable generation guidance. Replace them with concise directions addressed to students. Never print instructions about creating the assessment.');
+  // Check explicit subject labels. Terms inside tasks may legitimately cross subjects.
+  const subjectLabel = /^(geographie|geografie|geography|erdkunde|chemie|chemistry|biologie|biology|physik|physics|mathematik|mathematics|maths?)\b/;
+  const subjectGroup = (label: string) => ['geograph|geograf|erdkunde', 'chemi|chemistry', 'biolog', 'physi', 'math']
+    .findIndex(prefix => new RegExp('^(?:' + prefix + ')').test(label));
+  const subject = comparable(context.settings.brief.subject).match(subjectLabel)?.[0];
+  const titleSubject = comparable(output.title)
+    .replace(/^(?:(?:abitur(?:pr[uü]fung|klausur|orientiert(?:e[rsnm]?)?)?|[uü]bungsklausur|pr[uü]fung|klausur|exam|assessment|fach|in|f[uü]r)\s+)+/, '')
+    .match(subjectLabel)?.[0];
+  if (!context.existing && subject && titleSubject && subjectGroup(subject) !== subjectGroup(titleSubject)) {
+    issues.push('The draft title names a different subject. Rewrite the assessment for the subject selected in the plan: ' +
+      context.settings.brief.subject + '. Use only material that supports that subject and its learning objectives.');
+  }
+  if (copiesTeacherGuidance([output.instructions, ...output.sections.map(section => section.instructions)].join(' '), context)) {
+    issues.push('Student instructions copy the teacher brief or reusable generation guidance. Replace them with concise directions addressed to students. Never print instructions about creating the assessment.');
+  }
   const requirements = !context.existing && assessmentRequirements(context.settings.brief);
   if (requirements) {
     if (questions.length < requirements.minimumQuestions) issues.push('The Abitur practice is too short. Supply at least ' + requirements.minimumQuestions + ' substantial tasks, including application and evaluation, rather than a definition quiz.');

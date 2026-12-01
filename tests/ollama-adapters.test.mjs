@@ -6,12 +6,32 @@ import { examQuestionCheck } from '../dist/api/apps/api/src/generation/assessmen
 import { validateAssessment } from '../dist/api/apps/api/src/generation/assessment/assessment-schema.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
 import { GenerationService } from '../dist/api/apps/api/src/generation/generation.service.js';
+import { StudioController } from '../dist/api/apps/api/src/studio.controller.js';
+import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 
 const transportOutput = { title: 'Geography', instructions: 'Answer the question.', teacherNotes: '', warnings: [],
   sections: [{ title: 'Directions', instructions: '', questions: [{ prompt: 'Name a cardinal direction.', points: 5, lines: 2,
     answer: 'North.', rubric: 'Five points for a valid direction.', citations: [] }] }] };
+
+test('connecting Gemini checks model access and keeps the key out of the response', async t => {
+  const config = new StudioConfig({ STUDIO_PROVIDER: 'ollama' });
+  const controller = new StudioController(config, { model: 'local-drafter' });
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test');
+    assert.equal(options.redirect, 'error');
+    if (options.headers['x-goog-api-key'] !== 'synthetic-key') return new Response(null, { status: 403 });
+    return Response.json({ supportedGenerationMethods: ['generateContent'] });
+  });
+  assert.equal(controller.status().geminiReview, false);
+  const status = await controller.connectGemini({ key: 'synthetic-key', model: 'gemini-test' });
+  assert.equal(status.geminiReview, true);
+  assert.equal(status.geminiModel, 'gemini-test');
+  assert.doesNotMatch(JSON.stringify(status), /synthetic-key/);
+  await assert.rejects(controller.connectGemini({ key: 'invalid-key', model: 'gemini-test' }), /Could not connect/);
+  assert.equal(config.geminiKey, 'synthetic-key');
+});
 
 test('review isolates the cloud payload and falls back to the valid draft if revision fails', async t => {
   const settings = initialSettings();

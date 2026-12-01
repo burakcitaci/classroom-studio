@@ -9,8 +9,8 @@ export class StudioConfig {
   readonly embedding: string;
   readonly qdrantUrl: string;
   readonly qdrantKey?: string;
-  readonly geminiKey?: string;
-  readonly geminiModel?: string;
+  geminiKey?: string;
+  geminiModel?: string;
   readonly demoDelay: number;
 
   constructor(env: NodeJS.ProcessEnv) {

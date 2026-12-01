@@ -1,7 +1,7 @@
-import { designCopy, Skeleton } from '../../shared/studio-ui';
+import { Skeleton } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   type Brief, type Classroom, type ClassroomDetail, type ClassroomInput, type ClassroomSummary,
@@ -13,14 +13,14 @@ import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { ClassroomsApi } from './classrooms-api';
 import { ClassDocuments } from './class-documents';
+import { ClassLibraryPanel } from './class-library';
+import { CreateDocument } from '../documents/create-document';
 
 type Form =
   | { kind: 'class'; value: ClassroomInput; id?: string }
-  | { kind: 'lesson'; classId: string; value: LessonInput; id?: string }
-  | { kind: 'document'; context: DocumentContextInput; label: string; value: string };
+  | { kind: 'lesson'; classId: string; value: LessonInput; id: string };
 
 const emptyClass: ClassroomInput = { title: '', subject: '', grade: '', schoolYear: '', description: '', language: interfaceLocale };
-const emptyLesson: LessonInput = { title: '', description: '', goals: '', date: null };
 const example: ClassroomInput = {
   ...emptyClass, title: $localize`:@@ui_a5f210429e36:Biology · Grade 5`, subject: $localize`:@@ui_ffa48e0bbc31:Biology`, grade: $localize`:@@ui_75fd665a6b14:Grade 5`,
   description: $localize`:@@ui_f906d482ff78:Life science lessons, investigations, and assessments for Grade 5.`,
@@ -28,25 +28,27 @@ const example: ClassroomInput = {
 
 @Component({
   selector: 'studio-classrooms-page',
-  imports: [BrnButton, FormsModule, Icon, TeacherDialog, ClassDocuments, Skeleton],
+  imports: [BrnButton, FormsModule, Icon, TeacherDialog, ClassDocuments, ClassLibraryPanel, CreateDocument, Skeleton],
   templateUrl: './classrooms-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClassroomsPage {
   protected readonly ui = ui;
-  protected readonly copy = designCopy;
   readonly locationChange = output<{ classTitle: string; lessonTitle?: string } | null>();
-  protected readonly nextLessons = signal<Record<string, Lesson | undefined>>({});
   protected readonly sortedLessons = computed(() => [...(this.detail()?.lessons ?? [])].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')));
   protected subjectHue(subject: string) { return [...subject].reduce((hue, letter) => (hue * 31 + letter.charCodeAt(0)) % 360, 160); }
   protected sample() { void this.workspace.create('Exam', true); }
   readonly classId = input<string>();
   readonly lessonId = input<string>();
+  protected readonly classSection = linkedSignal<string | undefined, 'overview' | 'topics' | 'materials'>({
+    source: this.classId, computation: () => 'overview',
+  });
   private readonly workspace = inject(WorkspaceStore);
   private readonly api = inject(ClassroomsApi);
   private loadId = 0;
 
-  protected get customTypes() { return this.workspace.documentTypes.items(); }
+  protected readonly showCreate = signal(false);
+  protected readonly destination = signal<{ context: DocumentContextInput; label: string } | undefined>(undefined);
   protected readonly search = signal('');
   protected readonly archived = signal(false);
   protected readonly classes = signal<ClassroomSummary[]>([]);
@@ -96,7 +98,6 @@ export class ClassroomsPage {
         if (token === this.loadId) {
           this.classes.set(list);
           this.locationChange.emit(null);
-          void this.loadNextLessons(list, token);
         }
       }
     } catch (error) {
@@ -104,15 +105,6 @@ export class ClassroomsPage {
     } finally {
       if (token === this.loadId) this.loading.set(false);
     }
-  }
-
-  private async loadNextLessons(list: ClassroomSummary[], token: number) {
-    const today = new Date().toLocaleDateString('sv-SE');
-    const rows = await Promise.all(list.filter(item => !item.archived && item.lessonCount).map(async item => {
-      try { const detail = await this.api.detail(item.id); return [item.id, detail.lessons.filter(lesson => lesson.date && lesson.date >= today).sort((a, b) => a.date!.localeCompare(b.date!))[0]] as const; }
-      catch { return [item.id, undefined] as const; }
-    }));
-    if (token === this.loadId) this.nextLessons.set(Object.fromEntries(rows));
   }
 
   protected openClass(id?: string, lesson?: string) { void this.workspace.openClass(id, lesson, true); }
@@ -129,16 +121,17 @@ export class ClassroomsPage {
     this.edit({ kind: 'class', id, value: { title, subject, grade, schoolYear, description, language } });
   }
 
-  protected editLesson(classId: string, lesson?: Lesson) {
-    const value = lesson ? { title: lesson.title, description: lesson.description, goals: lesson.goals, date: lesson.date } : { ...emptyLesson };
-    this.edit({ kind: 'lesson', classId, id: lesson?.id, value });
+  protected editLesson(classId: string, lesson: Lesson) {
+    const value = { title: lesson.title, description: lesson.description, goals: lesson.goals, date: lesson.date };
+    this.edit({ kind: 'lesson', classId, id: lesson.id, value });
   }
 
-  protected manageTypes() { this.close(); void this.workspace.openTypes(true); }
-
-  protected newDocument(classroom: Classroom, lesson?: Lesson) {
-    this.edit({ kind: 'document', context: { classId: classroom.id, lessonId: lesson?.id ?? null },
-      label: lesson?.title ?? classroom.title, value: this.customTypes[0]?.id ?? '' });
+  protected newDocument(classroom?: Classroom, lesson?: Lesson) {
+    this.destination.set(classroom ? {
+      context: { classId: classroom.id, lessonId: lesson?.id ?? null },
+      label: lesson ? classroom.title + ' / ' + lesson.title : classroom.title,
+    } : undefined);
+    this.showCreate.set(true);
   }
 
   private edit(form: Form) {
@@ -157,16 +150,10 @@ export class ClassroomsPage {
         const classroom = await this.api.saveClass(form.value, form.id);
         if (form.id) await this.load(classroom.id);
         else await this.workspace.openClass(classroom.id, undefined, true);
-      } else if (form.kind === 'lesson') {
+      } else {
         const lesson = await this.api.saveLesson(form.classId, { ...form.value, date: form.value.date || null }, form.id);
         await this.load(form.classId);
         await this.workspace.openClass(form.classId, lesson.id, true);
-      } else {
-        const created = await this.workspace.create(form.value, false, form.context);
-        if (!created) {
-          this.formError.set(this.workspace.view.error || $localize`:@@ui_13d65d60f498:Could not create this document.`);
-          return;
-        }
       }
       this.close();
     } catch (error) { this.formError.set(this.message(error)); }
