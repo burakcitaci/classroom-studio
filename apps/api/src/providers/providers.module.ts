@@ -14,7 +14,7 @@ export const GENERATOR = Symbol('Generator');
   providers: [
     {
       provide: VECTOR_INDEX,
-      useFactory: (config: StudioConfig) => config.provider === 'demo' ? new DemoIndex() : new QdrantIndex(config),
+      useFactory: (config: StudioConfig) => (config.provider === 'demo' ? new DemoIndex() : new QdrantIndex(config)),
       inject: [StudioConfig],
     },
     {

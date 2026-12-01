@@ -7,12 +7,20 @@ export const MAX_CHUNKS = 80;
 export { sourceLimit as MAX_SOURCES } from '../../../../libs/contracts/src/index.ts';
 
 export function normalize(text: string) {
-  return text.normalize('NFC').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
-    .replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  return text
+    .normalize('NFC')
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function splitText(text: string): string[] {
-  const paragraphs = normalize(text).split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const paragraphs = normalize(text)
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   const chunks: string[] = [];
   for (const paragraph of paragraphs) {
     let offset = 0;
@@ -37,14 +45,18 @@ function readZip(buffer: Buffer): Promise<Buffer> {
       if (error || !zip) return reject(missing);
       let found = false;
       zip.on('error', reject);
-      zip.on('end', () => { if (!found) reject(missing); });
+      zip.on('end', () => {
+        if (!found) reject(missing);
+      });
       zip.on('entry', (entry: Entry) => {
         if (entry.fileName !== 'word/document.xml') {
           zip.readEntry();
           return;
         }
         found = true;
-        readEntry(zip, entry).then(resolve, reject).finally(() => zip.close());
+        readEntry(zip, entry)
+          .then(resolve, reject)
+          .finally(() => zip.close());
       });
       if (zip.entryCount > 1500) {
         zip.close();
@@ -82,14 +94,18 @@ async function wordText(buffer: Buffer) {
   const namespace = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
   let text = '';
   let reading = false;
-  parser.on('doctype', () => { throw new Error('Unsupported Word markup. Save a text-only copy.'); });
-  parser.on('opentag', tag => {
+  parser.on('doctype', () => {
+    throw new Error('Unsupported Word markup. Save a text-only copy.');
+  });
+  parser.on('opentag', (tag) => {
     if (tag.uri !== namespace) return;
     if (tag.local === 't') reading = true;
     if (tag.local === 'tab' || tag.local === 'br') text += ' ';
   });
-  parser.on('text', content => { if (reading) text += content; });
-  parser.on('closetag', tag => {
+  parser.on('text', (content) => {
+    if (reading) text += content;
+  });
+  parser.on('closetag', (tag) => {
     if (tag.uri !== namespace) return;
     if (tag.local === 't') reading = false;
     if (tag.local === 'p') text += '\n\n';
@@ -102,9 +118,15 @@ export async function extractText(buffer: Buffer, extension: string) {
   let raw: string;
   switch (extension) {
     case '.pdf': {
-      if (!buffer.subarray(0, 5).equals(Buffer.from('%PDF-'))) throw new Error('The file is not a readable PDF. Export it again as PDF.');
+      if (!buffer.subarray(0, 5).equals(Buffer.from('%PDF-')))
+        throw new Error('The file is not a readable PDF. Export it again as PDF.');
       const { PDFParse } = await import('pdf-parse');
-      const parser = new PDFParse({ data: new Uint8Array(buffer), disableFontFace: true, isEvalSupported: false, verbosity: 0 });
+      const parser = new PDFParse({
+        data: new Uint8Array(buffer),
+        disableFontFace: true,
+        isEvalSupported: false,
+        verbosity: 0,
+      });
       try {
         const result = await parser.getText({ first: 40, pageJoiner: '\n\n' });
         if (result.total > 40) throw new Error('PDFs are limited to 40 pages. Upload a shorter extract.');
@@ -118,24 +140,33 @@ export async function extractText(buffer: Buffer, extension: string) {
       break;
     }
     case '.docx': {
-      try { raw = await wordText(buffer); }
-      catch { throw new Error('This DOCX is unreadable or too complex. Save a fresh Word copy or upload a TXT file.'); }
+      try {
+        raw = await wordText(buffer);
+      } catch {
+        throw new Error('This DOCX is unreadable or too complex. Save a fresh Word copy or upload a TXT file.');
+      }
       break;
     }
     case '.txt': {
-      try { raw = new TextDecoder('utf-8', { fatal: true }).decode(buffer); }
-      catch { throw new Error('Save the text file as UTF-8 and upload it again.'); }
+      try {
+        raw = new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+      } catch {
+        throw new Error('Save the text file as UTF-8 and upload it again.');
+      }
       if (raw.includes('\u0000')) throw new Error('Upload a plain UTF-8 text file.');
       break;
     }
-    default: throw new Error('Upload a PDF, DOCX, or UTF-8 TXT file.');
+    default:
+      throw new Error('Upload a PDF, DOCX, or UTF-8 TXT file.');
   }
   const text = normalize(raw);
   if (text.length > MAX_TEXT) throw new Error('The extracted text is too long. Split the material into shorter files.');
   if (!/[\p{L}\p{N}]{2}/u.test(text)) {
-    throw new Error(extension === '.pdf'
-      ? 'No selectable text found. Run OCR on the scanned PDF or paste the text as notes.'
-      : 'No readable text found. Add text or upload a text-only copy.');
+    throw new Error(
+      extension === '.pdf'
+        ? 'No selectable text found. Run OCR on the scanned PDF or paste the text as notes.'
+        : 'No readable text found. Add text or upload a text-only copy.',
+    );
   }
   return { text, chunks: splitText(text) };
 }

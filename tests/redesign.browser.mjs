@@ -1,18 +1,56 @@
 import { expect, test } from '@playwright/test';
 import { ensureDocumentTypes } from './type-fixtures.mjs';
-test.beforeEach(async ({ request }) => { await ensureDocumentTypes(request); });
+test.beforeEach(async ({ request }) => {
+  await ensureDocumentTypes(request);
+});
 
 async function draftDocument(page, title = 'Ecosystems quiz') {
   const doc = await (await page.request.post('/api/documents', { data: { kind: 'Quiz' } })).json();
-  const draft = { title, instructions: 'Answer each question.', teacherNotes: '', warnings: [], evidence: [], sections: [{
-    id: crypto.randomUUID(), title: 'Food chains', instructions: '', questions: [
-      { id: crypto.randomUUID(), prompt: 'Name a producer.', points: 2, lines: 2, answer: 'Grass.', rubric: 'One plant.', citations: [] },
-      { id: crypto.randomUUID(), prompt: 'Name a decomposer.', points: 3, lines: 2, answer: 'Fungi.', rubric: 'One decomposer.', citations: [] },
+  const draft = {
+    title,
+    instructions: 'Answer each question.',
+    teacherNotes: '',
+    warnings: [],
+    evidence: [],
+    sections: [
+      {
+        id: crypto.randomUUID(),
+        title: 'Food chains',
+        instructions: '',
+        questions: [
+          {
+            id: crypto.randomUUID(),
+            prompt: 'Name a producer.',
+            points: 2,
+            lines: 2,
+            answer: 'Grass.',
+            rubric: 'One plant.',
+            citations: [],
+          },
+          {
+            id: crypto.randomUUID(),
+            prompt: 'Name a decomposer.',
+            points: 3,
+            lines: 2,
+            answer: 'Fungi.',
+            rubric: 'One decomposer.',
+            citations: [],
+          },
+        ],
+      },
     ],
-  }] };
-  expect((await page.request.patch('/api/documents/' + doc.id, { data: {
-    edit: doc.edit, settings: { ...doc.settings, brief: { ...doc.settings.brief, brief: 'A quiz about ecosystems.' } }, draft,
-  } })).ok()).toBe(true);
+  };
+  expect(
+    (
+      await page.request.patch('/api/documents/' + doc.id, {
+        data: {
+          edit: doc.edit,
+          settings: { ...doc.settings, brief: { ...doc.settings.brief, brief: 'A quiz about ecosystems.' } },
+          draft,
+        },
+      })
+    ).ok(),
+  ).toBe(true);
   return doc.id;
 }
 
@@ -60,7 +98,11 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
   const clear = page.getByRole('button', { name: 'Clear filters', exact: true });
   await clear.click();
   await expect(clear).toHaveCount(0);
-  await page.screenshot({ path: info.outputPath('redesigned-documents-mobile.png'), fullPage: true, animations: 'disabled' });
+  await page.screenshot({
+    path: info.outputPath('redesigned-documents-mobile.png'),
+    fullPage: true,
+    animations: 'disabled',
+  });
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Workspace', exact: true });
   await expect(sheet.getByRole('button', { name: 'Document types', exact: true })).toBeVisible();
@@ -79,10 +121,12 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
 test('generation explains the locked plan and model errors provide retry', async ({ page }) => {
   const id = await draftDocument(page);
   let calls = 0;
-  await page.route('**/api/status', route => route.fulfill({ json: { provider: 'ollama' } }));
-  await page.route('**/api/models', route => {
+  await page.route('**/api/status', (route) => route.fulfill({ json: { provider: 'ollama' } }));
+  await page.route('**/api/models', (route) => {
     calls++;
-    return calls === 1 ? route.fulfill({ status: 503, json: { message: 'Ollama is offline' } }) : route.fulfill({ json: ['llama3.1:8b'] });
+    return calls === 1
+      ? route.fulfill({ status: 503, json: { message: 'Ollama is offline' } })
+      : route.fulfill({ json: ['llama3.1:8b'] });
   });
   await page.goto('/?document=' + id + '&view=brief&lang=en');
   await expect(page.getByRole('alert').filter({ hasText: 'Ollama is offline' })).toBeVisible();
@@ -97,13 +141,15 @@ test('generation explains the locked plan and model errors provide retry', async
 test('mobile review setup requires confirmation before requesting Gemini', async ({ page }) => {
   const id = await draftDocument(page);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route('**/api/status', route => route.fulfill({ json: { provider: 'ollama', geminiReview: false } }));
-  await page.route('**/api/models/gemini', route => {
+  await page.route('**/api/status', (route) => route.fulfill({ json: { provider: 'ollama', geminiReview: false } }));
+  await page.route('**/api/models/gemini', (route) => {
     expect(route.request().postDataJSON()).toEqual({ model: 'gemini-test', key: 'synthetic-key' });
     return route.fulfill({ json: { geminiReview: true, geminiModel: 'gemini-test' } });
   });
-  await page.route('**/api/models', route => route.fulfill({ json: ['local-drafter', 'local-reviewer'] }));
-  await page.route('**/api/documents/' + id + '/jobs', route => route.fulfill({ status: 400, json: { message: 'Test request captured' } }));
+  await page.route('**/api/models', (route) => route.fulfill({ json: ['local-drafter', 'local-reviewer'] }));
+  await page.route('**/api/documents/' + id + '/jobs', (route) =>
+    route.fulfill({ status: 400, json: { message: 'Test request captured' } }),
+  );
   await page.goto('/?document=' + id + '&view=brief&lang=de');
   await page.getByRole('combobox', { name: 'Ollama-Modell', exact: true }).selectOption('local-drafter');
   const mode = page.getByRole('combobox', { name: 'Prüfmodus' });
@@ -130,18 +176,26 @@ test('mobile review setup requires confirmation before requesting Gemini', async
   await expect(button).toBeDisabled();
   await consent.check();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-  const request = page.waitForRequest(req => req.url().endsWith('/jobs') && req.method() === 'POST');
+  const request = page.waitForRequest((req) => req.url().endsWith('/jobs') && req.method() === 'POST');
   await button.click();
   expect((await request).postDataJSON().settings.review).toEqual({ localModel: 'local-reviewer', gemini: true });
 });
 
 test('class cards show the next lesson and timeline actions keep lesson context', async ({ page }, info) => {
-  const classroom = await (await page.request.post('/api/classes', { data: {
-    title: '9B Biology', subject: 'Biology', grade: 'Year 9', schoolYear: '2026–27', language: 'en',
-  } })).json();
-  const dateAfter = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
-  for (const [title, date] of [['Lab ideas', null], ['Field study', dateAfter(4)], ['Ecosystems', dateAfter(2)]]) {
-    expect((await page.request.post('/api/classes/' + classroom.id + '/lessons', { data: { title, date } })).ok()).toBe(true);
+  const classroom = await (
+    await page.request.post('/api/classes', {
+      data: { title: '9B Biology', subject: 'Biology', grade: 'Year 9', schoolYear: '2026–27', language: 'en' },
+    })
+  ).json();
+  const dateAfter = (days) => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
+  for (const [title, date] of [
+    ['Lab ideas', null],
+    ['Field study', dateAfter(4)],
+    ['Ecosystems', dateAfter(2)],
+  ]) {
+    expect((await page.request.post('/api/classes/' + classroom.id + '/lessons', { data: { title, date } })).ok()).toBe(
+      true,
+    );
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/?lang=en');

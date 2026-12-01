@@ -24,26 +24,73 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
     const source = randomUUID();
     const job = randomUUID();
     const timestamp = '2026-11-10T10:00:00.000Z';
-    const draft = { title: 'Saved geography exam', instructions: '', warnings: [], teacherNotes: '', evidence: [],
-      sections: [{ id: randomUUID(), title: 'Directions', instructions: '', questions: [
-        { id: randomUUID(), prompt: 'Name a cardinal direction.', points: 5, lines: 2,
-          answer: 'North.', rubric: 'Correct direction.', citations: [] },
-      ] }] };
-    await store.run('INSERT INTO classrooms (id, title, subject, grade, language, updated) VALUES ($1, $2, $3, $4, $5, $6)',
-      classroom, 'Geography 5A', 'Geography', 'Grade 5', 'en', timestamp);
+    const draft = {
+      title: 'Saved geography exam',
+      instructions: '',
+      warnings: [],
+      teacherNotes: '',
+      evidence: [],
+      sections: [
+        {
+          id: randomUUID(),
+          title: 'Directions',
+          instructions: '',
+          questions: [
+            {
+              id: randomUUID(),
+              prompt: 'Name a cardinal direction.',
+              points: 5,
+              lines: 2,
+              answer: 'North.',
+              rubric: 'Correct direction.',
+              citations: [],
+            },
+          ],
+        },
+      ],
+    };
+    await store.run(
+      'INSERT INTO classrooms (id, title, subject, grade, language, updated) VALUES ($1, $2, $3, $4, $5, $6)',
+      classroom,
+      'Geography 5A',
+      'Geography',
+      'Grade 5',
+      'en',
+      timestamp,
+    );
     await store.run('INSERT INTO lessons (id, class_id, title) VALUES ($1, $2, $3)', lesson, classroom, 'Maps');
     const created = await store.create(settings, { classId: classroom, lessonId: lesson });
     const document = created.id;
     const savedDraft = await store.save(document, { edit: created.edit, settings, draft });
-    await store.run('INSERT INTO sources (id, doc_id, name, type, status, preview) VALUES ($1, $2, $3, $4, $5, $6)',
-      source, document, 'Teaching facts', 'note', 'ready', 'Maps represent distances.');
-    await store.run('INSERT INTO chunks (id, source_id, ordinal, text) VALUES ($1, $2, $3, $4)',
-      randomUUID(), source, 0, 'Maps represent distances.');
+    await store.run(
+      'INSERT INTO sources (id, doc_id, name, type, status, preview) VALUES ($1, $2, $3, $4, $5, $6)',
+      source,
+      document,
+      'Teaching facts',
+      'note',
+      'ready',
+      'Maps represent distances.',
+    );
+    await store.run(
+      'INSERT INTO chunks (id, source_id, ordinal, text) VALUES ($1, $2, $3, $4)',
+      randomUUID(),
+      source,
+      0,
+      'Maps represent distances.',
+    );
     const revision = await store.addSnapshot(document, 'Teacher', draft, settings, job);
     await store.renameSnapshot(document, revision.id, 'Reviewed for 9B', 0);
-    await store.run('INSERT INTO jobs (id, doc_id, request_key, input, base_edit, created, stage, audit) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-      job, document, randomUUID(), JSON.stringify({ settings }), savedDraft.edit, timestamp, 'succeeded',
-      JSON.stringify({ id: job, stage: 'succeeded' }));
+    await store.run(
+      'INSERT INTO jobs (id, doc_id, request_key, input, base_edit, created, stage, audit) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+      job,
+      document,
+      randomUUID(),
+      JSON.stringify({ settings }),
+      savedDraft.edit,
+      timestamp,
+      'succeeded',
+      JSON.stringify({ id: job, stage: 'succeeded' }),
+    );
     const beforeRestart = await store.document(document);
     await store.close();
     store = undefined;
@@ -58,31 +105,59 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
     assert.equal((await store.snapshot(document, revision.id)).name, 'Reviewed for 9B');
     assert.equal((await store.chunks(source))[0].text, 'Maps represent distances.');
     assert.equal((await store.list()).length, 1);
-    await store.run(`INSERT INTO documents (id, updated, settings)
-      SELECT gen_random_uuid(), NOW(), $1::json FROM generate_series(1, 260)`, JSON.stringify(settings));
-    assert.equal((await store.list()).some(item => item.id === document), false);
+    await store.run(
+      `INSERT INTO documents (id, updated, settings)
+      SELECT gen_random_uuid(), NOW(), $1::json FROM generate_series(1, 260)`,
+      JSON.stringify(settings),
+    );
+    assert.equal(
+      (await store.list()).some((item) => item.id === document),
+      false,
+    );
     const found = await store.searchDocuments({ query: 'saved geography', page: 1 });
-    assert.deepEqual(found.items.map(item => item.id), [document]);
+    assert.deepEqual(
+      found.items.map((item) => item.id),
+      [document],
+    );
     assert.equal((await store.searchDocuments({ query: '', page: 1 })).hasMore, true);
     assert.equal((await store.searchDocuments({ query: '', page: 6 })).items.length, 11);
     assert.equal((await store.jobRows(document)).length, 1);
     assert.deepEqual(await store.all('SELECT name FROM migrations ORDER BY name'), [
-      { name: '001-initial.sql' }, { name: '002-document-types.sql' }, { name: '003-version-names.sql' },
-      { name: '004-source-archive.sql' }, { name: '005-class-materials.sql' }, { name: '006-class-topics.sql' },
+      { name: '001-initial.sql' },
+      { name: '002-document-types.sql' },
+      { name: '003-version-names.sql' },
+      { name: '004-source-archive.sql' },
+      { name: '005-class-materials.sql' },
+      { name: '006-class-topics.sql' },
     ]);
-    const saved = await Promise.allSettled([1, 2].map(number => store.save(document, {
-      edit: persisted.edit, settings: { ...settings, brief: { ...settings.brief, brief: 'Edit ' + number } }, draft,
-    })));
-    assert.equal(saved.filter(result => result.status === 'fulfilled').length, 1);
-    const rejected = saved.find(result => result.status === 'rejected');
+    const saved = await Promise.allSettled(
+      [1, 2].map((number) =>
+        store.save(document, {
+          edit: persisted.edit,
+          settings: { ...settings, brief: { ...settings.brief, brief: 'Edit ' + number } },
+          draft,
+        }),
+      ),
+    );
+    assert.equal(saved.filter((result) => result.status === 'fulfilled').length, 1);
+    const rejected = saved.find((result) => result.status === 'rejected');
     assert.equal(rejected.reason.getStatus(), 409);
     const current = await store.document(document);
-    await Promise.all([store.commit(document, current.edit, 'Teacher', false), store.commit(document, current.edit, 'Teacher', false)]);
-    assert.deepEqual((await store.snapshots(document)).map(snapshot => snapshot.number), [3, 2, 1]);
-    await assert.rejects(store.transaction(async () => {
-      await store.run('UPDATE documents SET ready = 1 WHERE id = $1', document);
-      throw new Error('Rollback fixture');
-    }), /Rollback fixture/);
+    await Promise.all([
+      store.commit(document, current.edit, 'Teacher', false),
+      store.commit(document, current.edit, 'Teacher', false),
+    ]);
+    assert.deepEqual(
+      (await store.snapshots(document)).map((snapshot) => snapshot.number),
+      [3, 2, 1],
+    );
+    await assert.rejects(
+      store.transaction(async () => {
+        await store.run('UPDATE documents SET ready = 1 WHERE id = $1', document);
+        throw new Error('Rollback fixture');
+      }),
+      /Rollback fixture/,
+    );
     assert.equal((await store.document(document)).ready, false);
   } finally {
     await store?.close();
@@ -101,21 +176,36 @@ test('portable backup preserves database records and original files in a new wor
   const restoredData = join(folder, 'restored');
   const backup = join(folder, 'backup');
   const env = { ...process.env, ...database.env, STUDIO_DATA: data };
-  const backupCommand = (...args) => promisify(runFile)(process.execPath, ['scripts/studio-backup.mjs', ...args], { env });
+  const backupCommand = (...args) =>
+    promisify(runFile)(process.execPath, ['scripts/studio-backup.mjs', ...args], { env });
   let store;
   try {
     store = await StudioStore.connect(data, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
     const document = await store.create(initialSettings('Worksheet'));
     const sourceId = randomUUID();
-    await store.run("INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Map.txt', 'file', '.txt', 'ready')",
-      sourceId, document.id);
+    await store.run(
+      "INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Map.txt', 'file', '.txt', 'ready')",
+      sourceId,
+      document.id,
+    );
     await writeFile(store.file(sourceId), 'A map legend explains symbols.');
     const [classId, topicId, libraryId] = [randomUUID(), randomUUID(), randomUUID()];
-    await store.run("INSERT INTO classrooms (id, title, subject, grade, language, updated) VALUES ($1, 'Geography 5', 'Geography', '5', 'en', now())", classId);
+    await store.run(
+      "INSERT INTO classrooms (id, title, subject, grade, language, updated) VALUES ($1, 'Geography 5', 'Geography', '5', 'en', now())",
+      classId,
+    );
     await store.run("INSERT INTO class_topics (id, class_id, title) VALUES ($1, $2, 'Map skills')", topicId, classId);
-    await store.run("INSERT INTO sources (id, name, type, file_ext, status) VALUES ($1, 'Teacher map guide', 'file', '.txt', 'ready')", libraryId);
+    await store.run(
+      "INSERT INTO sources (id, name, type, file_ext, status) VALUES ($1, 'Teacher map guide', 'file', '.txt', 'ready')",
+      libraryId,
+    );
     await store.run('INSERT INTO class_materials (class_id, source_id) VALUES ($1, $2)', classId, libraryId);
-    await store.run('INSERT INTO class_material_topics (class_id, source_id, topic_id) VALUES ($1, $2, $3)', classId, libraryId, topicId);
+    await store.run(
+      'INSERT INTO class_material_topics (class_id, source_id, topic_id) VALUES ($1, $2, $3)',
+      classId,
+      libraryId,
+      topicId,
+    );
     await writeFile(store.file(libraryId), 'The scale shows real-world distances.');
     await store.close();
     store = undefined;
@@ -128,7 +218,9 @@ test('portable backup preserves database records and original files in a new wor
     assert.equal(await readFile(store.file(sourceId), 'utf8'), 'A map legend explains symbols.');
     assert.equal(await readFile(store.file(libraryId), 'utf8'), 'The scale shows real-world distances.');
     assert.deepEqual(await store.one('SELECT title FROM class_topics WHERE id = $1', topicId), { title: 'Map skills' });
-    assert.deepEqual(await store.one('SELECT topic_id FROM class_material_topics WHERE source_id = $1', libraryId), { topic_id: topicId });
+    assert.deepEqual(await store.one('SELECT topic_id FROM class_material_topics WHERE source_id = $1', libraryId), {
+      topic_id: topicId,
+    });
   } finally {
     await store?.close();
     await dropTestSchema(restoredSchema);

@@ -1,5 +1,16 @@
-import { AlignmentType, BorderStyle, Document, Footer, HeadingLevel, Packer, PageNumber, Paragraph,
-  Tab, TabStopType, TextRun } from 'docx';
+import {
+  AlignmentType,
+  BorderStyle,
+  Document,
+  Footer,
+  HeadingLevel,
+  Packer,
+  PageNumber,
+  Paragraph,
+  Tab,
+  TabStopType,
+  TextRun,
+} from 'docx';
 import type { Assessment, Settings } from '../../../../libs/contracts/src/index.ts';
 import { normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index.ts';
 
@@ -8,25 +19,57 @@ type Copy = 'student' | 'teacher';
 function presentation(draft: Assessment, settings: Settings, copy: Copy) {
   const german = settings.brief.language === 'de';
   const labels = german
-    ? { student: 'Schülerfassung', teacher: 'Lehrkraftfassung', name: 'Name', date: 'Datum', grade: 'Klasse', subject: 'Fach', points: 'Punkte',
-      time: 'Arbeitszeit', total: 'Gesamtpunkte', question: 'Aufgabe', instructions: 'Hinweise',
-      page: 'Seite', of: 'von', answer: 'Lösung', rubric: 'Bewertung', references: 'Quellen',
-      review: 'Hinweise für die Lehrkraft', print: 'Drucken / als PDF speichern',
-      printHint: 'Für eine saubere Druckfassung „Kopf- und Fußzeilen“ im Druckdialog deaktivieren.' }
-    : { student: 'Student copy', teacher: 'Teacher copy', name: 'Name', date: 'Date', grade: 'Class', subject: 'Subject', points: 'points',
-      time: 'Time', total: 'Total points', question: 'Question', instructions: 'Instructions',
-      page: 'Page', of: 'of', answer: 'Answer', rubric: 'Scoring', references: 'Sources',
-      review: 'Teacher notes', print: 'Print / save as PDF',
-      printHint: 'Turn off “Headers and footers” in the print dialog to remove the browser’s URL and date.' };
+    ? {
+        student: 'Schülerfassung',
+        teacher: 'Lehrkraftfassung',
+        name: 'Name',
+        date: 'Datum',
+        grade: 'Klasse',
+        subject: 'Fach',
+        points: 'Punkte',
+        time: 'Arbeitszeit',
+        total: 'Gesamtpunkte',
+        question: 'Aufgabe',
+        instructions: 'Hinweise',
+        page: 'Seite',
+        of: 'von',
+        answer: 'Lösung',
+        rubric: 'Bewertung',
+        references: 'Quellen',
+        review: 'Hinweise für die Lehrkraft',
+        print: 'Drucken / als PDF speichern',
+        printHint: 'Für eine saubere Druckfassung „Kopf- und Fußzeilen“ im Druckdialog deaktivieren.',
+      }
+    : {
+        student: 'Student copy',
+        teacher: 'Teacher copy',
+        name: 'Name',
+        date: 'Date',
+        grade: 'Class',
+        subject: 'Subject',
+        points: 'points',
+        time: 'Time',
+        total: 'Total points',
+        question: 'Question',
+        instructions: 'Instructions',
+        page: 'Page',
+        of: 'of',
+        answer: 'Answer',
+        rubric: 'Scoring',
+        references: 'Sources',
+        review: 'Teacher notes',
+        print: 'Print / save as PDF',
+        printHint: 'Turn off “Headers and footers” in the print dialog to remove the browser’s URL and date.',
+      };
   let number = 0;
-  const evidence = new Map(draft.evidence.map(item => [item.id, item]));
-  const sections = draft.sections.map(section => ({
+  const evidence = new Map(draft.evidence.map((item) => [item.id, item]));
+  const sections = draft.sections.map((section) => ({
     title: normalizeSectionHeading(section.title),
     instructions: section.instructions,
-    questions: section.questions.map(question => {
+    questions: section.questions.map((question) => {
       const student = { number: ++number, prompt: question.prompt, points: question.points, lines: question.lines };
       if (copy === 'student') return { ...student, teacher: null };
-      const references = question.citations.flatMap(id => {
+      const references = question.citations.flatMap((id) => {
         const source = evidence.get(id);
         return source ? [source.name + ' §' + (source.ordinal + 1) + ' — ' + source.text] : [];
       });
@@ -39,17 +82,24 @@ function presentation(draft: Assessment, settings: Settings, copy: Copy) {
     { label: labels.subject, value: subject },
     { label: labels.time, value: duration ? duration + ' min' : '' },
     { label: labels.total, value: String(totalPoints(draft)) },
-  ].filter(item => item.value);
-  return { title: draft.title, instructions: draft.instructions, sections, labels, german, details,
+  ].filter((item) => item.value);
+  return {
+    title: draft.title,
+    instructions: draft.instructions,
+    sections,
+    labels,
+    german,
+    details,
     notes: copy === 'teacher' ? [draft.teacherNotes, ...draft.warnings].filter(Boolean) : [],
   };
 }
 
 const lines = (text: string) => text.split('\n').map((line, i) => new TextRun({ text: line, break: i ? 1 : 0 }));
-const paragraph = (text: string, label?: string) => new Paragraph({
-  children: [...(label ? [new TextRun({ text: label + ': ', bold: true })] : []), ...lines(text)],
-  spacing: { after: 115 },
-});
+const paragraph = (text: string, label?: string) =>
+  new Paragraph({
+    children: [...(label ? [new TextRun({ text: label + ': ', bold: true })] : []), ...lines(text)],
+    spacing: { after: 115 },
+  });
 const rule = { style: BorderStyle.SINGLE, size: 4, color: 'A9A9A9' };
 const pageWidth = 11906;
 const sideMargin = 1134;
@@ -60,41 +110,88 @@ export function exportDocx(draft: Assessment, settings: Settings, copy: Copy) {
   const labels = data.labels;
   const children: Paragraph[] = [];
   if (copy === 'student') {
-    children.push(new Paragraph({ tabStops: [{ type: TabStopType.LEFT, position: 5700 }],
-      keepNext: true, spacing: { after: 260 }, children: [
-        new TextRun({ text: labels.name + '  ', bold: true }), new TextRun('_______________________'),
-        new TextRun({ children: [new Tab(), labels.date + '  '], bold: true }), new TextRun('______________'),
-      ] }));
+    children.push(
+      new Paragraph({
+        tabStops: [{ type: TabStopType.LEFT, position: 5700 }],
+        keepNext: true,
+        spacing: { after: 260 },
+        children: [
+          new TextRun({ text: labels.name + '  ', bold: true }),
+          new TextRun('_______________________'),
+          new TextRun({ children: [new Tab(), labels.date + '  '], bold: true }),
+          new TextRun('______________'),
+        ],
+      }),
+    );
   }
-  children.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { after: 80 },
-    children: [new TextRun({ text: labels[copy], size: 20, bold: true, color: '444444' })] }));
-  children.push(new Paragraph({ text: data.title, heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, keepNext: true }));
-  children.push(new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { after: 210 },
-    children: data.details.flatMap(({ label, value }, index) => [
-      new TextRun({ text: (index ? '   ·   ' : '') + label + ': ', bold: true }), new TextRun(value),
-    ]) }));
+  children.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      keepNext: true,
+      spacing: { after: 80 },
+      children: [new TextRun({ text: labels[copy], size: 20, bold: true, color: '444444' })],
+    }),
+  );
+  children.push(
+    new Paragraph({ text: data.title, heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER, keepNext: true }),
+  );
+  children.push(
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      keepNext: true,
+      spacing: { after: 210 },
+      children: data.details.flatMap(({ label, value }, index) => [
+        new TextRun({ text: (index ? '   ·   ' : '') + label + ': ', bold: true }),
+        new TextRun(value),
+      ]),
+    }),
+  );
   if (data.instructions) children.push(paragraph(data.instructions, labels.instructions));
   for (const section of data.sections) {
-    children.push(new Paragraph({ text: section.title, heading: HeadingLevel.HEADING_1, keepNext: true,
-      border: { bottom: { ...rule, space: 4 } } }));
-    if (section.instructions) children.push(new Paragraph({ children: lines(section.instructions), keepNext: true,
-      spacing: { after: 115 } }));
+    children.push(
+      new Paragraph({
+        text: section.title,
+        heading: HeadingLevel.HEADING_1,
+        keepNext: true,
+        border: { bottom: { ...rule, space: 4 } },
+      }),
+    );
+    if (section.instructions)
+      children.push(new Paragraph({ children: lines(section.instructions), keepNext: true, spacing: { after: 115 } }));
     for (const question of section.questions) {
-      children.push(new Paragraph({ spacing: { before: 190, after: 65 }, keepNext: true,
-        tabStops: [{ type: TabStopType.RIGHT, position: textWidth }], children: [
-        new TextRun({ text: labels.question + ' ' + question.number, bold: true }),
-        new TextRun({ children: [new Tab(), '/ ' + question.points + ' ' + labels.points], color: '4A4A4A' }),
-      ] }));
-      children.push(new Paragraph({ children: lines(question.prompt), keepLines: true,
-        keepNext: !!question.teacher || question.lines > 0, spacing: { after: 110 } }));
+      children.push(
+        new Paragraph({
+          spacing: { before: 190, after: 65 },
+          keepNext: true,
+          tabStops: [{ type: TabStopType.RIGHT, position: textWidth }],
+          children: [
+            new TextRun({ text: labels.question + ' ' + question.number, bold: true }),
+            new TextRun({ children: [new Tab(), '/ ' + question.points + ' ' + labels.points], color: '4A4A4A' }),
+          ],
+        }),
+      );
+      children.push(
+        new Paragraph({
+          children: lines(question.prompt),
+          keepLines: true,
+          keepNext: !!question.teacher || question.lines > 0,
+          spacing: { after: 110 },
+        }),
+      );
       if (question.teacher) {
         children.push(paragraph(question.teacher.answer, labels.answer));
         children.push(paragraph(question.teacher.rubric, labels.rubric));
         for (const reference of question.teacher.references) children.push(paragraph(reference, labels.references));
       } else {
         for (let i = 0; i < question.lines; i++) {
-          children.push(new Paragraph({ text: ' ', border: { bottom: rule, between: rule },
-            keepNext: i + 1 < question.lines, spacing: { line: 425, lineRule: 'exact' } }));
+          children.push(
+            new Paragraph({
+              text: ' ',
+              border: { bottom: rule, between: rule },
+              keepNext: i + 1 < question.lines,
+              spacing: { line: 425, lineRule: 'exact' },
+            }),
+          );
         }
       }
     }
@@ -103,45 +200,86 @@ export function exportDocx(draft: Assessment, settings: Settings, copy: Copy) {
     children.push(new Paragraph({ text: labels.review, heading: HeadingLevel.HEADING_1, keepNext: true }));
     for (const note of data.notes) children.push(paragraph(note));
   }
-  return Packer.toBuffer(new Document({
-    title: data.title,
-    styles: { default: {
-      document: { run: { font: 'Arial', size: 22 }, paragraph: { spacing: { line: 280 } } },
-      title: { run: { font: 'Arial', size: 36, bold: true, color: '222222' }, paragraph: { spacing: { after: 120 } } },
-      heading1: { run: { font: 'Arial', size: 25, bold: true, color: '222222' },
-        paragraph: { spacing: { before: 260, after: 155 } } },
-    } },
-    sections: [{ properties: { page: { size: { width: pageWidth, height: 16838 },
-      margin: { top: 1020, bottom: 1020, left: sideMargin, right: sideMargin } } },
-      footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [
-        new TextRun({ size: 18, children: [labels.page + ' ', PageNumber.CURRENT, ' ' + labels.of + ' ', PageNumber.TOTAL_PAGES] }),
-      ] })] }) }, children }],
-  }));
+  return Packer.toBuffer(
+    new Document({
+      title: data.title,
+      styles: {
+        default: {
+          document: { run: { font: 'Arial', size: 22 }, paragraph: { spacing: { line: 280 } } },
+          title: {
+            run: { font: 'Arial', size: 36, bold: true, color: '222222' },
+            paragraph: { spacing: { after: 120 } },
+          },
+          heading1: {
+            run: { font: 'Arial', size: 25, bold: true, color: '222222' },
+            paragraph: { spacing: { before: 260, after: 155 } },
+          },
+        },
+      },
+      sections: [
+        {
+          properties: {
+            page: {
+              size: { width: pageWidth, height: 16838 },
+              margin: { top: 1020, bottom: 1020, left: sideMargin, right: sideMargin },
+            },
+          },
+          footers: {
+            default: new Footer({
+              children: [
+                new Paragraph({
+                  alignment: AlignmentType.RIGHT,
+                  children: [
+                    new TextRun({
+                      size: 18,
+                      children: [labels.page + ' ', PageNumber.CURRENT, ' ' + labels.of + ' ', PageNumber.TOTAL_PAGES],
+                    }),
+                  ],
+                }),
+              ],
+            }),
+          },
+          children,
+        },
+      ],
+    }),
+  );
 }
 
-const escape = (value: string) => value.replace(/[&<>"']/g, char =>
-  ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
+const escape = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
 export function exportPrint(draft: Assessment, settings: Settings, copy: Copy) {
   const data = presentation(draft, settings, copy);
   const labels = data.labels;
   const text = (value: string) => escape(value).replaceAll('\n', '<br>');
-  const details = data.details.map(({ label, value }) =>
-    `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`).join('');
-  const sections = data.sections.map(section => {
-    const [firstQuestion = '', ...remaining] = section.questions.map(question => `<article><h3>${labels.question} ${question.number}
+  const details = data.details
+    .map(({ label, value }) => `<div><dt>${label}</dt><dd>${escape(value)}</dd></div>`)
+    .join('');
+  const sections = data.sections
+    .map((section) => {
+      const [firstQuestion = '', ...remaining] = section.questions.map(
+        (question) => `<article><h3>${labels.question} ${question.number}
       <span class="marks">${copy === 'student' ? '/ ' : ''}${question.points} ${labels.points}</span></h3>
       <p class="prompt">${text(question.prompt)}</p>
-      ${question.teacher
-        ? `<div class="solution"><p><b>${labels.answer}:</b> ${text(question.teacher.answer)}</p>
+      ${
+        question.teacher
+          ? `<div class="solution"><p><b>${labels.answer}:</b> ${text(question.teacher.answer)}</p>
             <p><b>${labels.rubric}:</b> ${text(question.teacher.rubric)}</p></div>
-            ${question.teacher.references.map(ref => '<p class="reference"><b>' + labels.references + ':</b> ' + text(ref) + '</p>').join('')}`
-        : question.lines ? '<div class="answer-space" aria-hidden="true">' + '<div></div>'.repeat(question.lines) + '</div>' : ''}</article>`);
-    return `<section><div class="section-start"><h2>${escape(section.title)}</h2>
+            ${question.teacher.references.map((ref) => '<p class="reference"><b>' + labels.references + ':</b> ' + text(ref) + '</p>').join('')}`
+          : question.lines
+            ? '<div class="answer-space" aria-hidden="true">' + '<div></div>'.repeat(question.lines) + '</div>'
+            : ''
+      }</article>`,
+      );
+      return `<section><div class="section-start"><h2>${escape(section.title)}</h2>
       ${section.instructions ? '<p class="section-instructions">' + text(section.instructions) + '</p>' : ''}
       ${firstQuestion}</div>${remaining.join('')}</section>`;
-  }).join('');
-  const notes = data.notes.length ? `<section class="notes"><h2>${labels.review}</h2>${data.notes.map(note => '<p>' + text(note) + '</p>').join('')}</section>` : '';
+    })
+    .join('');
+  const notes = data.notes.length
+    ? `<section class="notes"><h2>${labels.review}</h2>${data.notes.map((note) => '<p>' + text(note) + '</p>').join('')}</section>`
+    : '';
   return `<!doctype html><html lang="${data.german ? 'de' : 'en'}"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(data.title)}</title>
   <style>

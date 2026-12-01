@@ -15,7 +15,9 @@ export class SourceMaterials {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
 
-  protected get vm() { return this.workspace.view; }
+  protected get vm() {
+    return this.workspace.view;
+  }
   protected readonly roles = roles;
   protected readonly roleLabels = roleLabels;
   protected openSource?: string;
@@ -38,16 +40,20 @@ export class SourceMaterials {
   }
 
   protected attached(material: ClassMaterial) {
-    return this.vm.activeSources.some(source => source.id === material.id || source.materialId === material.id);
+    return this.vm.activeSources.some((source) => source.id === material.id || source.materialId === material.id);
   }
 
   private async updateMaterials(work: () => Promise<void>) {
     if (this.materialsBusy()) return;
     this.materialsBusy.set(true);
     this.materialsError.set('');
-    try { await work(); }
-    catch (error) { this.materialsError.set(error instanceof Error ? error.message : String(error)); }
-    finally { this.materialsBusy.set(false); }
+    try {
+      await work();
+    } catch (error) {
+      this.materialsError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.materialsBusy.set(false);
+    }
   }
 
   protected drop(event: DragEvent) {
@@ -55,5 +61,4 @@ export class SourceMaterials {
     this.drag = false;
     void this.vm.upload(event.dataTransfer?.files ?? null);
   }
-
 }

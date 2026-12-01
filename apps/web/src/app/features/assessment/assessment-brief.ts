@@ -19,7 +19,9 @@ export class AssessmentBrief {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
 
-  protected get vm() { return this.workspace.view; }
+  protected get vm() {
+    return this.workspace.view;
+  }
   protected showTypes = false;
   protected readonly hasSelectedType = (type: DocumentType) => type.id === this.vm.settings.brief.documentType?.id;
   protected readonly modes = modes;

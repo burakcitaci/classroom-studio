@@ -1,38 +1,62 @@
 <studio-teacher-dialog i18n-title="@@ui_fc51cb7ddc24" title="Create document" [busy]="vm.busy" (closed)="closed.emit()">
   @if (vm.documentTypes.items().length) {
     <form (ngSubmit)="submit()">
-      @if (error()) { <p class="message danger" role="alert">{{ error() }}</p> }
-      <label class="field"><span i18n="@@ui_300b6ef0cdd8">Document type</span>
+      @if (error()) {
+        <p class="message danger" role="alert">{{ error() }}</p>
+      }
+      <label class="field"
+        ><span i18n="@@ui_300b6ef0cdd8">Document type</span>
         <select name="kind" [ngModel]="kind()" (ngModelChange)="kind.set($event)" [disabled]="vm.busy">
-          @for (type of vm.documentTypes.items(); track type.id) { <option [value]="type.id">{{ type.title }}</option> }
+          @for (type of vm.documentTypes.items(); track type.id) {
+            <option [value]="type.id">{{ type.title }}</option>
+          }
         </select>
       </label>
       @if (destination(); as target) {
-        <p class="form-help">{{ ui('File this document under ') }}<strong>{{ target.label }}</strong>.</p>
+        <p class="form-help"
+          >{{ ui('File this document under ') }}<strong>{{ target.label }}</strong
+          >.</p
+        >
       } @else {
         <details class="more" (toggle)="openLocations($event)">
           <summary i18n="@@createDocumentFiling">Choose a location (optional)</summary>
-          @if (locationError()) { <p class="message danger" role="alert">{{ locationError() }}</p> }
-          <label class="field"><span i18n="@@ui_41ff354b2b33">Class</span>
-            <select name="class" [ngModel]="classId()" (ngModelChange)="chooseClass($event)" [disabled]="vm.busy || loading() || loadingClasses()">
+          @if (locationError()) {
+            <p class="message danger" role="alert">{{ locationError() }}</p>
+          }
+          <label class="field"
+            ><span i18n="@@ui_41ff354b2b33">Class</span>
+            <select
+              name="class"
+              [ngModel]="classId()"
+              (ngModelChange)="chooseClass($event)"
+              [disabled]="vm.busy || loading() || loadingClasses()">
               <option value="" i18n="@@ui_c1aca7367373">Unfiled</option>
-              @for (item of classes(); track item.id) { <option [value]="item.id">{{ item.title }}</option> }
+              @for (item of classes(); track item.id) {
+                <option [value]="item.id">{{ item.title }}</option>
+              }
             </select>
           </label>
           @if (lessons().length && !loading()) {
-            <label class="field"><span i18n="@@ui_188ecdea21f3">Lesson</span>
+            <label class="field"
+              ><span i18n="@@ui_188ecdea21f3">Lesson</span>
               <select name="lesson" [(ngModel)]="lessonId" [disabled]="vm.busy">
                 <option value="" i18n="@@ui_adda9d3c2b48">Class only</option>
-                @for (lesson of lessons(); track lesson.id) { <option [value]="lesson.id">{{ lesson.title }}</option> }
+                @for (lesson of lessons(); track lesson.id) {
+                  <option [value]="lesson.id">{{ lesson.title }}</option>
+                }
               </select>
             </label>
           }
-          @if (loading() || loadingClasses()) { <p role="status" i18n="@@ui_08848d81dfd7">Loading class options…</p> }
+          @if (loading() || loadingClasses()) {
+            <p role="status" i18n="@@ui_08848d81dfd7">Loading class options…</p>
+          }
         </details>
       }
       @if (destination()?.context.classId || classId()) {
         @if (library.error()) {
-          <div class="message danger" role="alert" i18n="@@libraryLoadError">Could not load topics and class materials.</div>
+          <div class="message danger" role="alert" i18n="@@libraryLoadError"
+            >Could not load topics and class materials.</div
+          >
           <button type="button" class="btn small" (click)="library.reload()" i18n="@@ui_042c862e4467">Try again</button>
         } @else if (!library.hasValue() && library.isLoading()) {
           <p class="form-help" role="status" i18n="@@libraryLoading">Loading class materials and topics…</p>
@@ -40,29 +64,51 @@
           @if (topics().length) {
             <fieldset class="library-topic-choices creation-section" [disabled]="vm.busy">
               <legend i18n="@@documentTopicScope">Topic scope</legend>
-              <label class="library-check all-topics"><input #all type="checkbox" [checked]="allTopics()" (change)="chooseAllTopics(all.checked)">
-                <span i18n="@@documentAllTopics">All topics in this class</span></label>
+              <label class="library-check all-topics"
+                ><input #all type="checkbox" [checked]="allTopics()" (change)="chooseAllTopics(all.checked)" />
+                <span i18n="@@documentAllTopics">All topics in this class</span></label
+              >
               <div class="library-tags">
                 @for (topic of topics(); track topic.id) {
-                  <label class="library-check"><input #topicCheck type="checkbox" [checked]="scopeIds().includes(topic.id)"
-                    (change)="toggleTopic(topic.id, topicCheck.checked)"><span>{{ topic.title }}</span></label>
+                  <label class="library-check"
+                    ><input
+                      #topicCheck
+                      type="checkbox"
+                      [checked]="scopeIds().includes(topic.id)"
+                      (change)="toggleTopic(topic.id, topicCheck.checked)" /><span>{{ topic.title }}</span></label
+                  >
                 }
               </div>
             </fieldset>
           }
           <fieldset class="library-topic-choices creation-section" [disabled]="vm.busy">
             <legend i18n="@@documentContentSources">Content sources</legend>
-            <p class="form-help" i18n="@@documentSourceHelp">Choose the files Studio should use for the questions and answers.</p>
-            @if (chooseManually()) { <p class="form-help" i18n="@@documentManySources">Several files match. Choose up to {{ sourceLimit }} sources for this document.</p> }
+            <p class="form-help" i18n="@@documentSourceHelp"
+              >Choose the files Studio should use for the questions and answers.</p
+            >
+            @if (chooseManually()) {
+              <p class="form-help" i18n="@@documentManySources"
+                >Several files match. Choose up to {{ sourceLimit }} sources for this document.</p
+              >
+            }
             <div class="creation-sources">
               @for (material of candidates(); track material.id) {
                 <label class="library-check creation-source">
-                  <input #contentCheck type="checkbox" [checked]="selectedSource(material.id)"
-                    [disabled]="material.status !== 'ready' || (selectedCount() >= sourceLimit && !selectedSource(material.id))"
-                    (change)="toggleSource(material.id, contentCheck.checked)">
-                  <span>{{ material.name }}
-                    @if (material.status === 'error') { <small>{{ ui('Needs attention') }}</small> }
-                    @else if (material.status !== 'ready') { <small i18n="@@libraryProcessing">Processing file…</small> }
+                  <input
+                    #contentCheck
+                    type="checkbox"
+                    [checked]="selectedSource(material.id)"
+                    [disabled]="
+                      material.status !== 'ready' || (selectedCount() >= sourceLimit && !selectedSource(material.id))
+                    "
+                    (change)="toggleSource(material.id, contentCheck.checked)" />
+                  <span
+                    >{{ material.name }}
+                    @if (material.status === 'error') {
+                      <small>{{ ui('Needs attention') }}</small>
+                    } @else if (material.status !== 'ready') {
+                      <small i18n="@@libraryProcessing">Processing file…</small>
+                    }
                   </span>
                 </label>
               } @empty {
@@ -71,23 +117,44 @@
             </div>
           </fieldset>
           @if (formats().length) {
-            <label class="field creation-section"><span i18n="@@documentFormatFile">Format reference (optional)</span>
+            <label class="field creation-section"
+              ><span i18n="@@documentFormatFile">Format reference (optional)</span>
               <select name="format" [ngModel]="formatId()" (ngModelChange)="formatId.set($event)" [disabled]="vm.busy">
                 <option value="" i18n="@@documentNoFormatFile">No format reference</option>
                 @for (material of formats(); track material.id) {
-                  <option [value]="material.id" [disabled]="selectedCount() >= sourceLimit && !formatId() && !selectedSource(material.id)">{{ material.name }}</option>
+                  <option
+                    [value]="material.id"
+                    [disabled]="selectedCount() >= sourceLimit && !formatId() && !selectedSource(material.id)"
+                    >{{ material.name }}</option
+                  >
                 }
               </select>
-              <small class="form-help" i18n="@@documentFormatHelp">For example, use a past exam to guide the structure and task style.</small>
+              <small class="form-help" i18n="@@documentFormatHelp"
+                >For example, use a past exam to guide the structure and task style.</small
+              >
             </label>
           }
-          <p class="form-help creation-count" aria-live="polite" i18n="@@documentSelectedSources">Sources selected: {{ selectedCount() }} of {{ sourceLimit }}</p>
-          @if (selectedCount() > sourceLimit) { <p class="message danger" role="alert" i18n="@@documentSourceLimit">Uncheck a source to use this selection.</p> }
+          <p class="form-help creation-count" aria-live="polite" i18n="@@documentSelectedSources"
+            >Sources selected: {{ selectedCount() }} of {{ sourceLimit }}</p
+          >
+          @if (selectedCount() > sourceLimit) {
+            <p class="message danger" role="alert" i18n="@@documentSourceLimit"
+              >Uncheck a source to use this selection.</p
+            >
+          }
         }
       }
       <div class="button-row dialog-actions">
-        <button class="btn" type="button" [disabled]="vm.busy" (click)="closed.emit()" i18n="@@ui_77dfd2135f4d">Cancel</button>
-        <button class="btn primary" type="submit" [disabled]="vm.busy || loading() || !kind() || selectedCount() > sourceLimit" i18n="@@ui_fc51cb7ddc24">Create document</button>
+        <button class="btn" type="button" [disabled]="vm.busy" (click)="closed.emit()" i18n="@@ui_77dfd2135f4d"
+          >Cancel</button
+        >
+        <button
+          class="btn primary"
+          type="submit"
+          [disabled]="vm.busy || loading() || !kind() || selectedCount() > sourceLimit"
+          i18n="@@ui_fc51cb7ddc24"
+          >Create document</button
+        >
       </div>
     </form>
   } @else {

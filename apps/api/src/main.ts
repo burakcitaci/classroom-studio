@@ -10,7 +10,11 @@ import { watchParentProcess } from './parent-process.ts';
 
 async function bootstrap() {
   watchParentProcess();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: false, bodyParser: false, abortOnError: false });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: false,
+    bodyParser: false,
+    abortOnError: false,
+  });
   const { port, provider } = app.get(StudioConfig);
   app.enableShutdownHooks();
   app.setGlobalPrefix('api');
@@ -25,9 +29,10 @@ async function bootstrap() {
 
 void bootstrap().catch((error: unknown) => {
   const code = error instanceof Error && 'code' in error ? String(error.code) : undefined;
-  const hint = code === 'EADDRINUSE'
-    ? 'The API port is already in use. Stop the existing API process, then retry.'
-    : 'Check PostgreSQL, DATABASE_URL, the port and local data directory.';
+  const hint =
+    code === 'EADDRINUSE'
+      ? 'The API port is already in use. Stop the existing API process, then retry.'
+      : 'Check PostgreSQL, DATABASE_URL, the port and local data directory.';
   console.error('Classroom Studio could not start' + (code ? ' (' + code + ')' : '') + '. ' + hint);
   // A failed listen can leave the database pool open, so exit after reporting the failure.
   process.exit(1);

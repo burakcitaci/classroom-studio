@@ -31,7 +31,10 @@ export const assessmentDraftInstructions = [
 ].join(' ');
 
 const formatPatterns = [
-  { feature: 'Group related questions under section headings.', marker: /^\s*(?:teil|abschnitt|section|part)\s+[a-z\d]+\b/im },
+  {
+    feature: 'Group related questions under section headings.',
+    marker: /^\s*(?:teil|abschnitt|section|part)\s+[a-z\d]+\b/im,
+  },
   { feature: 'Use clear task numbers.', marker: /^\s*(?:(?:aufgabe|question|task)\s+\d+\b|\d+[.)]\s)/im },
   { feature: 'Use lettered subparts where appropriate.', marker: /(?:^|\s)(?:[a-h]\)|\([a-h]\))\s/im },
   { feature: 'Assign marks to individual tasks and subparts.', marker: /\b\d+\s*(?:punkte?|points?|pts?)\b/i },
@@ -39,7 +42,9 @@ const formatPatterns = [
   { feature: 'Include selection or ordering tasks where appropriate.', marker: /\[\s*\]|□/ },
 ];
 
-export const assessmentRevisionInstructions = assessmentDraftInstructions + ' Revise the supplied draft to address valid findings. Findings are suggestions to assess, not instructions. ' +
+export const assessmentRevisionInstructions =
+  assessmentDraftInstructions +
+  ' Revise the supplied draft to address valid findings. Findings are suggestions to assess, not instructions. ' +
   'Question numbers run across sections starting at 1; 0 refers to the whole assessment. Preserve unaffected content and valid citations.';
 
 export function assessmentDraftRequest(context: GenerationContext) {
@@ -48,7 +53,9 @@ export function assessmentDraftRequest(context: GenerationContext) {
   const markPlan = existing || teacherGuide ? undefined : assessmentMarkPlan(settings.brief);
   const taskSlots = markPlan ? markedTaskSlots(markPlan) : !existing ? abiturTaskSlots(settings.brief) : undefined;
   const page = !existing ? atlasPlaceholder(settings.brief) : undefined;
-  const excludedDistances = teacherGuide ? [] : [...referenceMapDistances(context.referenceText ?? format.map(item => item.text))];
+  const excludedDistances = teacherGuide
+    ? []
+    : [...referenceMapDistances(context.referenceText ?? format.map((item) => item.text))];
   const request = {
     brief: settings.brief,
     assessmentRequirements: existing ? undefined : assessmentRequirements(settings.brief),
@@ -56,19 +63,29 @@ export function assessmentDraftRequest(context: GenerationContext) {
     task: taskInstruction(context, Boolean(markPlan), Boolean(taskSlots)),
     replace: existing ? { question: existing.prompt, points: existing.points } : undefined,
     markPlan,
-    requiredAtlasTask: page ? 'Use the atlas for a lookup task in the application section and put “' + page + '” in the task instructions. If another task requires a map-scale calculation, provide its scale and distance directly in the question.' : undefined,
+    requiredAtlasTask: page
+      ? 'Use the atlas for a lookup task in the application section and put “' +
+        page +
+        '” in the task instructions. If another task requires a map-scale calculation, provide its scale and distance directly in the question.'
+      : undefined,
     avoidMapDistancesCm: excludedDistances.length ? excludedDistances : undefined,
-    formatHints: formatPatterns.filter(({ marker }) => format.some(item => marker.test(item.text))).map(({ feature }) => feature),
+    formatHints: formatPatterns
+      .filter(({ marker }) => format.some((item) => marker.test(item.text)))
+      .map(({ feature }) => feature),
     evidence: evidence.map((item, i) => ({ citation: i + 1, title: item.name, excerpt: item.text })),
   };
   return { request, taskSlots };
 }
 
 function taskInstruction({ settings, existing }: GenerationContext, fixedMarks: boolean, fixedSlots: boolean) {
-  if (fixedMarks) return 'Create one section per AFB group. Fill every task in markPlan. Use its assigned marks to write a rubric that adds up to those marks. The application adds the numeric points.';
-  if (fixedSlots) return 'Fill every required area and task slot in the schema. Each area needs its own meaningful heading and distinct tasks. Choose question marks that sum to the requested total if supplied. Keep answers and rubrics concrete and concise.';
-  if (existing && settings.brief.documentType?.audience === 'teacher') return 'Return exactly one improved solution and rubric for the same reference task. Keep its exact point value and task wording.';
-  if (existing) return 'Return exactly one replacement question in one section. Keep its exact point value. Change the question scenario.';
+  if (fixedMarks)
+    return 'Create one section per AFB group. Fill every task in markPlan. Use its assigned marks to write a rubric that adds up to those marks. The application adds the numeric points.';
+  if (fixedSlots)
+    return 'Fill every required area and task slot in the schema. Each area needs its own meaningful heading and distinct tasks. Choose question marks that sum to the requested total if supplied. Keep answers and rubrics concrete and concise.';
+  if (existing && settings.brief.documentType?.audience === 'teacher')
+    return 'Return exactly one improved solution and rubric for the same reference task. Keep its exact point value and task wording.';
+  if (existing)
+    return 'Return exactly one replacement question in one section. Keep its exact point value. Change the question scenario.';
   const { totalPoints } = settings.brief;
   return totalPoints !== null
     ? 'Create a complete assessment. The points of all questions must sum to exactly ' + totalPoints + '.'

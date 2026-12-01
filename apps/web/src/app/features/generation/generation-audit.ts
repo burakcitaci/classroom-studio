@@ -18,12 +18,14 @@ export class GenerationAudit {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
 
-  protected get vm() { return this.workspace.view; }
+  protected get vm() {
+    return this.workspace.view;
+  }
   protected readonly currentAudit = signal('');
   protected readonly detail = signal<Job | undefined>(undefined);
   protected readonly error = signal('');
   private readonly selectedState = computed(() => {
-    const job = this.vm.jobs.find(summary => summary.id === this.currentAudit());
+    const job = this.vm.jobs.find((summary) => summary.id === this.currentAudit());
     return job ? [job.id, job.stage, job.reviewStep].join('|') : '';
   });
 
@@ -56,10 +58,14 @@ export class GenerationAudit {
     }
   }
   protected readonly time = formatTimestamp;
-  protected number(value: number) { return new Intl.NumberFormat(interfaceLocale, { maximumFractionDigits: 2 }).format(value); }
-  protected revisionFor(job: Job) { return this.vm.revisions.find(item => item.id === job.versionId); }
+  protected number(value: number) {
+    return new Intl.NumberFormat(interfaceLocale, { maximumFractionDigits: 2 }).format(value);
+  }
+  protected revisionFor(job: Job) {
+    return this.vm.revisions.find((item) => item.id === job.versionId);
+  }
   protected jobRole(job: Job, id: string) {
-    const role = job.settings.sources.find(item => item.id === id)?.role;
+    const role = job.settings.sources.find((item) => item.id === id)?.role;
     return role ? roleLabels[role] : $localize`:@@ui_6da13addb000:Source`;
   }
 }

@@ -9,14 +9,22 @@ for (const width of [1280, 390, 320]) {
     await page.getByText('Erweiterte Einstellungen', { exact: true }).click();
     await page.getByRole('radio', { name: /^Einfach/ }).check();
     await page.getByRole('button', { name: 'Plan speichern und Entwurf erstellen', exact: true }).click();
-    const failure = page.locator('[data-sonner-toast][data-type="error"]').filter({ hasText: 'Letzter Versuch fehlgeschlagen' });
+    const failure = page
+      .locator('[data-sonner-toast][data-type="error"]')
+      .filter({ hasText: 'Letzter Versuch fehlgeschlagen' });
     await expect(failure).toBeVisible();
     await expect(failure).toContainText('Es wurden keine geeigneten Textauszüge gefunden.');
-    const layout = await failure.evaluate(element => {
-      const rectangle = node => { const box = node.getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height }; };
-      return { box: rectangle(element), text: rectangle(element.querySelector('[data-content]')),
+    const layout = await failure.evaluate((element) => {
+      const rectangle = (node) => {
+        const box = node.getBoundingClientRect();
+        return { x: box.x, y: box.y, width: box.width, height: box.height };
+      };
+      return {
+        box: rectangle(element),
+        text: rectangle(element.querySelector('[data-content]')),
         buttons: [...element.querySelectorAll('.toast-action, .toast-cancel')].map(rectangle),
-        fits: element.scrollWidth <= element.clientWidth };
+        fits: element.scrollWidth <= element.clientWidth,
+      };
     });
     expect(layout.text.width).toBeGreaterThan(layout.box.width * 0.65);
     expect(layout.box.height).toBeLessThan(360);

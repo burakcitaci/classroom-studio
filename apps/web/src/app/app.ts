@@ -14,7 +14,18 @@ import { NgTemplateOutlet } from '@angular/common';
 
 @Component({
   selector: 'studio-root',
-  imports: [ClassroomsPage, DocumentsPage, DocumentWorkspace, Icon, StudioToaster, DocumentTypesManager, TeacherDialog, SaveIndicator, Skeleton, NgTemplateOutlet],
+  imports: [
+    ClassroomsPage,
+    DocumentsPage,
+    DocumentWorkspace,
+    Icon,
+    StudioToaster,
+    DocumentTypesManager,
+    TeacherDialog,
+    SaveIndicator,
+    Skeleton,
+    NgTemplateOutlet,
+  ],
   providers: [WorkspaceStore],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,7 +33,9 @@ import { NgTemplateOutlet } from '@angular/common';
 export class App implements OnInit {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
-  protected get vm() { return this.workspace.view; }
+  protected get vm() {
+    return this.workspace.view;
+  }
 
   protected readonly locale = interfaceLocale;
   protected readonly switchingLanguage = signal(false);
@@ -38,10 +51,10 @@ export class App implements OnInit {
     else void this.vm.open(undefined, 'brief', true);
   }
 
-
   protected async changeLanguage(value: string) {
     if ((value !== 'en' && value !== 'de') || value === this.locale || this.switchingLanguage()) return;
-    for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-interface-language]')) select.value = this.locale;
+    for (const select of document.querySelectorAll<HTMLSelectElement>('select[data-interface-language]'))
+      select.value = this.locale;
     if (document.querySelector('[role="dialog"] form') || this.vm.noteDraft.text.trim()) {
       this.vm.error = ui('Close the current form or add your notes before switching language.');
       return;
@@ -61,5 +74,7 @@ export class App implements OnInit {
     }
   }
 
-  ngOnInit() { this.workspace.connect(); }
+  ngOnInit() {
+    this.workspace.connect();
+  }
 }

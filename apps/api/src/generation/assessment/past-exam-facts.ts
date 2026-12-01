@@ -5,11 +5,15 @@ import type { FactPassage } from '../generation-provider.ts';
 import { comparable } from './exam-reference.ts';
 
 export const pastExamFactSchema = z.strictObject({
-  facts: z.array(z.strictObject({
-    passage: z.number().int().positive(),
-    text: z.string().trim().min(15).max(500),
-    quote: z.string().trim().min(12).max(500),
-  })).max(10),
+  facts: z
+    .array(
+      z.strictObject({
+        passage: z.number().int().positive(),
+        text: z.string().trim().min(15).max(500),
+        quote: z.string().trim().min(12).max(500),
+      }),
+    )
+    .max(10),
 });
 export const pastExamFactInstructions = [
   'Extract short, standalone factual statements explicitly supported by the passages, especially in the answer key.',
@@ -28,8 +32,14 @@ export function quotedExamEvidence(output: unknown, passages: FactPassage[]): Ev
     const passage = passages[fact.passage - 1];
     const quote = comparable(fact.quote);
     const statement = comparable(fact.text);
-    if (!passage || quote.length < 12 || !(' ' + comparable(passage.text) + ' ').includes(' ' + quote + ' ') ||
-      seen.has(statement) || /[?？]/.test(fact.text)) continue;
+    if (
+      !passage ||
+      quote.length < 12 ||
+      !(' ' + comparable(passage.text) + ' ').includes(' ' + quote + ' ') ||
+      seen.has(statement) ||
+      /[?？]/.test(fact.text)
+    )
+      continue;
     seen.add(statement);
     evidence.push({ ...passage, id: randomUUID(), use: 'content', text: fact.text, sourceQuote: fact.quote });
   }

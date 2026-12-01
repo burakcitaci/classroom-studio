@@ -18,7 +18,8 @@ export class StudioConfig {
     if (provider !== 'demo' && provider !== 'ollama') throw new Error('Set STUDIO_PROVIDER to demo or ollama.');
     this.provider = provider;
     this.dataDir = env['STUDIO_DATA'] || '.studio';
-    this.databaseUrl = env['DATABASE_URL'] || 'postgresql://classroom_studio:classroom_studio_dev@127.0.0.1:5433/classroom_studio';
+    this.databaseUrl =
+      env['DATABASE_URL'] || 'postgresql://classroom_studio:classroom_studio_dev@127.0.0.1:5433/classroom_studio';
     this.databaseSchema = env['STUDIO_DATABASE_SCHEMA'] || 'public';
     this.port = Number(env['STUDIO_PORT'] || 4300);
     this.ollamaUrl = env['OLLAMA_URL'] || 'http://127.0.0.1:11434';
@@ -29,8 +30,11 @@ export class StudioConfig {
     this.geminiKey = env['GEMINI_API_KEY']?.trim() || undefined;
     const geminiModel = env['GEMINI_MODEL']?.trim();
     this.geminiModel = geminiModel && /^gemini-[a-z0-9.-]+$/i.test(geminiModel) ? geminiModel : undefined;
-    this.demoDelay = provider === 'demo'
-      ? env['NODE_ENV'] === 'test' ? Math.min(5000, Number(env['STUDIO_TEST_DELAY'] ?? 0)) : 400
-      : 0;
+    this.demoDelay =
+      provider === 'demo'
+        ? env['NODE_ENV'] === 'test'
+          ? Math.min(5000, Number(env['STUDIO_TEST_DELAY'] ?? 0))
+          : 400
+        : 0;
   }
 }

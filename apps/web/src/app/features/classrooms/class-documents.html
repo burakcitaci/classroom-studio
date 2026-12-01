@@ -4,7 +4,10 @@
       <span class="doc-icon"><studio-icon name="docs" /></span>
       <span class="document-name">
         <strong>{{ document.title }}</strong>
-        <small>{{ document.documentType?.title ?? ui(document.kind) }}{{ document.context?.lessonTitle ? ' · ' + document.context.lessonTitle : '' }}</small>
+        <small
+          >{{ document.documentType?.title ?? ui(document.kind)
+          }}{{ document.context?.lessonTitle ? ' · ' + document.context.lessonTitle : '' }}</small
+        >
       </span>
       <studio-status-badge [status]="document.status" />
       <studio-icon name="chevron" class="faint" />

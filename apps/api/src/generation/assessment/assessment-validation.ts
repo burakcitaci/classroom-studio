@@ -14,18 +14,22 @@ const subjectLabels = [
   /^(?:physik|physics)\b/,
   /^(?:mathematik|mathematics|maths?)\b/,
 ];
-const examTitlePrefix = /^(?:(?:abitur(?:pr[uü]fung|klausur|orientiert(?:e[rsnm]?)?)?|[uü]bungsklausur|pr[uü]fung|klausur|exam|assessment|fach|in|f[uü]r)\s+)+/;
+const examTitlePrefix =
+  /^(?:(?:abitur(?:pr[uü]fung|klausur|orientiert(?:e[rsnm]?)?)?|[uü]bungsklausur|pr[uü]fung|klausur|exam|assessment|fach|in|f[uü]r)\s+)+/;
 
 function subjectGroup(label: string) {
-  return subjectLabels.findIndex(aliases => aliases.test(label));
+  return subjectLabels.findIndex((aliases) => aliases.test(label));
 }
 
 function copiesTeacherGuidance(studentText: string, context: GenerationContext) {
   const teacherText = [context.settings.brief.brief, context.settings.brief.documentType?.guidance ?? ''];
   const normalized = ' ' + comparable(studentText) + ' ';
-  return teacherText.some(text => {
+  return teacherText.some((text) => {
     const words = comparable(text).split(' ').filter(Boolean);
-    return words.some((_, index) => index + 12 <= words.length && normalized.includes(' ' + words.slice(index, index + 12).join(' ') + ' '));
+    return words.some(
+      (_, index) =>
+        index + 12 <= words.length && normalized.includes(' ' + words.slice(index, index + 12).join(' ') + ' '),
+    );
   });
 }
 
@@ -34,112 +38,181 @@ export function removeCopiedInstructions(output: unknown, context: GenerationCon
   if (!parsed.success) return { output, warnings: [] };
   const draft = parsed.data;
   const fields = [draft, ...draft.sections];
-  if (!copiesTeacherGuidance(fields.map(field => field.instructions).join(' '), context)) return { output, warnings: [] };
+  if (!copiesTeacherGuidance(fields.map((field) => field.instructions).join(' '), context))
+    return { output, warnings: [] };
   for (const field of fields) {
     if (copiesTeacherGuidance(field.instructions, context)) field.instructions = '';
   }
   // A copied passage can span more than one instruction field.
-  if (copiesTeacherGuidance(fields.map(field => field.instructions).join(' '), context)) {
+  if (copiesTeacherGuidance(fields.map((field) => field.instructions).join(' '), context)) {
     for (const field of fields) field.instructions = '';
   }
-  return { output: draft, warnings: [context.settings.brief.language === 'de'
-    ? 'Kopierte Planungshinweise wurden aus den Anweisungen für Schülerinnen und Schüler entfernt. Prüfe die Anweisungen vor der Weitergabe.'
-    : 'Copied teacher guidance was removed from the student instructions. Check the instructions before sharing.'] };
+  return {
+    output: draft,
+    warnings: [
+      context.settings.brief.language === 'de'
+        ? 'Kopierte Planungshinweise wurden aus den Anweisungen für Schülerinnen und Schüler entfernt. Prüfe die Anweisungen vor der Weitergabe.'
+        : 'Copied teacher guidance was removed from the student instructions. Check the instructions before sharing.',
+    ],
+  };
 }
 
 export function draftIssue(output: ModelAssessment, context: GenerationContext) {
-  const questions = output.sections.flatMap(section => section.questions);
+  const questions = output.sections.flatMap((section) => section.questions);
   const issues: string[] = [];
   const subject = subjectGroup(comparable(context.settings.brief.subject));
   const titleSubject = subjectGroup(comparable(output.title).replace(examTitlePrefix, ''));
   if (!context.existing && subject >= 0 && titleSubject >= 0 && subject !== titleSubject) {
-    issues.push('The draft title names a different subject. Rewrite the assessment for the subject selected in the plan: ' +
-      context.settings.brief.subject + '. Use only material that supports that subject and its learning objectives.');
+    issues.push(
+      'The draft title names a different subject. Rewrite the assessment for the subject selected in the plan: ' +
+        context.settings.brief.subject +
+        '. Use only material that supports that subject and its learning objectives.',
+    );
   }
-  if (copiesTeacherGuidance([output.instructions, ...output.sections.map(section => section.instructions)].join(' '), context)) {
-    issues.push('Student instructions copy the teacher brief or reusable generation guidance. Replace them with concise directions addressed to students. Never print instructions about creating the assessment.');
+  if (
+    copiesTeacherGuidance(
+      [output.instructions, ...output.sections.map((section) => section.instructions)].join(' '),
+      context,
+    )
+  ) {
+    issues.push(
+      'Student instructions copy the teacher brief or reusable generation guidance. Replace them with concise directions addressed to students. Never print instructions about creating the assessment.',
+    );
   }
   const requirements = !context.existing && assessmentRequirements(context.settings.brief);
   if (requirements) {
-    if (questions.length < requirements.minimumQuestions) issues.push('The Abitur practice is too short. Supply at least ' + requirements.minimumQuestions + ' substantial tasks, including application and evaluation, rather than a definition quiz.');
-    if (output.sections.length < requirements.minimumSections) issues.push('Create separate sections for ' + requirements.cognitiveAreas.join(', ') + '.');
+    if (questions.length < requirements.minimumQuestions)
+      issues.push(
+        'The Abitur practice is too short. Supply at least ' +
+          requirements.minimumQuestions +
+          ' substantial tasks, including application and evaluation, rather than a definition quiz.',
+      );
+    if (output.sections.length < requirements.minimumSections)
+      issues.push('Create separate sections for ' + requirements.cognitiveAreas.join(', ') + '.');
     if (requirements.cognitiveAreas.length) {
       for (const area of afbAreas) {
-        const sections = output.sections.filter(section => area.heading.test(section.title));
-        if (!sections.some(section => section.questions.some(question => area.operator.test(question.prompt)))) issues.push('Missing substantive tasks for ' + area.label + '. Use that AFB label in the section title and an appropriate task operator.');
-        if (context.evidence.length && sections.length && !sections.some(section => section.questions.some(question => question.citations.length))) issues.push('Ground ' + area.label + ' in the supplied excerpts and cite its supporting evidence.');
+        const sections = output.sections.filter((section) => area.heading.test(section.title));
+        if (!sections.some((section) => section.questions.some((question) => area.operator.test(question.prompt))))
+          issues.push(
+            'Missing substantive tasks for ' +
+              area.label +
+              '. Use that AFB label in the section title and an appropriate task operator.',
+          );
+        if (
+          context.evidence.length &&
+          sections.length &&
+          !sections.some((section) => section.questions.some((question) => question.citations.length))
+        )
+          issues.push('Ground ' + area.label + ' in the supplied excerpts and cite its supporting evidence.');
       }
     }
   }
   const expected = context.existing?.points ?? context.settings.brief.totalPoints;
   if (expected !== null && questions.reduce((sum, question) => sum + question.points, 0) !== expected) {
-    issues.push('The generated points did not add up to ' + expected + '. Create tasks and rubrics totaling exactly ' + expected + '.');
+    issues.push(
+      'The generated points did not add up to ' +
+        expected +
+        '. Create tasks and rubrics totaling exactly ' +
+        expected +
+        '.',
+    );
   }
   const incomplete = questions.flatMap((question, i) =>
-    !question.answer.trim() || (question.points > 0 && !question.rubric.trim()) ? [i + 1] : []);
+    !question.answer.trim() || (question.points > 0 && !question.rubric.trim()) ? [i + 1] : [],
+  );
   if (incomplete.length) {
-    issues.push('The model did not supply an answer and scoring guidance for every question. Write a concrete answer ' +
-      'and complete scoring guidance for question(s) ' + incomplete.join(', ') + '.');
+    issues.push(
+      'The model did not supply an answer and scoring guidance for every question. Write a concrete answer ' +
+        'and complete scoring guidance for question(s) ' +
+        incomplete.join(', ') +
+        '.',
+    );
   }
-  if (!context.existing && atlasPlaceholder(context.settings.brief) && !output.sections.some(section =>
-    [section.instructions, ...section.questions.map(question => question.prompt)].some(text => /atlas/i.test(text) && /\bS\.\s*_{2,}/i.test(text)))) {
-    issues.push('The draft is missing an atlas task with the requested page placeholder. Include an atlas instruction with “S. ___”.');
+  if (
+    !context.existing &&
+    atlasPlaceholder(context.settings.brief) &&
+    !output.sections.some((section) =>
+      [section.instructions, ...section.questions.map((question) => question.prompt)].some(
+        (text) => /atlas/i.test(text) && /\bS\.\s*_{2,}/i.test(text),
+      ),
+    )
+  ) {
+    issues.push(
+      'The draft is missing an atlas task with the requested page placeholder. Include an atlas instruction with “S. ___”.',
+    );
   }
-  const references = context.referenceText ?? context.format.map(item => item.text);
+  const references = context.referenceText ?? context.format.map((item) => item.text);
   if (references.length && context.settings.brief.documentType?.audience !== 'teacher') {
     const isCopied = examQuestionCheck(references);
-    const copied = questions.flatMap((question, i) => isCopied(question.prompt) ? [i + 1] : []);
-    if (copied.length) issues.push('The model copied or closely repeated reference tasks at position(s) ' + copied.join(', ') +
-      '. Invent a different task for those topics, including a new scenario and different calculation inputs where relevant.');
+    const copied = questions.flatMap((question, i) => (isCopied(question.prompt) ? [i + 1] : []));
+    if (copied.length)
+      issues.push(
+        'The model copied or closely repeated reference tasks at position(s) ' +
+          copied.join(', ') +
+          '. Invent a different task for those topics, including a new scenario and different calculation inputs where relevant.',
+      );
   }
   return issues.length ? issues.join(' ') : undefined;
 }
 
 export function validateAssessment(raw: unknown, context: GenerationContext, previous?: Assessment | null): Assessment {
   const result = modelAssessmentSchema.safeParse(raw);
-  if (!result.success) throw new ProviderError('The model returned an incomplete assessment. Try a shorter or more specific brief.');
+  if (!result.success)
+    throw new ProviderError('The model returned an incomplete assessment. Try a shorter or more specific brief.');
   const { settings, evidence, existing, format } = context;
   const output = result.data;
-  const questions = output.sections.flatMap(section => section.questions);
+  const questions = output.sections.flatMap((section) => section.questions);
   if ((existing && questions.length !== 1) || questions.length > 40) {
     throw new ProviderError('The model returned the wrong number of questions. Retry with a more specific brief.');
   }
   const issue = draftIssue(output, context);
   if (issue) throw new ProviderError(issue);
-  const prompts = questions.map(question => comparable(question.prompt));
-  if (new Set(prompts).size !== prompts.length || (existing && settings.brief.documentType?.audience !== 'teacher' && prompts[0] === comparable(existing.prompt))) {
+  const prompts = questions.map((question) => comparable(question.prompt));
+  if (
+    new Set(prompts).size !== prompts.length ||
+    (existing && settings.brief.documentType?.audience !== 'teacher' && prompts[0] === comparable(existing.prompt))
+  ) {
     throw new ProviderError('The model repeated a question. Try a new draft with distinct tasks.');
   }
   const warnings = [...output.warnings];
-  if (questions.some(question => question.citations.length === 0)) {
-    warnings.push(settings.brief.language === 'de'
-      ? 'Einige Aufgaben haben keinen Quellenbeleg. Prüfe diese vor der Weitergabe.'
-      : 'Some questions have no cited excerpt. Review them before sharing.');
+  if (questions.some((question) => question.citations.length === 0)) {
+    warnings.push(
+      settings.brief.language === 'de'
+        ? 'Einige Aufgaben haben keinen Quellenbeleg. Prüfe diese vor der Weitergabe.'
+        : 'Some questions have no cited excerpt. Review them before sharing.',
+    );
   }
-  const oldQuestions = previous?.sections.flatMap(section => section.questions) ?? [];
+  const oldQuestions = previous?.sections.flatMap((section) => section.questions) ?? [];
   const oldSections = previous?.sections ?? [];
   const usedIds = new Set<string>();
   return assessmentSchema.parse({
     ...output,
     warnings,
     evidence: [...format, ...evidence],
-    sections: output.sections.map(section => {
-      const previousSection = oldSections.find(item => item.title === section.title && !usedIds.has(item.id));
+    sections: output.sections.map((section) => {
+      const previousSection = oldSections.find((item) => item.title === section.title && !usedIds.has(item.id));
       const sectionId = previousSection?.id ?? randomUUID();
       usedIds.add(sectionId);
-      return { ...section, id: sectionId, questions: section.questions.map(question => {
-        const old = !existing && oldQuestions.find(item => item.prompt === question.prompt && !usedIds.has(item.id));
-        const id = old ? old.id : randomUUID();
-        usedIds.add(id);
-        return {
-          ...question, id,
-          citations: [...new Set(question.citations)].map(index => {
-            const item = evidence[index - 1];
-            if (!item) throw new ProviderError('The model cited material outside the supplied excerpts. Retry generation.');
-            return item.id;
-          }),
-        };
-      }) };
+      return {
+        ...section,
+        id: sectionId,
+        questions: section.questions.map((question) => {
+          const old =
+            !existing && oldQuestions.find((item) => item.prompt === question.prompt && !usedIds.has(item.id));
+          const id = old ? old.id : randomUUID();
+          usedIds.add(id);
+          return {
+            ...question,
+            id,
+            citations: [...new Set(question.citations)].map((index) => {
+              const item = evidence[index - 1];
+              if (!item)
+                throw new ProviderError('The model cited material outside the supplied excerpts. Retry generation.');
+              return item.id;
+            }),
+          };
+        }),
+      };
     }),
   });
 }

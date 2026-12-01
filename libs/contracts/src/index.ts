@@ -11,8 +11,8 @@ export const sourceLimit = 16;
 export const topicTextLimit = 3500;
 export const roles = ['format', 'content', 'both'] as const;
 export const roleLabels = { format: 'Match this format', content: 'Use this content', both: 'Both' } as const;
-export type RagMode = typeof modes[number];
-export type SourceRole = typeof roles[number];
+export type RagMode = (typeof modes)[number];
+export type SourceRole = (typeof roles)[number];
 export const uuid = z.uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
 const optionalText = (max: number) => z.string().trim().max(max).default('');
@@ -35,7 +35,10 @@ export type Brief = z.infer<typeof briefSchema>;
 export const selectionSchema = z.strictObject({ id: uuid, role: z.enum(roles) });
 export const settingsSchema = z.strictObject({
   brief: briefSchema,
-  sources: z.array(selectionSchema).max(sourceLimit).refine(rows => new Set(rows.map(row => row.id)).size === rows.length),
+  sources: z
+    .array(selectionSchema)
+    .max(sourceLimit)
+    .refine((rows) => new Set(rows.map((row) => row.id)).size === rows.length),
   rag: z.enum(modes),
   generationModel: text(240).optional(),
   automatic: z.boolean().default(true),
@@ -43,12 +46,13 @@ export const settingsSchema = z.strictObject({
   hops: z.number().int().min(1).max(2).default(1),
 });
 export type Settings = z.infer<typeof settingsSchema>;
-export const generationSchema = settingsSchema.extend({
-  questionId: uuid.optional(),
-  review: z.strictObject({ localModel: text(240), gemini: z.boolean() }).optional(),
-})
-  .refine(value => !value.review || !value.questionId, { message: 'Review is available for full drafts.' })
-  .refine(value => value.brief.brief.length > 0, { message: 'Write a short brief first.' });
+export const generationSchema = settingsSchema
+  .extend({
+    questionId: uuid.optional(),
+    review: z.strictObject({ localModel: text(240), gemini: z.boolean() }).optional(),
+  })
+  .refine((value) => !value.review || !value.questionId, { message: 'Review is available for full drafts.' })
+  .refine((value) => value.brief.brief.length > 0, { message: 'Write a short brief first.' });
 export type Generation = z.infer<typeof generationSchema>;
 
 export const evidenceSchema = z.strictObject({
@@ -69,33 +73,45 @@ export const questionBodySchema = z.strictObject({
   lines: z.number().int().min(0).max(12),
   answer: z.string().max(3500),
   rubric: z.string().max(3500),
-  citations: z.array(uuid).max(12).refine(ids => new Set(ids).size === ids.length),
+  citations: z
+    .array(uuid)
+    .max(12)
+    .refine((ids) => new Set(ids).size === ids.length),
 });
 export const questionSchema = questionBodySchema.extend({ id: uuid });
 export type Question = z.infer<typeof questionSchema>;
-export const assessmentSchema = z.strictObject({
-  title: text(180),
-  instructions: z.string().max(2500),
-  sections: z.array(z.strictObject({
-    id: uuid,
-    title: text(140),
-    instructions: z.string().max(1500),
-    questions: z.array(questionSchema).max(30),
-  })).min(1).max(8),
-  teacherNotes: z.string().max(3500),
-  evidence: z.array(evidenceSchema).max(40),
-  warnings: z.array(text(500)).max(24),
-}).superRefine((assessment, ctx) => {
-  const questions = assessment.sections.flatMap(section => section.questions);
-  const ids = [...assessment.sections, ...questions].map(item => item.id);
-  const evidence = new Map(assessment.evidence.map(item => [item.id, item.use]));
-  if (questions.length > 40 || new Set(ids).size !== ids.length || evidence.size !== assessment.evidence.length) {
-    ctx.addIssue({ code: 'custom', message: 'Use unique IDs and at most 40 questions.' });
-  }
-  if (questions.some(question => question.citations.some(id => !evidence.has(id) || evidence.get(id) === 'format'))) {
-    ctx.addIssue({ code: 'custom', message: 'Question citations must link to supplied content or notes.' });
-  }
-});
+export const assessmentSchema = z
+  .strictObject({
+    title: text(180),
+    instructions: z.string().max(2500),
+    sections: z
+      .array(
+        z.strictObject({
+          id: uuid,
+          title: text(140),
+          instructions: z.string().max(1500),
+          questions: z.array(questionSchema).max(30),
+        }),
+      )
+      .min(1)
+      .max(8),
+    teacherNotes: z.string().max(3500),
+    evidence: z.array(evidenceSchema).max(40),
+    warnings: z.array(text(500)).max(24),
+  })
+  .superRefine((assessment, ctx) => {
+    const questions = assessment.sections.flatMap((section) => section.questions);
+    const ids = [...assessment.sections, ...questions].map((item) => item.id);
+    const evidence = new Map(assessment.evidence.map((item) => [item.id, item.use]));
+    if (questions.length > 40 || new Set(ids).size !== ids.length || evidence.size !== assessment.evidence.length) {
+      ctx.addIssue({ code: 'custom', message: 'Use unique IDs and at most 40 questions.' });
+    }
+    if (
+      questions.some((question) => question.citations.some((id) => !evidence.has(id) || evidence.get(id) === 'format'))
+    ) {
+      ctx.addIssue({ code: 'custom', message: 'Question citations must link to supplied content or notes.' });
+    }
+  });
 export type Assessment = z.infer<typeof assessmentSchema>;
 export const updateSchema = z.strictObject({
   edit: z.number().int().nonnegative(),
@@ -167,11 +183,9 @@ export function normalizeSectionHeading(title: string): string {
 }
 export type JobStage = 'queued' | 'retrieving' | 'generating' | 'validating' | 'succeeded' | 'failed';
 export const reviewOutputSchema = z.strictObject({
-  findings: z.array(z.strictObject({
-    question: z.number().int().min(0).max(40),
-    issue: text(360),
-    suggestion: text(360),
-  })).max(6),
+  findings: z
+    .array(z.strictObject({ question: z.number().int().min(0).max(40), issue: text(360), suggestion: text(360) }))
+    .max(6),
 });
 export type ReviewFinding = z.infer<typeof reviewOutputSchema>['findings'][number];
 export type ReviewStep = 'checkingSources' | 'askingGemini' | 'revising';
@@ -207,15 +221,26 @@ export interface Job {
   review?: GenerationReview;
   reviewStep?: ReviewStep;
 }
-export interface JobSummary extends Pick<Job, 'id' | 'stage' | 'created' | 'model' | 'error' | 'versionId' | 'reviewStep'> {
+export interface JobSummary extends Pick<
+  Job,
+  'id' | 'stage' | 'created' | 'model' | 'error' | 'versionId' | 'reviewStep'
+> {
   settings: Pick<Generation, 'questionId' | 'rag' | 'review'>;
   hasPreview: boolean;
 }
 
 export function summarizeJob(job: Job): JobSummary {
-  return { id: job.id, stage: job.stage, created: job.created, model: job.model, error: job.error,
-    versionId: job.versionId, reviewStep: job.reviewStep,
-    settings: { questionId: job.settings.questionId, rag: job.settings.rag, review: job.settings.review }, hasPreview: Boolean(job.preview) };
+  return {
+    id: job.id,
+    stage: job.stage,
+    created: job.created,
+    model: job.model,
+    error: job.error,
+    versionId: job.versionId,
+    reviewStep: job.reviewStep,
+    settings: { questionId: job.settings.questionId, rag: job.settings.rag, review: job.settings.review },
+    hasPreview: Boolean(job.preview),
+  };
 }
 
 export interface DocumentActivity {
@@ -226,7 +251,7 @@ export interface DocumentActivity {
 
 export const isActive = (job: Pick<Job, 'stage'>) => job.stage !== 'succeeded' && job.stage !== 'failed';
 export const totalPoints = (draft: Assessment) =>
-  draft.sections.flatMap(section => section.questions).reduce((sum, question) => sum + question.points, 0);
+  draft.sections.flatMap((section) => section.questions).reduce((sum, question) => sum + question.points, 0);
 
 export type ReadinessIssue =
   | { code: 'noQuestions' }
@@ -234,7 +259,7 @@ export type ReadinessIssue =
   | { code: 'missingAnswer' | 'missingScoring'; questionId: string; question: number };
 
 export function readinessIssues(draft: Assessment, brief: Brief): ReadinessIssue[] {
-  const questions = draft.sections.flatMap(section => section.questions);
+  const questions = draft.sections.flatMap((section) => section.questions);
   if (!questions.length) return [{ code: 'noQuestions' }];
   const issues: ReadinessIssue[] = [];
   const actual = totalPoints(draft);
@@ -253,8 +278,22 @@ export function readinessIssues(draft: Assessment, brief: Brief): ReadinessIssue
 
 export function initialSettings(kind: Brief['kind'] = 'Exam'): Settings {
   return {
-    brief: { kind, brief: '', subject: '', grade: '', topics: '', language: 'en', duration: null,
-      difficulty: 'Mixed', mix: '', totalPoints: null },
-    sources: [], rag: 'Off', automatic: true, topK: 4, hops: 1,
+    brief: {
+      kind,
+      brief: '',
+      subject: '',
+      grade: '',
+      topics: '',
+      language: 'en',
+      duration: null,
+      difficulty: 'Mixed',
+      mix: '',
+      totalPoints: null,
+    },
+    sources: [],
+    rag: 'Off',
+    automatic: true,
+    topK: 4,
+    hops: 1,
   };
 }

@@ -3,14 +3,35 @@ import { expect, test } from '@playwright/test';
 for (const locale of ['en', 'de']) {
   test('document details keep library, class and lesson navigation in ' + locale, async ({ page }) => {
     if (locale === 'de') await page.setViewportSize({ width: 390, height: 844 });
-    const classroom = await (await page.request.post('/api/classes', { data: {
-      title: 'Navigation class ' + locale, subject: 'Geography', grade: 'Grade 5', language: locale,
-    } })).json();
-    const lesson = await (await page.request.post('/api/classes/' + classroom.id + '/lessons', { data: { title: 'Atlas lesson ' + locale } })).json();
-    const document = await (await page.request.post('/api/documents', { data: { kind: 'Exam', context: { classId: classroom.id, lessonId: lesson.id } } })).json();
-    const labels = locale === 'de'
-      ? { library: 'Dokumente', navigation: 'Dokumentnavigation', back: 'Zurück zu den Dokumenten', brief: 'Was soll Studio erstellen?' }
-      : { library: 'Documents', navigation: 'Document navigation', back: 'Back to documents', brief: 'What should Studio create?' };
+    const classroom = await (
+      await page.request.post('/api/classes', {
+        data: { title: 'Navigation class ' + locale, subject: 'Geography', grade: 'Grade 5', language: locale },
+      })
+    ).json();
+    const lesson = await (
+      await page.request.post('/api/classes/' + classroom.id + '/lessons', {
+        data: { title: 'Atlas lesson ' + locale },
+      })
+    ).json();
+    const document = await (
+      await page.request.post('/api/documents', {
+        data: { kind: 'Exam', context: { classId: classroom.id, lessonId: lesson.id } },
+      })
+    ).json();
+    const labels =
+      locale === 'de'
+        ? {
+            library: 'Dokumente',
+            navigation: 'Dokumentnavigation',
+            back: 'Zurück zu den Dokumenten',
+            brief: 'Was soll Studio erstellen?',
+          }
+        : {
+            library: 'Documents',
+            navigation: 'Document navigation',
+            back: 'Back to documents',
+            brief: 'What should Studio create?',
+          };
     await page.goto('/?view=documents&lang=' + locale);
     await page.locator('.document-title').filter({ hasText: lesson.title }).click();
     if (locale === 'de') {

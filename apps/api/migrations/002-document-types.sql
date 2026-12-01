@@ -7,4 +7,7 @@ CREATE TABLE document_types (
   edit INTEGER NOT NULL DEFAULT 0 CHECK (edit >= 0),
   updated TIMESTAMPTZ NOT NULL
 );
-CREATE UNIQUE INDEX document_types_active_title ON document_types (lower(title)) WHERE archived = 0;
+
+CREATE UNIQUE INDEX document_types_active_title ON document_types (lower(title))
+WHERE
+  archived = 0;

@@ -1,6 +1,12 @@
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { BrnDialog, BrnDialogClose, BrnDialogContent, BrnDialogDescription, BrnDialogTitle } from '@spartan-ng/brain/dialog';
+import {
+  BrnDialog,
+  BrnDialogClose,
+  BrnDialogContent,
+  BrnDialogDescription,
+  BrnDialogTitle,
+} from '@spartan-ng/brain/dialog';
 import { Icon } from '../icon/icon';
 
 @Component({

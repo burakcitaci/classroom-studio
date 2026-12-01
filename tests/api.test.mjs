@@ -18,11 +18,23 @@ let output = '';
 
 async function start() {
   server = spawn(process.execPath, ['dist/api/apps/api/src/main.js'], {
-    env: { ...process.env, ...database.env, STUDIO_PROVIDER: 'demo', STUDIO_PORT: String(port), STUDIO_DATA: folder, NODE_ENV: 'test', STUDIO_TEST_DELAY: '500' },
+    env: {
+      ...process.env,
+      ...database.env,
+      STUDIO_PROVIDER: 'demo',
+      STUDIO_PORT: String(port),
+      STUDIO_DATA: folder,
+      NODE_ENV: 'test',
+      STUDIO_TEST_DELAY: '500',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  server.stdout.on('data', data => { output += data; });
-  server.stderr.on('data', data => { output += data; });
+  server.stdout.on('data', (data) => {
+    output += data;
+  });
+  server.stderr.on('data', (data) => {
+    output += data;
+  });
   await until(async () => {
     if (server.exitCode !== null) throw new Error(output);
     return client.json('/status').catch(() => null);
@@ -36,7 +48,11 @@ async function stop() {
   await exited;
 }
 
-before(async () => { database = await postgresFixture(); folder = await mkdtemp(join(tmpdir(), 'classroom-api-')); await start(); });
+before(async () => {
+  database = await postgresFixture();
+  folder = await mkdtemp(join(tmpdir(), 'classroom-api-'));
+  await start();
+});
 after(async () => {
   await stop();
   await database?.close();
@@ -45,12 +61,23 @@ after(async () => {
 
 test('startup reports an occupied API port and exits without leaving its database pool open', async () => {
   const duplicate = spawn(process.execPath, ['dist/api/apps/api/src/main.js'], {
-    env: { ...process.env, ...database.env, STUDIO_PROVIDER: 'demo', STUDIO_PORT: String(port), STUDIO_DATA: folder, NODE_ENV: 'test' },
+    env: {
+      ...process.env,
+      ...database.env,
+      STUDIO_PROVIDER: 'demo',
+      STUDIO_PORT: String(port),
+      STUDIO_DATA: folder,
+      NODE_ENV: 'test',
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let diagnostic = '';
-  duplicate.stdout.on('data', data => { diagnostic += data; });
-  duplicate.stderr.on('data', data => { diagnostic += data; });
+  duplicate.stdout.on('data', (data) => {
+    diagnostic += data;
+  });
+  duplicate.stderr.on('data', (data) => {
+    diagnostic += data;
+  });
   const timeout = setTimeout(() => duplicate.kill(), 10_000);
   try {
     const [code, signal] = await once(duplicate, 'close');
@@ -68,25 +95,53 @@ test('startup reports an occupied API port and exits without leaving its databas
 test('API exits after its launcher is forcibly terminated and the same port can be reused repeatedly', async () => {
   const orphanClient = apiClient('http://127.0.0.1:4373');
   for (let attempt = 0; attempt < 3; attempt++) {
-    const launcherCommand = process.platform === 'win32'
-      ? ['powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+    const launcherCommand =
+      process.platform === 'win32'
+        ? [
+            'powershell.exe',
+            [
+              '-NoProfile',
+              '-NonInteractive',
+              '-Command',
+              `
           $studioChild = Start-Process -FilePath $env:STUDIO_TEST_NODE -ArgumentList 'dist/api/apps/api/src/main.js' -WindowStyle Hidden -PassThru
           Write-Output ('API_PID=' + $studioChild.Id)
           Wait-Process -Id $studioChild.Id
-        `]]
-      : [process.execPath, ['--input-type=module', '-e', `
+        `,
+            ],
+          ]
+        : [
+            process.execPath,
+            [
+              '--input-type=module',
+              '-e',
+              `
       import { spawn } from 'node:child_process';
       const api = spawn(process.execPath, ['dist/api/apps/api/src/main.js'], { stdio: ['ignore', 'inherit', 'inherit'] });
       console.log('API_PID=' + api.pid);
-    `]];
+    `,
+            ],
+          ];
     const launcher = spawn(...launcherCommand, {
-      env: { ...process.env, ...database.env, STUDIO_PROVIDER: 'demo', STUDIO_PORT: '4373', STUDIO_DATA: folder, NODE_ENV: 'test', STUDIO_TEST_NODE: process.execPath },
+      env: {
+        ...process.env,
+        ...database.env,
+        STUDIO_PROVIDER: 'demo',
+        STUDIO_PORT: '4373',
+        STUDIO_DATA: folder,
+        NODE_ENV: 'test',
+        STUDIO_TEST_NODE: process.execPath,
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
     let diagnostic = '';
-    launcher.stdout.on('data', data => { diagnostic += data; });
-    launcher.stderr.on('data', data => { diagnostic += data; });
+    launcher.stdout.on('data', (data) => {
+      diagnostic += data;
+    });
+    launcher.stderr.on('data', (data) => {
+      diagnostic += data;
+    });
     const closed = once(launcher, 'close');
     try {
       await until(async () => {
@@ -100,7 +155,12 @@ test('API exits after its launcher is forcibly terminated and the same port can 
       } else {
         launcher.kill('SIGKILL');
       }
-      await until(() => orphanClient.json('/status').then(() => false, () => true));
+      await until(() =>
+        orphanClient.json('/status').then(
+          () => false,
+          () => true,
+        ),
+      );
       await closed;
       await assert.rejects(orphanClient.json('/status'));
       assert.ok(await client.json('/status'));
@@ -108,7 +168,11 @@ test('API exits after its launcher is forcibly terminated and the same port can 
       if (launcher.exitCode === null && launcher.signalCode === null) launcher.kill('SIGKILL');
       const apiPid = Number(/API_PID=(\d+)/.exec(diagnostic)?.[1]);
       if (apiPid) {
-        try { process.kill(apiPid, 'SIGKILL'); } catch (error) { if (error.code !== 'ESRCH') throw error; }
+        try {
+          process.kill(apiPid, 'SIGKILL');
+        } catch (error) {
+          if (error.code !== 'ESRCH') throw error;
+        }
       }
     }
   }
@@ -122,10 +186,10 @@ test('extracts real TXT, PDF and DOCX; reports missing text and denies invalid u
   const validWord = await client.upload(doc.id, 'Sample.docx', await word('Vitamin C is an essential nutrient.'));
   const scan = await client.upload(doc.id, 'Scan.pdf', pdf());
   const ready = await client.sourcesReady(doc.id, [text, validPdf, validWord, scan], 20_000);
-  assert.match(ready.sources.find(source => source.id === text.id).preview, /Carbon enters/);
-  assert.match(ready.sources.find(source => source.id === validPdf.id).preview, /Carbon moves/);
-  assert.match(ready.sources.find(source => source.id === validWord.id).preview, /Vitamin C/);
-  assert.match(ready.sources.find(source => source.id === scan.id).error, /OCR/);
+  assert.match(ready.sources.find((source) => source.id === text.id).preview, /Carbon enters/);
+  assert.match(ready.sources.find((source) => source.id === validPdf.id).preview, /Carbon moves/);
+  assert.match(ready.sources.find((source) => source.id === validWord.id).preview, /Vitamin C/);
+  assert.match(ready.sources.find((source) => source.id === scan.id).error, /OCR/);
   const invalid = new FormData();
   invalid.set('file', new Blob(['x']), 'source.exe');
   assert.equal((await client.send('/documents/' + doc.id + '/files', { method: 'POST', body: invalid })).status, 400);
@@ -134,27 +198,51 @@ test('extracts real TXT, PDF and DOCX; reports missing text and denies invalid u
   assert.equal((await client.send('/documents/' + doc.id + '/files', { method: 'POST', body: oversized })).status, 413);
   assert.equal((await client.send('/documents/' + doc.id + '/sources/' + scan.id, { method: 'DELETE' })).status, 200);
   assert.equal((await client.doc(doc.id)).sources.length, 3);
-  const foreign = await client.send('/documents', { method: 'POST', body: { kind: 'Exam' }, headers: { origin: 'https://example.invalid' } });
+  const foreign = await client.send('/documents', {
+    method: 'POST',
+    body: { kind: 'Exam' },
+    headers: { origin: 'https://example.invalid' },
+  });
   assert.equal(foreign.status, 403);
 });
 
 test('all modes are repeatable, respect source scope and save excerpts and graph paths', async () => {
   let doc = await client.create();
   const foreign = await client.create();
-  const [exam, materials] = await Promise.all([readFile('fixtures/sample-exam.txt'), readFile('fixtures/teaching-notes.txt')]);
+  const [exam, materials] = await Promise.all([
+    readFile('fixtures/sample-exam.txt'),
+    readFile('fixtures/teaching-notes.txt'),
+  ]);
   const reference = await client.upload(doc.id, 'Teaching materials.txt', materials);
   const ignored = await client.upload(doc.id, 'Ignore this.txt', 'Ecosystems, food chains and SECRET_EXCLUDED.');
   const example = await client.upload(doc.id, 'Format sample.txt', exam);
-  const note = await client.json('/documents/' + doc.id + '/notes', { method: 'POST', body: {
-    name: 'Pasted notes', text: 'Food chains include producers and consumers. TEST_NOTE_ONLY.' } });
+  const note = await client.json('/documents/' + doc.id + '/notes', {
+    method: 'POST',
+    body: { name: 'Pasted notes', text: 'Food chains include producers and consumers. TEST_NOTE_ONLY.' },
+  });
   const outside = await client.upload(foreign.id, 'Other document.txt', 'Ecosystems and SECRET_FOREIGN.');
   doc = await client.sourcesReady(doc.id, [reference, ignored, example, note]);
-  assert.ok(doc.sources.every(source => source.status === 'ready'));
-  const selections = [{ id: reference.id, role: 'both' }, { id: example.id, role: 'format' }, { id: note.id, role: 'content' }];
-  const settings = { ...doc.settings, brief: { ...doc.settings.brief, brief: 'A Year 7 exam on ecosystems, food chains, decomposers and pollination.',
-    subject: 'Biology', totalPoints: 24 }, sources: selections };
-  const rejected = await client.send('/documents/' + doc.id + '/jobs', { method: 'POST', key: randomUUID(), body: {
-    edit: doc.edit, settings: { ...settings, sources: [{ id: outside.id, role: 'content' }] } } });
+  assert.ok(doc.sources.every((source) => source.status === 'ready'));
+  const selections = [
+    { id: reference.id, role: 'both' },
+    { id: example.id, role: 'format' },
+    { id: note.id, role: 'content' },
+  ];
+  const settings = {
+    ...doc.settings,
+    brief: {
+      ...doc.settings.brief,
+      brief: 'A Year 7 exam on ecosystems, food chains, decomposers and pollination.',
+      subject: 'Biology',
+      totalPoints: 24,
+    },
+    sources: selections,
+  };
+  const rejected = await client.send('/documents/' + doc.id + '/jobs', {
+    method: 'POST',
+    key: randomUUID(),
+    body: { edit: doc.edit, settings: { ...settings, sources: [{ id: outside.id, role: 'content' }] } },
+  });
   assert.equal(rejected.status, 400);
   for (const rag of ['Off', 'Basic', 'Advanced', 'Graph']) {
     const runs = [];
@@ -166,15 +254,25 @@ test('all modes are repeatable, respect source scope and save excerpts and graph
       assert.equal(done.stage, 'succeeded', done.error);
       assert.ok(done.versionId);
       assert.equal(done.settings.rag, rag);
-      assert.ok(done.evidence.some(source => source.use === 'format' && source.sourceId === reference.id));
-      assert.ok(done.evidence.some(source => source.use === 'notes'));
-      assert.ok(done.evidence.every(source => source.sourceId !== ignored.id && source.sourceId !== outside.id));
-      assert.equal(done.evidence.some(source => source.use === 'content'), rag !== 'Off');
-      if (rag === 'Graph') assert.ok(done.evidence.some(source => source.path?.length > 1));
+      assert.ok(done.evidence.some((source) => source.use === 'format' && source.sourceId === reference.id));
+      assert.ok(done.evidence.some((source) => source.use === 'notes'));
+      assert.ok(done.evidence.every((source) => source.sourceId !== ignored.id && source.sourceId !== outside.id));
+      assert.equal(
+        done.evidence.some((source) => source.use === 'content'),
+        rag !== 'Off',
+      );
+      if (rag === 'Graph') assert.ok(done.evidence.some((source) => source.path?.length > 1));
       doc = await client.doc(doc.id);
-      const questions = doc.draft.sections.flatMap(section => section.questions);
-      assert.equal(questions.reduce((sum, question) => sum + question.points, 0), 24);
-      assert.ok(questions.every(question => question.citations.every(id => done.evidence.some(source => source.id === id && source.use !== 'format'))));
+      const questions = doc.draft.sections.flatMap((section) => section.questions);
+      assert.equal(
+        questions.reduce((sum, question) => sum + question.points, 0),
+        24,
+      );
+      assert.ok(
+        questions.every((question) =>
+          question.citations.every((id) => done.evidence.some((source) => source.id === id && source.use !== 'format')),
+        ),
+      );
       runs.push(done.evidence);
     }
     assert.deepEqual(runs[0], runs[1], rag);
@@ -188,16 +286,27 @@ test('all modes are repeatable, respect source scope and save excerpts and graph
 
 test('an exam marked as content supplies format hints instead of question evidence', async () => {
   let doc = await client.create();
-  const exam = await client.upload(doc.id, 'Geographie_Klausur_Klasse_5.txt',
+  const exam = await client.upload(
+    doc.id,
+    'Geographie_Klausur_Klasse_5.txt',
     'Klassenarbeit Geographie\nAufgabe 1: Welcher Kontinent ist der flächenmäßig größte der Erde?\n' +
-    'Aufgabe 2: Berechne die Entfernung aus dem Kartenmaßstab.\nLösungsblatt\nAsien ist der größte Kontinent.');
+      'Aufgabe 2: Berechne die Entfernung aus dem Kartenmaßstab.\nLösungsblatt\nAsien ist der größte Kontinent.',
+  );
   doc = await client.sourcesReady(doc.id, [exam]);
-  const settings = { ...doc.settings, rag: 'Advanced', sources: [{ id: exam.id, role: 'content' }],
-    brief: { ...doc.settings.brief, brief: 'Create a geography assessment. Gesamtpunktzahl: 30 Punkte. Zeitansatz: 45 Minuten.', subject: 'Geography' } };
+  const settings = {
+    ...doc.settings,
+    rag: 'Advanced',
+    sources: [{ id: exam.id, role: 'content' }],
+    brief: {
+      ...doc.settings.brief,
+      brief: 'Create a geography assessment. Gesamtpunktzahl: 30 Punkte. Zeitansatz: 45 Minuten.',
+      subject: 'Geography',
+    },
+  };
   const done = await client.terminal(doc.id, await client.attempt(doc, settings));
   assert.equal(done.stage, 'succeeded', done.error);
-  assert.ok(done.evidence.some(item => item.sourceId === exam.id && item.use === 'format'));
-  assert.ok(done.evidence.every(item => item.sourceId !== exam.id || item.use === 'format'));
+  assert.ok(done.evidence.some((item) => item.sourceId === exam.id && item.use === 'format'));
+  assert.ok(done.evidence.every((item) => item.sourceId !== exam.id || item.use === 'format'));
   assert.match(done.warnings.join(' '), /used for format only/);
   assert.equal(done.settings.brief.totalPoints, 30);
   assert.equal(done.settings.brief.duration, 45);
@@ -205,8 +314,10 @@ test('an exam marked as content supplies format hints instead of question eviden
 
 test('preserves concurrent edits, restores immutable revisions, previews replacements and isolates exports', async () => {
   let doc = await client.create();
-  const settings = { ...doc.settings, brief: { ...doc.settings.brief, brief: 'Ökosysteme und Nahrungsketten',
-    language: 'de', totalPoints: 20 } };
+  const settings = {
+    ...doc.settings,
+    brief: { ...doc.settings.brief, brief: 'Ökosysteme und Nahrungsketten', language: 'de', totalPoints: 20 },
+  };
   const done = await client.terminal(doc.id, await client.attempt(doc, settings));
   assert.equal(done.stage, 'succeeded', done.error);
   doc = await client.doc(doc.id);
@@ -233,7 +344,10 @@ test('preserves concurrent edits, restores immutable revisions, previews replace
     for (const copy of ['student', 'teacher']) {
       const response = await client.send(url + '/export?copy=' + copy + '&format=' + format);
       assert.equal(response.status, 200);
-      exported[copy] = format === 'print' ? await response.text() : Object.values(await readZip(Buffer.from(await response.arrayBuffer()))).join('\n');
+      exported[copy] =
+        format === 'print'
+          ? await response.text()
+          : Object.values(await readZip(Buffer.from(await response.arrayBuffer()))).join('\n');
     }
     assert.match(exported.student, /Schülerfassung/);
     assert.doesNotMatch(exported.student, /TEACHER_(PRIVATE|ANSWER|RUBRIC)_MARKER|Lehrkraftfassung/);
@@ -241,21 +355,32 @@ test('preserves concurrent edits, restores immutable revisions, previews replace
     assert.match(exported.teacher, /TEACHER_ANSWER_MARKER/);
     assert.match(exported.teacher, /TEACHER_RUBRIC_MARKER/);
   }
-  const ready = await client.json(url + '/versions', { method: 'POST', body: { edit: doc.edit, kind: 'Ready', acceptWarnings: true } });
+  const ready = await client.json(url + '/versions', {
+    method: 'POST',
+    body: { edit: doc.edit, kind: 'Ready', acceptWarnings: true },
+  });
   assert.equal(ready.kind, 'Ready');
   doc = await client.doc(doc.id);
-  const restored = await client.json(url + '/versions/' + done.versionId + '/restore', { method: 'POST', body: { edit: doc.edit } });
+  const restored = await client.json(url + '/versions/' + done.versionId + '/restore', {
+    method: 'POST',
+    body: { edit: doc.edit },
+  });
   assert.equal(restored.ready, false);
   assert.notEqual(restored.draft.teacherNotes, 'TEACHER_PRIVATE_MARKER');
   const versions = await client.json(url + '/versions');
-  assert.deepEqual(versions.map(version => version.kind), ['Restored', 'Ready', 'AI', 'AI']);
+  assert.deepEqual(
+    versions.map((version) => version.kind),
+    ['Restored', 'Ready', 'AI', 'AI'],
+  );
   assert.equal(versions[1].draft.teacherNotes, 'TEACHER_PRIVATE_MARKER');
 });
 
 test('persists the active job across API restart without replaying an interrupted model call', async () => {
   const doc = await client.create();
   const job = await client.attempt(doc, { ...doc.settings, brief: { ...doc.settings.brief, brief: 'A plants exam.' } });
-  await until(async () => (await client.jobList(doc.id)).some(row => row.id === job.id && row.stage === 'generating'));
+  await until(async () =>
+    (await client.jobList(doc.id)).some((row) => row.id === job.id && row.stage === 'generating'),
+  );
   await stop();
   await start();
   const recovered = await client.terminal(doc.id, job);
@@ -265,38 +390,51 @@ test('persists the active job across API restart without replaying an interrupte
 });
 
 test('classroom planning scopes lessons, prefills documents and preserves drafts when filing', async () => {
-  const makeClass = (title, grade) => client.json('/classes', { method: 'POST', body: {
-    title, subject: 'Biology', grade, description: 'Class plan.', schoolYear: '2026–27', language: 'de',
-  } });
+  const makeClass = (title, grade) =>
+    client.json('/classes', {
+      method: 'POST',
+      body: { title, subject: 'Biology', grade, description: 'Class plan.', schoolYear: '2026–27', language: 'de' },
+    });
   const [year5, year8] = await Promise.all([makeClass('Biology 5A', 'Grade 5'), makeClass('Biology 8B', 'Grade 8')]);
   const path = '/classes/' + year5.id;
-  const lesson = await client.json(path + '/lessons', { method: 'POST', body: {
-    title: 'Plant cells', description: 'Compare the two diagrams.', goals: 'Identify the cell wall.', date: '2026-11-18',
-  } });
+  const lesson = await client.json(path + '/lessons', {
+    method: 'POST',
+    body: {
+      title: 'Plant cells',
+      description: 'Compare the two diagrams.',
+      goals: 'Identify the cell wall.',
+      date: '2026-11-18',
+    },
+  });
   const oldDocument = await client.create();
   assert.equal(oldDocument.context, null);
-  const invalid = await client.send('/documents', { method: 'POST', body: {
-    kind: 'Quiz', context: { classId: year8.id, lessonId: lesson.id },
-  } });
+  const invalid = await client.send('/documents', {
+    method: 'POST',
+    body: { kind: 'Quiz', context: { classId: year8.id, lessonId: lesson.id } },
+  });
   assert.equal(invalid.status, 404);
-  const created = await client.json('/documents', { method: 'POST', body: {
-    kind: 'Quiz', context: { classId: year5.id, lessonId: lesson.id },
-  } });
+  const created = await client.json('/documents', {
+    method: 'POST',
+    body: { kind: 'Quiz', context: { classId: year5.id, lessonId: lesson.id } },
+  });
   assert.equal(created.context.lessonTitle, 'Plant cells');
   assert.equal(created.settings.brief.grade, 'Grade 5');
   assert.equal(created.settings.brief.subject, 'Biology');
   assert.equal(created.settings.brief.language, 'de');
   assert.match(created.settings.brief.brief, /Identify the cell wall/);
-  const edit = await client.update(created, { settings: { ...created.settings,
-    brief: { ...created.settings.brief, brief: 'Keep this custom brief.' } } });
+  const edit = await client.update(created, {
+    settings: { ...created.settings, brief: { ...created.settings.brief, brief: 'Keep this custom brief.' } },
+  });
   const file = '/documents/' + created.id + '/location';
-  const stale = await client.send(file, { method: 'PATCH', body: {
-    edit: created.edit, context: { classId: null, lessonId: null },
-  } });
+  const stale = await client.send(file, {
+    method: 'PATCH',
+    body: { edit: created.edit, context: { classId: null, lessonId: null } },
+  });
   assert.equal(stale.status, 409);
-  const moved = await client.json(file, { method: 'PATCH', body: {
-    edit: edit.edit, context: { classId: year8.id, lessonId: null },
-  } });
+  const moved = await client.json(file, {
+    method: 'PATCH',
+    body: { edit: edit.edit, context: { classId: year8.id, lessonId: null } },
+  });
   assert.equal(moved.context.classId, year8.id);
   assert.equal(moved.settings.brief.brief, 'Keep this custom brief.');
   assert.equal((await client.json(path)).documents.length, 0);
@@ -310,13 +448,21 @@ test('classroom planning scopes lessons, prefills documents and preserves drafts
 });
 
 test('generation uses the filed classroom subject when the plan subject is blank', async () => {
-  const classroom = await client.json('/classes', { method: 'POST', body: { title: 'Geography 11', subject: 'Geography', grade: '11' } });
+  const classroom = await client.json('/classes', {
+    method: 'POST',
+    body: { title: 'Geography 11', subject: 'Geography', grade: '11' },
+  });
   const unfiled = await client.create();
-  const filed = await client.json('/documents/' + unfiled.id + '/location', { method: 'PATCH', body: {
-    edit: unfiled.edit, context: { classId: classroom.id, lessonId: null },
-  } });
+  const filed = await client.json('/documents/' + unfiled.id + '/location', {
+    method: 'PATCH',
+    body: { edit: unfiled.edit, context: { classId: classroom.id, lessonId: null } },
+  });
   assert.equal(filed.settings.brief.subject, '');
-  const settings = { ...filed.settings, rag: 'Off', brief: { ...filed.settings.brief, brief: 'Assess students on landforms.' } };
+  const settings = {
+    ...filed.settings,
+    rag: 'Off',
+    brief: { ...filed.settings.brief, brief: 'Assess students on landforms.' },
+  };
   const done = await client.terminal(filed.id, await client.attempt(filed, settings));
   assert.equal(done.stage, 'succeeded', done.error);
   assert.equal(done.settings.brief.subject, 'Geography');
@@ -330,13 +476,22 @@ test('generation uses the filed classroom subject when the plan subject is blank
 });
 
 test('class topics and named library files set the scope and exact sources of a new document', async () => {
-  const classroom = await client.json('/classes', { method: 'POST', body: { title: 'Geography 5', subject: 'Geography', grade: '5', language: 'de' } });
+  const classroom = await client.json('/classes', {
+    method: 'POST',
+    body: { title: 'Geography 5', subject: 'Geography', grade: '5', language: 'de' },
+  });
   const path = '/classes/' + classroom.id;
-  const topic = title => client.json(path + '/topics', { method: 'POST', body: { title } });
+  const topic = (title) => client.json(path + '/topics', { method: 'POST', body: { title } });
   const [weather, maps, europe] = [await topic('Wetter'), await topic('Kartenlesen'), await topic('Europa')];
   await client.json(path + '/topics/' + weather.id, { method: 'PATCH', body: { title: 'Wetter und Klima' } });
-  const reordered = await client.json(path + '/topics/' + maps.id + '/move', { method: 'POST', body: { direction: 'up' } });
-  assert.deepEqual(reordered.map(item => item.id), [maps.id, weather.id, europe.id]);
+  const reordered = await client.json(path + '/topics/' + maps.id + '/move', {
+    method: 'POST',
+    body: { direction: 'up' },
+  });
+  assert.deepEqual(
+    reordered.map((item) => item.id),
+    [maps.id, weather.id, europe.id],
+  );
 
   const upload = (name, topics, text) => {
     const body = new FormData();
@@ -345,63 +500,134 @@ test('class topics and named library files set the scope and exact sources of a 
     body.set('topicIds', topics.join(','));
     return client.json(path + '/library/files', { method: 'POST', body });
   };
-  const weatherPdf = await upload('Wetter – Grundlagen', [weather.id], 'Weather describes short-term atmospheric conditions.');
-  const mapsPdf = await upload('Karten und Europa', [maps.id, europe.id], 'Map scales relate distances on a map to real distance.');
+  const weatherPdf = await upload(
+    'Wetter – Grundlagen',
+    [weather.id],
+    'Weather describes short-term atmospheric conditions.',
+  );
+  const mapsPdf = await upload(
+    'Karten und Europa',
+    [maps.id, europe.id],
+    'Map scales relate distances on a map to real distance.',
+  );
   const formatPdf = await upload('Klausurvorlage', [], 'Assessment layout with space for student answers.');
   const library = await until(async () => {
     const result = await client.json(path + '/library');
-    return result.materials.length === 3 && result.materials.every(item => item.status === 'ready') && result;
+    return result.materials.length === 3 && result.materials.every((item) => item.status === 'ready') && result;
   });
-  assert.deepEqual(library.materials.find(item => item.id === weatherPdf.id).topicIds, [weather.id]);
+  assert.deepEqual(library.materials.find((item) => item.id === weatherPdf.id).topicIds, [weather.id]);
   await client.json(path + '/library/materials/' + weatherPdf.id, {
-    method: 'PATCH', body: { name: 'Wetter – Grundlagen', topicIds: [weather.id, europe.id] },
+    method: 'PATCH',
+    body: { name: 'Wetter – Grundlagen', topicIds: [weather.id, europe.id] },
   });
-  const create = selection => ({ method: 'POST', body: { kind: 'Exam', context: { classId: classroom.id, lessonId: null }, selection } });
-  assert.equal((await client.send('/documents', create({ topics: [weather.id], materials: [{ id: mapsPdf.id, role: 'content' }] }))).status, 400);
+  const create = (selection) => ({
+    method: 'POST',
+    body: { kind: 'Exam', context: { classId: classroom.id, lessonId: null }, selection },
+  });
+  assert.equal(
+    (
+      await client.send(
+        '/documents',
+        create({ topics: [weather.id], materials: [{ id: mapsPdf.id, role: 'content' }] }),
+      )
+    ).status,
+    400,
+  );
   assert.deepEqual((await client.json(path)).documents, []);
-  const document = await client.json('/documents', create({ topics: [weather.id, maps.id], materials: [
-    { id: weatherPdf.id, role: 'content' }, { id: formatPdf.id, role: 'format' },
-  ] }));
+  const document = await client.json(
+    '/documents',
+    create({
+      topics: [weather.id, maps.id],
+      materials: [
+        { id: weatherPdf.id, role: 'content' },
+        { id: formatPdf.id, role: 'format' },
+      ],
+    }),
+  );
   assert.equal(document.settings.brief.topics, 'Kartenlesen, Wetter und Klima');
   assert.equal(document.settings.rag, 'Basic');
-  assert.deepEqual(document.sources.map(item => item.name), ['Wetter – Grundlagen', 'Klausurvorlage']);
+  assert.deepEqual(
+    document.sources.map((item) => item.name),
+    ['Wetter – Grundlagen', 'Klausurvorlage'],
+  );
   assert.deepEqual(document.settings.sources, [
-    { id: document.sources[0].id, role: 'content' }, { id: document.sources[1].id, role: 'format' },
+    { id: document.sources[0].id, role: 'content' },
+    { id: document.sources[1].id, role: 'format' },
   ]);
-  const all = await client.json('/documents', create({ topics: 'all', materials: [{ id: mapsPdf.id, role: 'content' }] }));
+  const all = await client.json(
+    '/documents',
+    create({ topics: 'all', materials: [{ id: mapsPdf.id, role: 'content' }] }),
+  );
   assert.equal(all.settings.brief.topics, 'Kartenlesen, Wetter und Klima, Europa');
 });
 
 test('readiness, source retirement, class materials and duplication preserve teacher work', async () => {
-  const classroom = await client.json('/classes', { method: 'POST', body: { title: 'Reuse 8A', subject: 'Geography', grade: '8' } });
+  const classroom = await client.json('/classes', {
+    method: 'POST',
+    body: { title: 'Reuse 8A', subject: 'Geography', grade: '8' },
+  });
   const context = { classId: classroom.id, lessonId: null };
   const original = await client.json('/documents', { method: 'POST', body: { kind: 'Exam', context } });
   const path = '/documents/' + original.id;
-  const addNote = name => client.json(path + '/notes', { method: 'POST', body: { name, text: 'Contour lines represent elevation.' } });
+  const addNote = (name) =>
+    client.json(path + '/notes', { method: 'POST', body: { name, text: 'Contour lines represent elevation.' } });
   const note = await addNote('Map notes');
   const { sourceLimit } = await import('../dist/api/libs/contracts/src/index.js');
   for (let index = 1; index < sourceLimit; index++) await addNote('Notes ' + index);
-  assert.equal((await client.send(path + '/notes', { method: 'POST', body: { name: 'Extra', text: 'An extra note.' } })).status, 400);
+  assert.equal(
+    (await client.send(path + '/notes', { method: 'POST', body: { name: 'Extra', text: 'An extra note.' } })).status,
+    400,
+  );
 
-  const settings = { ...original.settings, brief: { ...original.settings.brief, totalPoints: 5 }, sources: [{ id: note.id, role: 'content' }] };
-  const question = { id: randomUUID(), prompt: 'What do contour lines show?', points: 1, lines: 2, answer: '', rubric: '', citations: [] };
-  const draft = { title: 'Map assessment', instructions: '', teacherNotes: '', warnings: [], evidence: [],
-    sections: [{ id: randomUUID(), title: 'Maps', instructions: '', questions: [question] }] };
+  const settings = {
+    ...original.settings,
+    brief: { ...original.settings.brief, totalPoints: 5 },
+    sources: [{ id: note.id, role: 'content' }],
+  };
+  const question = {
+    id: randomUUID(),
+    prompt: 'What do contour lines show?',
+    points: 1,
+    lines: 2,
+    answer: '',
+    rubric: '',
+    citations: [],
+  };
+  const draft = {
+    title: 'Map assessment',
+    instructions: '',
+    teacherNotes: '',
+    warnings: [],
+    evidence: [],
+    sections: [{ id: randomUUID(), title: 'Maps', instructions: '', questions: [question] }],
+  };
   let doc = await client.json(path, { method: 'PATCH', body: { edit: original.edit, settings, draft } });
   const rejected = await client.send(path + '/versions', { method: 'POST', body: { edit: doc.edit, kind: 'Ready' } });
   assert.equal(rejected.status, 400);
-  assert.deepEqual((await rejected.json()).issues.map(issue => issue.code), ['pointsMismatch', 'missingAnswer', 'missingScoring']);
+  assert.deepEqual(
+    (await rejected.json()).issues.map((issue) => issue.code),
+    ['pointsMismatch', 'missingAnswer', 'missingScoring'],
+  );
   Object.assign(question, { points: 5, answer: 'Elevation.', rubric: 'Award five points for identifying elevation.' });
   doc = await client.json(path, { method: 'PATCH', body: { edit: doc.edit, settings, draft } });
   const ready = await client.json(path + '/versions', { method: 'POST', body: { edit: doc.edit, kind: 'Ready' } });
   const library = await client.json(path + '/sources/' + note.id + '/share', { method: 'POST' });
-  assert.deepEqual(library.map(item => item.id), [note.id]);
-  const archived = await client.json(path + '/sources/' + note.id + '/archive', { method: 'POST', body: { edit: doc.edit + 1 } });
-  assert.equal(archived.sources.find(item => item.id === note.id).archived, true);
+  assert.deepEqual(
+    library.map((item) => item.id),
+    [note.id],
+  );
+  const archived = await client.json(path + '/sources/' + note.id + '/archive', {
+    method: 'POST',
+    body: { edit: doc.edit + 1 },
+  });
+  assert.equal(archived.sources.find((item) => item.id === note.id).archived, true);
   assert.deepEqual(archived.settings.sources, []);
   await addNote('Replacement');
 
-  const copy = await client.json(path + '/duplicate', { method: 'POST', body: { edit: archived.edit, context, version: ready.id } });
+  const copy = await client.json(path + '/duplicate', {
+    method: 'POST',
+    body: { edit: archived.edit, context, version: ready.id },
+  });
   assert.equal(copy.ready, false);
   assert.equal(copy.context.classId, classroom.id);
   assert.equal(copy.draft.title, draft.title);
@@ -410,38 +636,68 @@ test('readiness, source retirement, class materials and duplication preserve tea
   assert.equal(attached.materialId, note.id);
   assert.equal(attached.preview, note.preview);
   const unfiled = await client.create();
-  assert.equal((await client.send('/documents/' + unfiled.id + '/materials/' + note.id, { method: 'POST' })).status, 404);
+  assert.equal(
+    (await client.send('/documents/' + unfiled.id + '/materials/' + note.id, { method: 'POST' })).status,
+    404,
+  );
 
-  const changed = await client.json(path, { method: 'PATCH', body: { edit: archived.edit, settings: archived.settings,
-    draft: { ...draft, title: 'Later teacher edit' } } });
-  const restored = await client.json(path + '/versions/' + ready.id + '/restore', { method: 'POST', body: { edit: changed.edit } });
+  const changed = await client.json(path, {
+    method: 'PATCH',
+    body: { edit: archived.edit, settings: archived.settings, draft: { ...draft, title: 'Later teacher edit' } },
+  });
+  const restored = await client.json(path + '/versions/' + ready.id + '/restore', {
+    method: 'POST',
+    body: { edit: changed.edit },
+  });
   assert.equal(restored.draft.title, draft.title);
   assert.deepEqual(restored.settings.sources, []);
   const versions = await client.json(path + '/versions');
-  assert.equal(versions.find(version => version.id === restored.restoreCheckpoint).draft.title, 'Later teacher edit');
-  assert.equal(versions.find(version => version.id === ready.id).settings.sources[0].id, note.id);
+  assert.equal(versions.find((version) => version.id === restored.restoreCheckpoint).draft.title, 'Later teacher edit');
+  assert.equal(versions.find((version) => version.id === ready.id).settings.sources[0].id, note.id);
   const activity = await client.json(path + '/activity');
   assert.equal(activity.edit, restored.edit);
-  assert.equal(activity.sources.find(source => source.id === note.id).archived, true);
+  assert.equal(activity.sources.find((source) => source.id === note.id).archived, true);
   assert.equal('draft' in activity, false);
 });
 
 test('reusable document types persist and existing documents retain their guidance snapshot', async () => {
-  const input = { title: 'Erwartungshorizont', guidance: 'Give exact solutions and points for each task.', audience: 'teacher' };
+  const input = {
+    title: 'Erwartungshorizont',
+    guidance: 'Give exact solutions and points for each task.',
+    audience: 'teacher',
+  };
   const type = await client.json('/document-types', { method: 'POST', body: input });
   assert.equal((await client.send('/document-types', { method: 'POST', body: input })).status, 409);
   const { id, edit, title, guidance, audience } = type;
   let doc = await client.create();
-  doc = await client.update(doc, { settings: { ...doc.settings, brief: { ...doc.settings.brief,
-    kind: 'Custom', documentType: { id, edit, title, guidance, audience }, brief: 'Geography, grade 5.' } } });
-  const updated = await client.json('/document-types/' + id, { method: 'PATCH', body: { ...input, guidance: 'Updated reusable guidance.', edit } });
+  doc = await client.update(doc, {
+    settings: {
+      ...doc.settings,
+      brief: {
+        ...doc.settings.brief,
+        kind: 'Custom',
+        documentType: { id, edit, title, guidance, audience },
+        brief: 'Geography, grade 5.',
+      },
+    },
+  });
+  const updated = await client.json('/document-types/' + id, {
+    method: 'PATCH',
+    body: { ...input, guidance: 'Updated reusable guidance.', edit },
+  });
   assert.equal(updated.edit, edit + 1);
   assert.equal((await client.send('/document-types/' + id, { method: 'PATCH', body: { ...input, edit } })).status, 409);
   assert.equal((await client.doc(doc.id)).settings.brief.documentType.guidance, guidance);
   await stop();
   await start();
-  assert.equal((await client.json('/document-types')).find(row => row.id === id).guidance, updated.guidance);
-  await client.json('/document-types/' + id, { method: 'PATCH', body: { ...input, edit: updated.edit, archived: true } });
-  assert.equal((await client.json('/document-types')).some(row => row.id === id), false);
+  assert.equal((await client.json('/document-types')).find((row) => row.id === id).guidance, updated.guidance);
+  await client.json('/document-types/' + id, {
+    method: 'PATCH',
+    body: { ...input, edit: updated.edit, archived: true },
+  });
+  assert.equal(
+    (await client.json('/document-types')).some((row) => row.id === id),
+    false,
+  );
   assert.equal((await client.doc(doc.id)).settings.brief.documentType.title, title);
 });

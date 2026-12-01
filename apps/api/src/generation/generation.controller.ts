@@ -11,10 +11,14 @@ export class GenerationController {
   constructor(private readonly jobs: GenerationService) {}
 
   @Get()
-  attempts(@Param('id') id: string) { return this.jobs.list(id); }
+  attempts(@Param('id') id: string) {
+    return this.jobs.list(id);
+  }
 
   @Get(':job')
-  detail(@Param('id') id: string, @Param('job') job: string) { return this.jobs.detail(id, job); }
+  detail(@Param('id') id: string, @Param('job') job: string) {
+    return this.jobs.detail(id, job);
+  }
 
   @Post()
   @HttpCode(202)

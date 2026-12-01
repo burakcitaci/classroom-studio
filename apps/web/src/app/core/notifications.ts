@@ -17,14 +17,20 @@ export class Notifications {
     return { ...options, id };
   }
   private options(options: ExternalToast = {}): ExternalToast {
-    return {
-      cancel: { label: $localize`:@@toastDismiss:Dismiss`, onClick: () => undefined },
-      ...options,
-    };
+    return { cancel: { label: $localize`:@@toastDismiss:Dismiss`, onClick: () => undefined }, ...options };
   }
 
-  success(message: string, options?: ExternalToast) { return toast.success(message, this.options(this.replace(options))); }
-  error(message: string, options?: ExternalToast) { return toast.error(message, this.options(this.replace({ duration: Infinity, important: true, ...options }))); }
-  loading(message: string, options?: ExternalToast) { return toast.loading(message, this.options(this.replace({ duration: Infinity, ...options }))); }
-  dismiss(id: string | number) { toast.dismiss(this.named.get(id) ?? id); this.named.delete(id); }
+  success(message: string, options?: ExternalToast) {
+    return toast.success(message, this.options(this.replace(options)));
+  }
+  error(message: string, options?: ExternalToast) {
+    return toast.error(message, this.options(this.replace({ duration: Infinity, important: true, ...options })));
+  }
+  loading(message: string, options?: ExternalToast) {
+    return toast.loading(message, this.options(this.replace({ duration: Infinity, ...options })));
+  }
+  dismiss(id: string | number) {
+    toast.dismiss(this.named.get(id) ?? id);
+    this.named.delete(id);
+  }
 }

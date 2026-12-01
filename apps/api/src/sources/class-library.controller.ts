@@ -11,7 +11,10 @@ const uploadSchema = z.strictObject({ name: z.string().trim().min(1).max(220), t
 
 @Controller('classes/:classId/library')
 export class ClassLibraryController {
-  constructor(private readonly classrooms: ClassroomsService, private readonly sources: SourcesService) {}
+  constructor(
+    private readonly classrooms: ClassroomsService,
+    private readonly sources: SourcesService,
+  ) {}
 
   @Get()
   async library(@Param('classId') id: string): Promise<ClassLibrary> {
@@ -21,11 +24,17 @@ export class ClassLibraryController {
   }
 
   @Post('files')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD, files: 1, fields: 2, fieldSize: 10_000, parts: 4 } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD, files: 1, fields: 2, fieldSize: 10_000, parts: 4 } }),
+  )
   async upload(@Param('classId') id: string, @Body() body: unknown, @UploadedFile() file?: Express.Multer.File) {
     await this.classrooms.validateContext({ classId: id, lessonId: null });
     const { name, topicIds } = check(uploadSchema, body);
-    return this.sources.addClassFile(id, check(classMaterialSchema, { name, topicIds: topicIds ? topicIds.split(',') : [] }), file);
+    return this.sources.addClassFile(
+      id,
+      check(classMaterialSchema, { name, topicIds: topicIds ? topicIds.split(',') : [] }),
+      file,
+    );
   }
 
   @Patch('materials/:materialId')

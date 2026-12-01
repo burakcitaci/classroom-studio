@@ -11,13 +11,19 @@ export class ClassroomsController {
   constructor(private readonly classrooms: ClassroomsService) {}
 
   @Get()
-  list() { return this.classrooms.list(); }
+  list() {
+    return this.classrooms.list();
+  }
 
   @Post()
-  create(@Body() body: unknown) { return this.classrooms.create(check(classroomSchema, body)); }
+  create(@Body() body: unknown) {
+    return this.classrooms.create(check(classroomSchema, body));
+  }
 
   @Get(':classId')
-  detail(@Param('classId') classId: string) { return this.classrooms.detail(classId); }
+  detail(@Param('classId') classId: string) {
+    return this.classrooms.detail(classId);
+  }
 
   @Patch(':classId')
   update(@Param('classId') classId: string, @Body() body: unknown) {

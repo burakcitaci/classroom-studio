@@ -1,11 +1,29 @@
 import { Skeleton } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, linkedSignal, output, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  linkedSignal,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
-  type Brief, type Classroom, type ClassroomDetail, type ClassroomInput, type ClassroomSummary,
-  type DocumentContextInput, type DocumentSummary, type Lesson, type LessonInput,
+  type Brief,
+  type Classroom,
+  type ClassroomDetail,
+  type ClassroomInput,
+  type ClassroomSummary,
+  type DocumentContextInput,
+  type DocumentSummary,
+  type Lesson,
+  type LessonInput,
 } from '../../../../../../libs/contracts/src';
 import { BrnButton } from '@spartan-ng/brain/button';
 import { Icon } from '../../shared/icon/icon';
@@ -20,9 +38,19 @@ type Form =
   | { kind: 'class'; value: ClassroomInput; id?: string }
   | { kind: 'lesson'; classId: string; value: LessonInput; id: string };
 
-const emptyClass: ClassroomInput = { title: '', subject: '', grade: '', schoolYear: '', description: '', language: interfaceLocale };
+const emptyClass: ClassroomInput = {
+  title: '',
+  subject: '',
+  grade: '',
+  schoolYear: '',
+  description: '',
+  language: interfaceLocale,
+};
 const example: ClassroomInput = {
-  ...emptyClass, title: $localize`:@@ui_a5f210429e36:Biology · Grade 5`, subject: $localize`:@@ui_ffa48e0bbc31:Biology`, grade: $localize`:@@ui_75fd665a6b14:Grade 5`,
+  ...emptyClass,
+  title: $localize`:@@ui_a5f210429e36:Biology · Grade 5`,
+  subject: $localize`:@@ui_ffa48e0bbc31:Biology`,
+  grade: $localize`:@@ui_75fd665a6b14:Grade 5`,
   description: $localize`:@@ui_f906d482ff78:Life science lessons, investigations, and assessments for Grade 5.`,
 };
 
@@ -35,13 +63,20 @@ const example: ClassroomInput = {
 export class ClassroomsPage {
   protected readonly ui = ui;
   readonly locationChange = output<{ classTitle: string; lessonTitle?: string } | null>();
-  protected readonly sortedLessons = computed(() => [...(this.detail()?.lessons ?? [])].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')));
-  protected subjectHue(subject: string) { return [...subject].reduce((hue, letter) => (hue * 31 + letter.charCodeAt(0)) % 360, 160); }
-  protected sample() { void this.workspace.create('Exam', true); }
+  protected readonly sortedLessons = computed(() =>
+    [...(this.detail()?.lessons ?? [])].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')),
+  );
+  protected subjectHue(subject: string) {
+    return [...subject].reduce((hue, letter) => (hue * 31 + letter.charCodeAt(0)) % 360, 160);
+  }
+  protected sample() {
+    void this.workspace.create('Exam', true);
+  }
   readonly classId = input<string>();
   readonly lessonId = input<string>();
   protected readonly classSection = linkedSignal<string | undefined, 'overview' | 'topics' | 'materials'>({
-    source: this.classId, computation: () => 'overview',
+    source: this.classId,
+    computation: () => 'overview',
   });
   private readonly workspace = inject(WorkspaceStore);
   private readonly api = inject(ClassroomsApi);
@@ -61,16 +96,19 @@ export class ClassroomsPage {
 
   protected readonly filtered = computed(() => {
     const query = this.search().trim().toLowerCase();
-    return this.classes().filter(item => item.archived === this.archived() &&
-      [item.title, item.subject, item.grade, item.schoolYear].some(value => value.toLowerCase().includes(query)));
+    return this.classes().filter(
+      (item) =>
+        item.archived === this.archived() &&
+        [item.title, item.subject, item.grade, item.schoolYear].some((value) => value.toLowerCase().includes(query)),
+    );
   });
-  protected readonly activeCount = computed(() => this.classes().filter(item => !item.archived).length);
+  protected readonly activeCount = computed(() => this.classes().filter((item) => !item.archived).length);
   protected readonly archiveCount = computed(() => this.classes().length - this.activeCount());
-  protected readonly lesson = computed(() => this.detail()?.lessons.find(item => item.id === this.lessonId()));
+  protected readonly lesson = computed(() => this.detail()?.lessons.find((item) => item.id === this.lessonId()));
   protected readonly documents = computed(() => {
     const docs = this.detail()?.documents ?? [];
     const lesson = this.lesson();
-    return lesson ? docs.filter(item => item.context?.lessonId === lesson.id) : docs;
+    return lesson ? docs.filter((item) => item.context?.lessonId === lesson.id) : docs;
   });
 
   constructor() {
@@ -91,7 +129,10 @@ export class ClassroomsPage {
         const detail = await this.api.detail(id);
         if (token === this.loadId) {
           this.detail.set(detail);
-          this.locationChange.emit({ classTitle: detail.classroom.title, lessonTitle: detail.lessons.find(item => item.id === this.lessonId())?.title });
+          this.locationChange.emit({
+            classTitle: detail.classroom.title,
+            lessonTitle: detail.lessons.find((item) => item.id === this.lessonId())?.title,
+          });
         }
       } else {
         const list = await this.api.list();
@@ -107,7 +148,9 @@ export class ClassroomsPage {
     }
   }
 
-  protected openClass(id?: string, lesson?: string) { void this.workspace.openClass(id, lesson, true); }
+  protected openClass(id?: string, lesson?: string) {
+    void this.workspace.openClass(id, lesson, true);
+  }
 
   protected openDocument(document: DocumentSummary) {
     void this.workspace.open(document.id, document.status === 'Planning' ? 'brief' : 'editor', true);
@@ -127,10 +170,14 @@ export class ClassroomsPage {
   }
 
   protected newDocument(classroom?: Classroom, lesson?: Lesson) {
-    this.destination.set(classroom ? {
-      context: { classId: classroom.id, lessonId: lesson?.id ?? null },
-      label: lesson ? classroom.title + ' / ' + lesson.title : classroom.title,
-    } : undefined);
+    this.destination.set(
+      classroom
+        ? {
+            context: { classId: classroom.id, lessonId: lesson?.id ?? null },
+            label: lesson ? classroom.title + ' / ' + lesson.title : classroom.title,
+          }
+        : undefined,
+    );
     this.showCreate.set(true);
   }
 
@@ -139,7 +186,9 @@ export class ClassroomsPage {
     this.form.set(form);
   }
 
-  protected close() { this.form.set(null); }
+  protected close() {
+    this.form.set(null);
+  }
 
   protected async save(form: Form) {
     if (this.saving()) return;
@@ -151,13 +200,20 @@ export class ClassroomsPage {
         if (form.id) await this.load(classroom.id);
         else await this.workspace.openClass(classroom.id, undefined, true);
       } else {
-        const lesson = await this.api.saveLesson(form.classId, { ...form.value, date: form.value.date || null }, form.id);
+        const lesson = await this.api.saveLesson(
+          form.classId,
+          { ...form.value, date: form.value.date || null },
+          form.id,
+        );
         await this.load(form.classId);
         await this.workspace.openClass(form.classId, lesson.id, true);
       }
       this.close();
-    } catch (error) { this.formError.set(this.message(error)); }
-    finally { this.saving.set(false); }
+    } catch (error) {
+      this.formError.set(this.message(error));
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   protected async archive(classroom: Classroom) {
@@ -166,15 +222,26 @@ export class ClassroomsPage {
     try {
       await this.api.setArchived(classroom.id, !classroom.archived);
       await this.load(classroom.id);
-    } catch (error) { this.error.set(this.message(error)); }
-    finally { this.saving.set(false); }
+    } catch (error) {
+      this.error.set(this.message(error));
+    } finally {
+      this.saving.set(false);
+    }
   }
 
-  protected retry() { void this.load(this.classId()); }
+  protected retry() {
+    void this.load(this.classId());
+  }
 
   protected dateLabel(date: string) {
-    return new Date(date + 'T12:00:00').toLocaleDateString(interfaceLocale, { day: 'numeric', month: 'short', year: 'numeric' });
+    return new Date(date + 'T12:00:00').toLocaleDateString(interfaceLocale, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
   }
 
-  private message(error: unknown) { return error instanceof Error ? error.message : $localize`:@@ui_83a6fd7b7878:Please try again.`; }
+  private message(error: unknown) {
+    return error instanceof Error ? error.message : $localize`:@@ui_83a6fd7b7878:Please try again.`;
+  }
 }

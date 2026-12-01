@@ -3,13 +3,33 @@ import { expect, test } from '@playwright/test';
 test('direct preview saves the latest draft and toast actions resolve a save conflict', async ({ page }) => {
   const created = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
   const draft = {
-    title: 'Geography practice', instructions: '', teacherNotes: 'PRIVATE_TEACHER_NOTE', warnings: [], evidence: [],
-    sections: [{ id: crypto.randomUUID(), title: 'Maps', instructions: '', questions: [{
-      id: crypto.randomUUID(), prompt: 'Name a cardinal direction.', points: 5, lines: 3,
-      answer: 'PRIVATE_TEACHER_ANSWER', rubric: 'PRIVATE_TEACHER_RUBRIC', citations: [],
-    }] }],
+    title: 'Geography practice',
+    instructions: '',
+    teacherNotes: 'PRIVATE_TEACHER_NOTE',
+    warnings: [],
+    evidence: [],
+    sections: [
+      {
+        id: crypto.randomUUID(),
+        title: 'Maps',
+        instructions: '',
+        questions: [
+          {
+            id: crypto.randomUUID(),
+            prompt: 'Name a cardinal direction.',
+            points: 5,
+            lines: 3,
+            answer: 'PRIVATE_TEACHER_ANSWER',
+            rubric: 'PRIVATE_TEACHER_RUBRIC',
+            citations: [],
+          },
+        ],
+      },
+    ],
   };
-  const saved = await page.request.patch('/api/documents/' + created.id, { data: { edit: created.edit, settings: created.settings, draft } });
+  const saved = await page.request.patch('/api/documents/' + created.id, {
+    data: { edit: created.edit, settings: created.settings, draft },
+  });
   expect(saved.ok()).toBe(true);
   await page.goto('/?document=' + created.id + '&view=editor&lang=en');
   const navigation = page.getByRole('navigation', { name: 'Document workspace' });
@@ -26,10 +46,14 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   expect(await (await page.request.get('/api/documents/' + created.id + '/versions')).json()).toEqual([]);
 
   let conflict = true;
-  await page.route('**/api/documents/' + created.id, route => {
+  await page.route('**/api/documents/' + created.id, (route) => {
     if (route.request().method() === 'PATCH' && conflict) {
       conflict = false;
-      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'A newer draft exists. Reload it before saving.' }) });
+      return route.fulfill({
+        status: 409,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'A newer draft exists. Reload it before saving.' }),
+      });
     }
     return route.continue();
   });
@@ -46,15 +70,37 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   expect(latest.draft.title).toBe('My retained geography draft');
 });
 
-
 test('readiness links to the missing field and undo restore recovers unsnapshotted edits', async ({ page }) => {
   const doc = await (await page.request.post('/api/documents', { data: { kind: 'Worksheet' } })).json();
   const path = '/api/documents/' + doc.id;
-  const draft = { title: 'Editable worksheet', instructions: 'Original instructions', teacherNotes: '', evidence: [], warnings: [],
-    sections: [{ id: crypto.randomUUID(), title: 'Review', instructions: '', questions: [{
-      id: crypto.randomUUID(), prompt: 'Name a planet.', points: 1, lines: 1, answer: '', rubric: '', citations: [],
-    }] }] };
-  const saved = await (await page.request.patch(path, { data: { edit: doc.edit, settings: doc.settings, draft } })).json();
+  const draft = {
+    title: 'Editable worksheet',
+    instructions: 'Original instructions',
+    teacherNotes: '',
+    evidence: [],
+    warnings: [],
+    sections: [
+      {
+        id: crypto.randomUUID(),
+        title: 'Review',
+        instructions: '',
+        questions: [
+          {
+            id: crypto.randomUUID(),
+            prompt: 'Name a planet.',
+            points: 1,
+            lines: 1,
+            answer: '',
+            rubric: '',
+            citations: [],
+          },
+        ],
+      },
+    ],
+  };
+  const saved = await (
+    await page.request.patch(path, { data: { edit: doc.edit, settings: doc.settings, draft } })
+  ).json();
   await page.request.post(path + '/versions', { data: { edit: saved.edit, kind: 'Teacher' } });
   await page.goto('/?document=' + doc.id + '&view=editor&lang=en');
   await page.getByRole('button', { name: 'Mark as ready' }).click();
@@ -71,11 +117,38 @@ test('readiness links to the missing field and undo restore recovers unsnapshott
 test('review notes stay visible, draft saving is allowed and readiness points to acknowledgment', async ({ page }) => {
   const created = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
   const warnings = ['Check the atlas page references before printing.', 'Review the scale calculation for this class.'];
-  const draft = { title: 'Atlas exam', instructions: '', teacherNotes: '', evidence: [], warnings,
-    sections: [{ id: crypto.randomUUID(), title: 'Maps', instructions: '', questions: [{
-      id: crypto.randomUUID(), prompt: 'Name a cardinal direction.', points: 5, lines: 2, answer: 'North.', rubric: 'One correct direction.', citations: [],
-    }] }] };
-  expect((await page.request.patch('/api/documents/' + created.id, { data: { edit: created.edit, settings: created.settings, draft } })).ok()).toBe(true);
+  const draft = {
+    title: 'Atlas exam',
+    instructions: '',
+    teacherNotes: '',
+    evidence: [],
+    warnings,
+    sections: [
+      {
+        id: crypto.randomUUID(),
+        title: 'Maps',
+        instructions: '',
+        questions: [
+          {
+            id: crypto.randomUUID(),
+            prompt: 'Name a cardinal direction.',
+            points: 5,
+            lines: 2,
+            answer: 'North.',
+            rubric: 'One correct direction.',
+            citations: [],
+          },
+        ],
+      },
+    ],
+  };
+  expect(
+    (
+      await page.request.patch('/api/documents/' + created.id, {
+        data: { edit: created.edit, settings: created.settings, draft },
+      })
+    ).ok(),
+  ).toBe(true);
   await page.goto('/?document=' + created.id + '&view=editor&lang=en');
   const notes = page.locator('#draft-review-notes');
   for (const warning of warnings) await expect(notes.getByText(warning, { exact: true })).toBeVisible();

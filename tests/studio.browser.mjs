@@ -1,21 +1,30 @@
 import { expect, test } from '@playwright/test';
 import { ensureDocumentTypes } from './type-fixtures.mjs';
-test.beforeEach(async ({ request }) => { await ensureDocumentTypes(request); });
+test.beforeEach(async ({ request }) => {
+  await ensureDocumentTypes(request);
+});
 import { readFile } from 'node:fs/promises';
 import { pdf, readZip, word } from './fixtures.mjs';
 
-test('complete assessment workflow survives reload and keeps teacher content out of student exports', async ({ page }) => {
+test('complete assessment workflow survives reload and keeps teacher content out of student exports', async ({
+  page,
+}) => {
   const faults = [];
-  page.on('pageerror', error => faults.push(error.message));
+  page.on('pageerror', (error) => faults.push(error.message));
   await page.goto('/?view=documents');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await expect(page.getByText('Demo mode', { exact: true }).filter({ visible: true })).toBeVisible();
   await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
-  await page.getByRole('dialog').getByRole('combobox', { name: /^Document type/ }).selectOption({ label: 'Exam' });
+  await page
+    .getByRole('dialog')
+    .getByRole('combobox', { name: /^Document type/ })
+    .selectOption({ label: 'Exam' });
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Create document' }).click();
-  await page.getByLabel('What should Studio create?').fill('A biology exam on ecosystems, food chains, fungi and pollination.');
+  await page
+    .getByLabel('What should Studio create?')
+    .fill('A biology exam on ecosystems, food chains, fungi and pollination.');
   await page.getByText('Advanced settings', { exact: true }).click();
   await page.getByRole('radio', { name: /Basic/ }).check();
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
@@ -31,7 +40,11 @@ test('complete assessment workflow survives reload and keeps teacher content out
   const exam = await readFile('fixtures/sample-exam.txt', 'utf8');
   await page.getByLabel('Upload source files').setInputFiles([
     { name: 'Teaching materials.txt', mimeType: 'text/plain', buffer: materials },
-    { name: 'Format example.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', buffer: await word(exam) },
+    {
+      name: 'Format example.docx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: await word(exam),
+    },
     { name: 'Scanned handout.pdf', mimeType: 'application/pdf', buffer: pdf() },
   ]);
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
@@ -40,10 +53,14 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.getByRole('button', { name: 'Preview extracted text' }).first().click();
   await expect(page.getByText('arrows show the direction of energy transfer', { exact: false }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Paste notes' }).click();
-  await page.getByLabel('Teaching notes', { exact: true }).fill('Mention energy transfer, producers, and the role of fungi.');
+  await page
+    .getByLabel('Teaching notes', { exact: true })
+    .fill('Mention energy transfer, producers, and the role of fungi.');
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
   await page.getByRole('tab', { name: 'Plan', exact: true }).click();
-  await expect(page.getByLabel('Teaching notes', { exact: true })).toHaveValue('Mention energy transfer, producers, and the role of fungi.');
+  await expect(page.getByLabel('Teaching notes', { exact: true })).toHaveValue(
+    'Mention energy transfer, producers, and the role of fungi.',
+  );
   await page.getByRole('button', { name: 'Add notes' }).click();
   await expect(page.getByText('Pasted notes', { exact: true })).toBeVisible();
   await page.getByText('Advanced settings', { exact: true }).click();
@@ -75,7 +92,9 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
   await page.getByRole('button', { name: 'Save version' }).click();
   await expect(page.getByText('Version 2 saved.')).toBeVisible();
-  await expect(page.locator('[data-sonner-toast][data-type="success"]').filter({ hasText: 'Version 2 saved.' })).toBeVisible();
+  await expect(
+    page.locator('[data-sonner-toast][data-type="success"]').filter({ hasText: 'Version 2 saved.' }),
+  ).toBeVisible();
   await expect(page.locator('main > .message.good')).toHaveCount(0);
   const headerActions = page.locator('.document-header');
   await expect(headerActions.getByText('Document actions', { exact: true })).toBeVisible();
@@ -108,7 +127,12 @@ test('complete assessment workflow survives reload and keeps teacher content out
     await expect(popup.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
     const html = await popup.content();
     if (copy === 'Teacher') {
-      for (const marker of ['PRIVATE_ANSWER_BROWSER', 'PRIVATE_RUBRIC_BROWSER', 'PRIVATE_NOTES_BROWSER', 'Teaching materials.txt']) {
+      for (const marker of [
+        'PRIVATE_ANSWER_BROWSER',
+        'PRIVATE_RUBRIC_BROWSER',
+        'PRIVATE_NOTES_BROWSER',
+        'Teaching materials.txt',
+      ]) {
         expect(allXml).toContain(marker);
         expect(html).toContain(marker);
       }
@@ -129,9 +153,12 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.getByRole('button', { name: /Draft generation.*Graph.*succeeded/ }).click();
   await expect(page.getByText('assessment-v9')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open resulting version 1' })).toBeVisible();
-  await page.locator('.audit-detail .evidence summary').all().then(async links => {
-    for (const link of links) await link.click();
-  });
+  await page
+    .locator('.audit-detail .evidence summary')
+    .all()
+    .then(async (links) => {
+      for (const link of links) await link.click();
+    });
   await expect(page.locator('.graph-path').first()).toBeVisible();
   await page.getByRole('button', { name: 'Open resulting version 1' }).click();
   await expect(page.getByRole('heading', { name: 'Version history' })).toBeVisible();
@@ -164,7 +191,10 @@ test('mobile library and example workspace fit the viewport and automatically se
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.screenshot({ path: info.outputPath('desktop-brief.png'), fullPage: true });
-  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'Documents', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Workspace' })
+    .getByRole('button', { name: 'Documents', exact: true })
+    .click();
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('desktop-library.png'), fullPage: true });
 });
@@ -174,19 +204,50 @@ test('long exam title leaves room for Ollama and draft actions', async ({ page }
   const response = await page.request.post('/api/documents', { data: { kind: 'Exam' } });
   expect(response.ok()).toBe(true);
   const doc = await response.json();
-  const saved = await page.request.patch('/api/documents/' + doc.id, { data: {
-    edit: doc.edit,
-    settings: { ...doc.settings, generationModel: 'llama3.1:8b',
-      brief: { ...doc.settings.brief, brief: 'Erstelle eine Prüfung zur Orientierung auf der Erde.', subject: 'Geography', grade: 'Grade 5', language: 'de' } },
-    draft: { title, instructions: '', evidence: [], warnings: [], teacherNotes: '',
-      sections: [{ id: crypto.randomUUID(), title: 'Orientierung', instructions: '', questions: [
-        { id: crypto.randomUUID(), prompt: 'Welche Himmelsrichtung liegt gegenüber von Norden?',
-          answer: 'Süden.', rubric: 'Richtige Himmelsrichtung.', points: 30, lines: 2, citations: [] },
-      ] }] },
-  } });
+  const saved = await page.request.patch('/api/documents/' + doc.id, {
+    data: {
+      edit: doc.edit,
+      settings: {
+        ...doc.settings,
+        generationModel: 'llama3.1:8b',
+        brief: {
+          ...doc.settings.brief,
+          brief: 'Erstelle eine Prüfung zur Orientierung auf der Erde.',
+          subject: 'Geography',
+          grade: 'Grade 5',
+          language: 'de',
+        },
+      },
+      draft: {
+        title,
+        instructions: '',
+        evidence: [],
+        warnings: [],
+        teacherNotes: '',
+        sections: [
+          {
+            id: crypto.randomUUID(),
+            title: 'Orientierung',
+            instructions: '',
+            questions: [
+              {
+                id: crypto.randomUUID(),
+                prompt: 'Welche Himmelsrichtung liegt gegenüber von Norden?',
+                answer: 'Süden.',
+                rubric: 'Richtige Himmelsrichtung.',
+                points: 30,
+                lines: 2,
+                citations: [],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
   expect(saved.ok()).toBe(true);
-  await page.route('**/api/status', route => route.fulfill({ json: { provider: 'ollama' } }));
-  await page.route('**/api/models', route => route.fulfill({ json: ['llama3.1:8b', 'qwen3:8b'] }));
+  await page.route('**/api/status', (route) => route.fulfill({ json: { provider: 'ollama' } }));
+  await page.route('**/api/models', (route) => route.fulfill({ json: ['llama3.1:8b', 'qwen3:8b'] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?document=' + doc.id);
   const heading = page.getByRole('heading', { name: title, exact: true });

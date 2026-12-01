@@ -11,13 +11,16 @@
   @if (!classId()) {
     <section class="page-heading">
       <div>
-
         <h1 i18n="@@ui_ed1846afee3b">Classes</h1>
         <p i18n="@@ui_a12c4169fb5a">Organize topics, teaching materials and documents by class.</p>
       </div>
       <div class="button-row">
-        <button brnButton class="btn primary" type="button" (click)="newClass()"><studio-icon name="plus" /> <ng-container i18n="@@ui_184f5c77d91d">Create class</ng-container></button>
-        <button class="btn" type="button" (click)="newDocument()"><studio-icon name="docs" />{{ ui('Create document') }}</button>
+        <button brnButton class="btn primary" type="button" (click)="newClass()"
+          ><studio-icon name="plus" /> <ng-container i18n="@@ui_184f5c77d91d">Create class</ng-container></button
+        >
+        <button class="btn" type="button" (click)="newDocument()"
+          ><studio-icon name="docs" />{{ ui('Create document') }}</button
+        >
         <button class="link-button" type="button" (click)="sample()">{{ ui('Try a sample exam') }}</button>
       </div>
     </section>
@@ -28,37 +31,61 @@
         <div>
           <h2 i18n="@@classesEmptyTitle">No classes yet</h2>
           <p i18n="@@classesEmptyHelp">Create a class to organize your materials, or start with a document.</p>
-          <button class="link-button mt-3" type="button" (click)="newClass(true)"><ng-container i18n="@@ui_5265715c8694">Use the Biology example</ng-container> <studio-icon name="arrow" /></button>
+          <button class="link-button mt-3" type="button" (click)="newClass(true)"
+            ><ng-container i18n="@@ui_5265715c8694">Use the Biology example</ng-container> <studio-icon name="arrow"
+          /></button>
         </div>
       </section>
     } @else if (classes().length) {
       <section class="class-list" i18n-aria-label="@@ui_202cfc582315" aria-label="Your classes">
         <div class="class-toolbar">
           <div class="segmented" i18n-aria-label="@@ui_89d341f9e7f4" aria-label="Class status">
-            <button type="button" [attr.aria-pressed]="!archived()" (click)="archived.set(false)"><ng-container i18n="@@ui_a733b809d2f1">Active</ng-container> <span>{{ activeCount() }}</span></button>
-            <button type="button" [attr.aria-pressed]="archived()" (click)="archived.set(true)"><ng-container i18n="@@ui_eddc813f35b1">Archived</ng-container> <span>{{ archiveCount() }}</span></button>
+            <button type="button" [attr.aria-pressed]="!archived()" (click)="archived.set(false)"
+              ><ng-container i18n="@@ui_a733b809d2f1">Active</ng-container> <span>{{ activeCount() }}</span></button
+            >
+            <button type="button" [attr.aria-pressed]="archived()" (click)="archived.set(true)"
+              ><ng-container i18n="@@ui_eddc813f35b1">Archived</ng-container> <span>{{ archiveCount() }}</span></button
+            >
           </div>
-          <label class="class-search"><studio-icon name="search" />
-            <input type="search" i18n-aria-label="@@ui_26d75c3db905" aria-label="Search classes" i18n-placeholder="@@ui_26d75c3db905" placeholder="Search classes" [ngModel]="search()" (ngModelChange)="search.set($event)">
+          <label class="class-search"
+            ><studio-icon name="search" />
+            <input
+              type="search"
+              i18n-aria-label="@@ui_26d75c3db905"
+              aria-label="Search classes"
+              i18n-placeholder="@@ui_26d75c3db905"
+              placeholder="Search classes"
+              [ngModel]="search()"
+              (ngModelChange)="search.set($event)" />
           </label>
         </div>
         <div class="class-rows">
           @for (item of filtered(); track item.id) {
             <button type="button" class="class-row" (click)="openClass(item.id)">
-              <span class="doc-icon subject-icon" [style.--subject-hue]="subjectHue(item.subject)"><studio-icon name="book" /></span>
+              <span class="doc-icon subject-icon" [style.--subject-hue]="subjectHue(item.subject)"
+                ><studio-icon name="book"
+              /></span>
               <span class="class-label">
                 <strong>{{ item.title }}</strong>
-                <small><span class="subject-chip" [style.--subject-hue]="subjectHue(item.subject)">{{ item.subject }}</span> {{ item.grade }}{{ item.schoolYear ? ' · ' + item.schoolYear : '' }}</small>
+                <small
+                  ><span class="subject-chip" [style.--subject-hue]="subjectHue(item.subject)">{{ item.subject }}</span>
+                  {{ item.grade }}{{ item.schoolYear ? ' · ' + item.schoolYear : '' }}</small
+                >
               </span>
               <span class="row-counts">
-                <span class="row-count"><studio-icon name="docs" /> {{ item.documentCount }} {{ item.documentCount === 1 ? ui('document') : ui('documents') }}</span>
+                <span class="row-count"
+                  ><studio-icon name="docs" /> {{ item.documentCount }}
+                  {{ item.documentCount === 1 ? ui('document') : ui('documents') }}</span
+                >
               </span>
               <studio-icon class="faint" name="chevron" />
             </button>
           } @empty {
             <div class="empty-grid">
               <h2>{{ archived() ? ui('No archived classes here') : ui('No matching classes') }}</h2>
-              <p>{{ search() ? ui('Try another subject, grade, or title.') : ui('Change the filter or create a class.') }}</p>
+              <p>{{
+                search() ? ui('Try another subject, grade, or title.') : ui('Change the filter or create a class.')
+              }}</p>
             </div>
           }
         </div>
@@ -69,7 +96,9 @@
       <button type="button" class="link-button" (click)="openClass()" i18n="@@ui_ed1846afee3b">Classes</button>
       <studio-icon name="chevron" />
       @if (lessonId()) {
-        <button type="button" class="link-button" (click)="openClass(data.classroom.id)">{{ data.classroom.title }}</button>
+        <button type="button" class="link-button" (click)="openClass(data.classroom.id)">{{
+          data.classroom.title
+        }}</button>
         <studio-icon name="chevron" />
         <span i18n="@@ui_188ecdea21f3">Lesson</span>
       } @else {
@@ -80,26 +109,40 @@
     @if (lesson(); as activeLesson) {
       <section class="page-heading detail-heading">
         <div>
-
           <h1>{{ activeLesson.title }}</h1>
-          <p>{{ data.classroom.subject }} · {{ data.classroom.grade }}{{ activeLesson.date ? ' · ' + dateLabel(activeLesson.date) : '' }}</p>
+          <p
+            >{{ data.classroom.subject }} · {{ data.classroom.grade
+            }}{{ activeLesson.date ? ' · ' + dateLabel(activeLesson.date) : '' }}</p
+          >
         </div>
         <div class="button-row">
-          <button class="btn" type="button" (click)="editLesson(data.classroom.id, activeLesson)"><studio-icon name="edit" /> <ng-container i18n="@@ui_ef9cbd15526e">Edit lesson</ng-container></button>
+          <button class="btn" type="button" (click)="editLesson(data.classroom.id, activeLesson)"
+            ><studio-icon name="edit" /> <ng-container i18n="@@ui_ef9cbd15526e">Edit lesson</ng-container></button
+          >
           @if (!data.classroom.archived) {
-            <button brnButton class="btn primary" type="button" (click)="newDocument(data.classroom, activeLesson)"><studio-icon name="plus" /> <ng-container i18n="@@ui_fc51cb7ddc24">Create document</ng-container></button>
+            <button brnButton class="btn primary" type="button" (click)="newDocument(data.classroom, activeLesson)"
+              ><studio-icon name="plus" /> <ng-container i18n="@@ui_fc51cb7ddc24">Create document</ng-container></button
+            >
           }
         </div>
       </section>
       <div class="planning-grid">
         <section class="panel">
           <h2 i18n="@@ui_d00fc7155f0b">Lesson overview</h2>
-          @if (activeLesson.description) { <p class="long-text">{{ activeLesson.description }}</p> }
-          @else { <p i18n="@@ui_7f0ebd19306c">Add the key ideas or activities you want to cover.</p> }
+          @if (activeLesson.description) {
+            <p class="long-text">{{ activeLesson.description }}</p>
+          } @else {
+            <p i18n="@@ui_7f0ebd19306c">Add the key ideas or activities you want to cover.</p>
+          }
           <div class="learning-goals">
-            <h3 class="goals-heading"><studio-icon name="check" /> <ng-container i18n="@@ui_c46ae5ce4cee">Learning goals</ng-container></h3>
-            @if (activeLesson.goals) { <p class="long-text">{{ activeLesson.goals }}</p> }
-            @else { <p i18n="@@ui_591744412f37">Add learning goals to reuse them in assessments for this lesson.</p> }
+            <h3 class="goals-heading"
+              ><studio-icon name="check" /> <ng-container i18n="@@ui_c46ae5ce4cee">Learning goals</ng-container></h3
+            >
+            @if (activeLesson.goals) {
+              <p class="long-text">{{ activeLesson.goals }}</p>
+            } @else {
+              <p i18n="@@ui_591744412f37">Add learning goals to reuse them in assessments for this lesson.</p>
+            }
           </div>
         </section>
         <section class="panel">
@@ -109,71 +152,121 @@
         </section>
       </div>
     } @else if (lessonId()) {
-      <section class="panel"><h2 i18n="@@ui_433ffdeb8b72">Lesson not found</h2><p i18n="@@ui_d1a5e3687540">Choose a lesson from this class.</p></section>
+      <section class="panel"
+        ><h2 i18n="@@ui_433ffdeb8b72">Lesson not found</h2
+        ><p i18n="@@ui_d1a5e3687540">Choose a lesson from this class.</p></section
+      >
     } @else {
       <section class="page-heading detail-heading">
         <div>
-
           <h1>{{ data.classroom.title }}</h1>
-          <p>{{ data.classroom.subject }} · {{ data.classroom.grade }}{{ data.classroom.schoolYear ? ' · ' + data.classroom.schoolYear : '' }}</p>
+          <p
+            >{{ data.classroom.subject }} · {{ data.classroom.grade
+            }}{{ data.classroom.schoolYear ? ' · ' + data.classroom.schoolYear : '' }}</p
+          >
         </div>
         <div class="button-row">
           @if (!data.classroom.archived) {
-            <button brnButton class="btn primary" type="button" (click)="newDocument(data.classroom)"><studio-icon name="docs" />{{ ui('Create document') }}</button>
+            <button brnButton class="btn primary" type="button" (click)="newDocument(data.classroom)"
+              ><studio-icon name="docs" />{{ ui('Create document') }}</button
+            >
           }
         </div>
       </section>
       @if (data.classroom.archived) {
-        <div class="message progress"><studio-icon name="history" /><div i18n="@@ui_8e40a65b85b6">This class is archived. Reopen it to add lessons or documents.</div></div>
+        <div class="message progress"
+          ><studio-icon name="history" /><div i18n="@@ui_8e40a65b85b6"
+            >This class is archived. Reopen it to add lessons or documents.</div
+          ></div
+        >
       }
       <nav class="segmented class-sections" i18n-aria-label="@@classSections" aria-label="Class sections">
-        <button type="button" [attr.aria-pressed]="classSection() === 'overview'" (click)="classSection.set('overview')" i18n="@@classOverview">Overview</button>
-        <button type="button" [attr.aria-pressed]="classSection() === 'topics'" (click)="classSection.set('topics')" i18n="@@ui_07e4f9c27860">Topics</button>
-        <button type="button" [attr.aria-pressed]="classSection() === 'materials'" (click)="classSection.set('materials')" i18n="@@classMaterialsTab">Materials</button>
+        <button
+          type="button"
+          [attr.aria-pressed]="classSection() === 'overview'"
+          (click)="classSection.set('overview')"
+          i18n="@@classOverview"
+          >Overview</button
+        >
+        <button
+          type="button"
+          [attr.aria-pressed]="classSection() === 'topics'"
+          (click)="classSection.set('topics')"
+          i18n="@@ui_07e4f9c27860"
+          >Topics</button
+        >
+        <button
+          type="button"
+          [attr.aria-pressed]="classSection() === 'materials'"
+          (click)="classSection.set('materials')"
+          i18n="@@classMaterialsTab"
+          >Materials</button
+        >
       </nav>
       @if (classSection() === 'overview') {
-      <div [class.planning-grid]="data.lessons.length > 0">
-        @if (data.lessons.length) {
-        <section class="panel">
-          <div class="section-head"><div><h2><ng-container i18n="@@ui_cb9ce97bfc9a">Lessons</ng-container> <span class="count">{{ data.lessons.length }}</span></h2></div></div>
-          <div class="lesson-list">
-            @for (item of sortedLessons(); track item.id) {
-              <div class="lesson-timeline-row"><button type="button" class="lesson-row" (click)="openClass(data.classroom.id, item.id)">
-                <studio-icon name="book" />
-                <span class="lesson-label">
-                  <strong>{{ item.title }}</strong>
-                  <small>{{ item.date ? dateLabel(item.date) : ui('Unscheduled') }} · {{ item.documentCount }} {{ item.documentCount === 1 ? ui('document') : ui('documents') }}</small>
-                </span>
-                <studio-icon name="chevron" />
-              </button></div>
-            }
-          </div>
-        </section>
-        }
-        <div class="stack">
-          <section class="panel">
-            <div class="section-head">
-              <div><h2 i18n="@@ui_c89b0a8476f9">Class documents</h2></div>
-            </div>
-            <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
-          </section>
-          <section class="panel class-details">
-            <h2 i18n="@@ui_3e4b46e23c12">Class details</h2>
-            @if (data.classroom.description) { <p class="long-text">{{ data.classroom.description }}</p> }
-            <div class="class-details-footer">
-              <span class="badge">{{ data.classroom.language === 'de' ? ui('German') : ui('English') }} <ng-container i18n="@@ui_ec96667ac8c5">documents</ng-container></span>
-              <div class="button-row">
-                <button type="button" class="link-button" (click)="editClass(data.classroom)" i18n="@@ui_1f0c0a219547">Edit class</button>
-                <button type="button" class="link-button" [disabled]="saving()" (click)="archive(data.classroom)">
-                  {{ data.classroom.archived ? ui('Reopen class') : ui('Archive class') }}
-                </button>
+        <div [class.planning-grid]="data.lessons.length > 0">
+          @if (data.lessons.length) {
+            <section class="panel">
+              <div class="section-head"
+                ><div
+                  ><h2
+                    ><ng-container i18n="@@ui_cb9ce97bfc9a">Lessons</ng-container>
+                    <span class="count">{{ data.lessons.length }}</span></h2
+                  ></div
+                ></div
+              >
+              <div class="lesson-list">
+                @for (item of sortedLessons(); track item.id) {
+                  <div class="lesson-timeline-row"
+                    ><button type="button" class="lesson-row" (click)="openClass(data.classroom.id, item.id)">
+                      <studio-icon name="book" />
+                      <span class="lesson-label">
+                        <strong>{{ item.title }}</strong>
+                        <small
+                          >{{ item.date ? dateLabel(item.date) : ui('Unscheduled') }} · {{ item.documentCount }}
+                          {{ item.documentCount === 1 ? ui('document') : ui('documents') }}</small
+                        >
+                      </span>
+                      <studio-icon name="chevron" /> </button
+                  ></div>
+                }
               </div>
-            </div>
-          </section>
+            </section>
+          }
+          <div class="stack">
+            <section class="panel">
+              <div class="section-head">
+                <div><h2 i18n="@@ui_c89b0a8476f9">Class documents</h2></div>
+              </div>
+              <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
+            </section>
+            <section class="panel class-details">
+              <h2 i18n="@@ui_3e4b46e23c12">Class details</h2>
+              @if (data.classroom.description) {
+                <p class="long-text">{{ data.classroom.description }}</p>
+              }
+              <div class="class-details-footer">
+                <span class="badge"
+                  >{{ data.classroom.language === 'de' ? ui('German') : ui('English') }}
+                  <ng-container i18n="@@ui_ec96667ac8c5">documents</ng-container></span
+                >
+                <div class="button-row">
+                  <button type="button" class="link-button" (click)="editClass(data.classroom)" i18n="@@ui_1f0c0a219547"
+                    >Edit class</button
+                  >
+                  <button type="button" class="link-button" [disabled]="saving()" (click)="archive(data.classroom)">
+                    {{ data.classroom.archived ? ui('Reopen class') : ui('Archive class') }}
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
       } @else {
-        <studio-class-library [classId]="data.classroom.id" [archived]="data.classroom.archived" [section]="classSection() === 'topics' ? 'topics' : 'materials'" />
+        <studio-class-library
+          [classId]="data.classroom.id"
+          [archived]="data.classroom.archived"
+          [section]="classSection() === 'topics' ? 'topics' : 'materials'" />
       }
     }
   } @else {
@@ -184,32 +277,87 @@
 @if (form(); as entry) {
   @switch (entry.kind) {
     @case ('class') {
-      <studio-teacher-dialog [title]="entry.id ? ui('Edit class') : ui('Create class')" [busy]="saving()" (closed)="close()"
-        i18n-description="@@ui_1fd72041a15c" description="Set the details Studio can reuse when you create documents.">
+      <studio-teacher-dialog
+        [title]="entry.id ? ui('Edit class') : ui('Create class')"
+        [busy]="saving()"
+        (closed)="close()"
+        i18n-description="@@ui_1fd72041a15c"
+        description="Set the details Studio can reuse when you create documents.">
         <form (ngSubmit)="save(entry)">
-          @if (formError()) { <div class="message danger" role="alert">{{ formError() }}</div> }
-          <label class="field"><ng-container i18n="@@ui_069ae159597f">Class title</ng-container>
-            <input name="title" [(ngModel)]="entry.value.title" required maxlength="120" i18n-placeholder="@@ui_ee9cfc26417b" placeholder="e.g. Biology · Grade 5">
+          @if (formError()) {
+            <div class="message danger" role="alert">{{ formError() }}</div>
+          }
+          <label class="field"
+            ><ng-container i18n="@@ui_069ae159597f">Class title</ng-container>
+            <input
+              name="title"
+              [(ngModel)]="entry.value.title"
+              required
+              maxlength="120"
+              i18n-placeholder="@@ui_ee9cfc26417b"
+              placeholder="e.g. Biology · Grade 5" />
           </label>
           <div class="field-grid">
-            <label class="field"><ng-container i18n="@@ui_8d183dbdcea3">Subject</ng-container><input name="subject" [(ngModel)]="entry.value.subject" required maxlength="120" i18n-placeholder="@@ui_ffa48e0bbc31" placeholder="Biology"></label>
-            <label class="field"><ng-container i18n="@@ui_1cf55c989eac">Grade / year group</ng-container><input name="grade" [(ngModel)]="entry.value.grade" required maxlength="80" i18n-placeholder="@@ui_75fd665a6b14" placeholder="Grade 5"></label>
+            <label class="field"
+              ><ng-container i18n="@@ui_8d183dbdcea3">Subject</ng-container
+              ><input
+                name="subject"
+                [(ngModel)]="entry.value.subject"
+                required
+                maxlength="120"
+                i18n-placeholder="@@ui_ffa48e0bbc31"
+                placeholder="Biology"
+            /></label>
+            <label class="field"
+              ><ng-container i18n="@@ui_1cf55c989eac">Grade / year group</ng-container
+              ><input
+                name="grade"
+                [(ngModel)]="entry.value.grade"
+                required
+                maxlength="80"
+                i18n-placeholder="@@ui_75fd665a6b14"
+                placeholder="Grade 5"
+            /></label>
           </div>
           <details class="more" [open]="!!entry.id || !!entry.value.description || !!entry.value.schoolYear">
             <summary i18n="@@ui_86c0a35ec883">More options</summary>
             <div class="field-grid">
-            <label class="field"><ng-container i18n="@@ui_c7d05ac0b94d">School year</ng-container> <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span><input name="schoolYear" [(ngModel)]="entry.value.schoolYear" maxlength="32" placeholder="2026–27"></label>
-            <label class="field"><ng-container i18n="@@ui_63c5b6c1a617">Default document language</ng-container><select name="language" [(ngModel)]="entry.value.language">
-              <option value="en" i18n="@@ui_649df08a448e">English</option><option value="de" i18n="@@ui_da91388c72d3">German</option>
-            </select></label>
+              <label class="field"
+                ><ng-container i18n="@@ui_c7d05ac0b94d">School year</ng-container>
+                <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span
+                ><input name="schoolYear" [(ngModel)]="entry.value.schoolYear" maxlength="32" placeholder="2026–27"
+              /></label>
+              <label class="field"
+                ><ng-container i18n="@@ui_63c5b6c1a617">Default document language</ng-container
+                ><select name="language" [(ngModel)]="entry.value.language">
+                  <option value="en" i18n="@@ui_649df08a448e">English</option
+                  ><option value="de" i18n="@@ui_da91388c72d3">German</option>
+                </select></label
+              >
             </div>
-            <label class="field mt-3"><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container> <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
-            <textarea name="description" [(ngModel)]="entry.value.description" rows="3" maxlength="2000" i18n-placeholder="@@ui_283b84c16a06" placeholder="What will this class cover?"></textarea>
+            <label class="field mt-3"
+              ><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container>
+              <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
+              <textarea
+                name="description"
+                [(ngModel)]="entry.value.description"
+                rows="3"
+                maxlength="2000"
+                i18n-placeholder="@@ui_283b84c16a06"
+                placeholder="What will this class cover?"></textarea>
             </label>
           </details>
           <div class="button-row dialog-actions">
-            <button class="btn" type="button" [disabled]="saving()" (click)="close()" i18n="@@ui_77dfd2135f4d">Cancel</button>
-            <button brnButton class="btn primary" type="submit" [disabled]="saving() || !entry.value.title.trim() || !entry.value.subject.trim() || !entry.value.grade.trim()">
+            <button class="btn" type="button" [disabled]="saving()" (click)="close()" i18n="@@ui_77dfd2135f4d"
+              >Cancel</button
+            >
+            <button
+              brnButton
+              class="btn primary"
+              type="submit"
+              [disabled]="
+                saving() || !entry.value.title.trim() || !entry.value.subject.trim() || !entry.value.grade.trim()
+              ">
               {{ entry.id ? ui('Save class') : ui('Create class') }}
             </button>
           </div>
@@ -217,23 +365,60 @@
       </studio-teacher-dialog>
     }
     @case ('lesson') {
-      <studio-teacher-dialog [title]="ui('Edit lesson')" [busy]="saving()" (closed)="close()"
-        i18n-description="@@ui_44734bd9e021" description="Write enough to recognize the lesson and plan what students should learn.">
+      <studio-teacher-dialog
+        [title]="ui('Edit lesson')"
+        [busy]="saving()"
+        (closed)="close()"
+        i18n-description="@@ui_44734bd9e021"
+        description="Write enough to recognize the lesson and plan what students should learn.">
         <form (ngSubmit)="save(entry)">
-          @if (formError()) { <div class="message danger" role="alert">{{ formError() }}</div> }
-          <label class="field"><ng-container i18n="@@ui_8bcf8d731acd">Lesson title</ng-container>
-            <input name="title" [(ngModel)]="entry.value.title" required maxlength="160" i18n-placeholder="@@ui_81381f298c86" placeholder="e.g. Cells and living things">
+          @if (formError()) {
+            <div class="message danger" role="alert">{{ formError() }}</div>
+          }
+          <label class="field"
+            ><ng-container i18n="@@ui_8bcf8d731acd">Lesson title</ng-container>
+            <input
+              name="title"
+              [(ngModel)]="entry.value.title"
+              required
+              maxlength="160"
+              i18n-placeholder="@@ui_81381f298c86"
+              placeholder="e.g. Cells and living things" />
           </label>
-          <label class="field"><ng-container i18n="@@ui_dbb233a5eb58">Lesson date</ng-container> <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span><input type="date" name="date" [(ngModel)]="entry.value.date"></label>
-          <label class="field"><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container> <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
-            <textarea name="description" [(ngModel)]="entry.value.description" rows="3" maxlength="1800" i18n-placeholder="@@ui_b761bafa05b8" placeholder="Key ideas, activities, or materials."></textarea>
+          <label class="field"
+            ><ng-container i18n="@@ui_dbb233a5eb58">Lesson date</ng-container>
+            <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span
+            ><input type="date" name="date" [(ngModel)]="entry.value.date"
+          /></label>
+          <label class="field"
+            ><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container>
+            <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
+            <textarea
+              name="description"
+              [(ngModel)]="entry.value.description"
+              rows="3"
+              maxlength="1800"
+              i18n-placeholder="@@ui_b761bafa05b8"
+              placeholder="Key ideas, activities, or materials."></textarea>
           </label>
-          <label class="field"><ng-container i18n="@@ui_c46ae5ce4cee">Learning goals</ng-container> <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
-            <textarea name="goals" [(ngModel)]="entry.value.goals" rows="3" maxlength="1300" i18n-placeholder="@@ui_1f5ce2622ce2" placeholder="Students can identify and describe the parts of a plant cell."></textarea>
+          <label class="field"
+            ><ng-container i18n="@@ui_c46ae5ce4cee">Learning goals</ng-container>
+            <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
+            <textarea
+              name="goals"
+              [(ngModel)]="entry.value.goals"
+              rows="3"
+              maxlength="1300"
+              i18n-placeholder="@@ui_1f5ce2622ce2"
+              placeholder="Students can identify and describe the parts of a plant cell."></textarea>
           </label>
           <div class="button-row dialog-actions">
-            <button class="btn" type="button" [disabled]="saving()" (click)="close()" i18n="@@ui_77dfd2135f4d">Cancel</button>
-            <button brnButton class="btn primary" type="submit" [disabled]="saving() || !entry.value.title.trim()">{{ ui('Save lesson') }}</button>
+            <button class="btn" type="button" [disabled]="saving()" (click)="close()" i18n="@@ui_77dfd2135f4d"
+              >Cancel</button
+            >
+            <button brnButton class="btn primary" type="submit" [disabled]="saving() || !entry.value.title.trim()">{{
+              ui('Save lesson')
+            }}</button>
           </div>
         </form>
       </studio-teacher-dialog>

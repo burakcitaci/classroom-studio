@@ -13,17 +13,30 @@ export class DocumentTypesStore {
   load(): Promise<void> {
     if (this.pending) return this.pending;
     this.loading.set(true);
-    this.pending = this.api.request<DocumentType[]>('/document-types').then(items => { this.items.set(items); })
-      .catch(() => { this.notifications.error($localize`:@@typesLoadError:Could not load document types. Try again.`); })
-      .finally(() => { this.pending = undefined; this.loading.set(false); });
+    this.pending = this.api
+      .request<DocumentType[]>('/document-types')
+      .then((items) => {
+        this.items.set(items);
+      })
+      .catch(() => {
+        this.notifications.error($localize`:@@typesLoadError:Could not load document types. Try again.`);
+      })
+      .finally(() => {
+        this.pending = undefined;
+        this.loading.set(false);
+      });
     return this.pending;
   }
   async save(input: DocumentTypeInput, current?: DocumentType, archived = false): Promise<DocumentType> {
     const result = await this.api.request<DocumentType>('/document-types' + (current ? '/' + current.id : ''), {
-      method: current ? 'PATCH' : 'POST', body: current ? { ...input, edit: current.edit, archived } : input,
+      method: current ? 'PATCH' : 'POST',
+      body: current ? { ...input, edit: current.edit, archived } : input,
     });
-    this.items.update(items => [...items.filter(item => item.id !== result.id), ...(!result.archived ? [result] : [])]
-      .sort((a, b) => a.title.localeCompare(b.title)));
+    this.items.update((items) =>
+      [...items.filter((item) => item.id !== result.id), ...(!result.archived ? [result] : [])].sort((a, b) =>
+        a.title.localeCompare(b.title),
+      ),
+    );
     return result;
   }
 }

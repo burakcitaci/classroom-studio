@@ -5,10 +5,21 @@ export type FactPassage = Pick<Evidence, 'sourceId' | 'name' | 'ordinal' | 'text
 export interface Generator {
   model: string;
   listModels?(): Promise<string[]>;
-  extractFacts?(settings: Generation, passages: FactPassage[]): Promise<{ evidence: Evidence[]; usage?: Job['usage']; warnings?: string[] }>;
+  extractFacts?(
+    settings: Generation,
+    passages: FactPassage[],
+  ): Promise<{ evidence: Evidence[]; usage?: Job['usage']; warnings?: string[] }>;
   generate(context: GenerationContext): Promise<{ output: unknown; usage?: Job['usage']; warnings?: string[] }>;
-  reviewSources?(model: string, context: GenerationContext, draft: ModelAssessment): Promise<{ output: unknown; usage?: Job['usage'] }>;
-  revise?(context: GenerationContext, draft: ModelAssessment, findings: ReviewFinding[]): Promise<{ output: unknown; usage?: Job['usage']; warnings?: string[] }>;
+  reviewSources?(
+    model: string,
+    context: GenerationContext,
+    draft: ModelAssessment,
+  ): Promise<{ output: unknown; usage?: Job['usage'] }>;
+  revise?(
+    context: GenerationContext,
+    draft: ModelAssessment,
+    findings: ReviewFinding[],
+  ): Promise<{ output: unknown; usage?: Job['usage']; warnings?: string[] }>;
 }
 export interface GenerationContext {
   settings: Generation;

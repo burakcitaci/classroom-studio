@@ -1,6 +1,20 @@
-import { BadRequestException, ConflictException, Inject, Injectable, type OnApplicationBootstrap } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  type OnApplicationBootstrap,
+} from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { reviewOutputSchema, type Assessment, type Brief, type Generation, type Job, type Question, type ReviewPass } from '../../../../libs/contracts/src/index.ts';
+import {
+  reviewOutputSchema,
+  type Assessment,
+  type Brief,
+  type Generation,
+  type Job,
+  type Question,
+  type ReviewPass,
+} from '../../../../libs/contracts/src/index.ts';
 import { modelAssessmentSchema } from './assessment/assessment-output-schema.ts';
 import { validateAssessment } from './assessment/assessment-validation.ts';
 import { generationParameters, PROMPT_VERSION } from './generation-defaults.ts';
@@ -19,11 +33,19 @@ interface Input {
 }
 
 function briefLimits(brief: Brief): Brief {
-  const points = Number(/\b(?:gesamtpunktzahl|gesamtpunkte|total\s+(?:points|marks))\s*[:=]?\s*(\d+)\b/i.exec(brief.brief)?.[1]);
-  const minutes = Number(/\b(?:zeitansatz|arbeitszeit|dauer|duration|time\s+limit)\s*[:=]?\s*(\d+)\s*(?:minutes?|minuten|min)\b/i.exec(brief.brief)?.[1]);
-  return { ...brief,
+  const points = Number(
+    /\b(?:gesamtpunktzahl|gesamtpunkte|total\s+(?:points|marks))\s*[:=]?\s*(\d+)\b/i.exec(brief.brief)?.[1],
+  );
+  const minutes = Number(
+    /\b(?:zeitansatz|arbeitszeit|dauer|duration|time\s+limit)\s*[:=]?\s*(\d+)\s*(?:minutes?|minuten|min)\b/i.exec(
+      brief.brief,
+    )?.[1],
+  );
+  return {
+    ...brief,
     totalPoints: brief.totalPoints ?? (points >= 1 && points <= 500 ? points : null),
-    duration: brief.duration ?? (minutes >= 1 && minutes <= 480 ? minutes : null) };
+    duration: brief.duration ?? (minutes >= 1 && minutes <= 480 ? minutes : null),
+  };
 }
 
 @Injectable()
@@ -37,7 +59,9 @@ export class GenerationService implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap() {
-    for (const row of await this.store.all<JobRow>("SELECT * FROM jobs WHERE stage IN ('retrieving', 'generating', 'validating')")) {
+    for (const row of await this.store.all<JobRow>(
+      "SELECT * FROM jobs WHERE stage IN ('retrieving', 'generating', 'validating')",
+    )) {
       if (row.stage === 'retrieving') {
         await this.write(row.id, { ...decode<Job>(row.audit), stage: 'queued' });
       } else {
@@ -49,15 +73,21 @@ export class GenerationService implements OnApplicationBootstrap {
 
   async list(id: string) {
     await this.store.document(id);
-    return (await this.store.jobRows(id)).map(row => decode<Job>(row.audit));
+    return (await this.store.jobRows(id)).map((row) => decode<Job>(row.audit));
   }
 
-  detail(id: string, jobId: string) { return this.store.job(id, jobId); }
+  detail(id: string, jobId: string) {
+    return this.store.job(id, jobId);
+  }
 
   async enqueue(id: string, key: string, edit: number, settings: Generation) {
     const job = await this.store.transaction(async () => {
       const doc = await this.store.document(id, true);
-      const previous = await this.store.one<JobRow>('SELECT * FROM jobs WHERE doc_id = $1 AND request_key = $2', id, key);
+      const previous = await this.store.one<JobRow>(
+        'SELECT * FROM jobs WHERE doc_id = $1 AND request_key = $2',
+        id,
+        key,
+      );
       if (previous) {
         if (encode(decode<Input>(previous.input).settings) !== encode(settings)) {
           throw new ConflictException('This request key already belongs to different generation settings.');
@@ -66,7 +96,7 @@ export class GenerationService implements OnApplicationBootstrap {
       }
       if (doc.edit !== edit) throw new ConflictException('The draft changed. Reload the document before generating.');
       const existing = settings.questionId
-        ? doc.draft?.sections.flatMap(section => section.questions).find(item => item.id === settings.questionId)
+        ? doc.draft?.sections.flatMap((section) => section.questions).find((item) => item.id === settings.questionId)
         : undefined;
       if (settings.questionId && !existing) throw new BadRequestException('That question is no longer in this draft.');
       const selected = await this.store.selectedSources(id, settings);
@@ -74,7 +104,8 @@ export class GenerationService implements OnApplicationBootstrap {
         throw new BadRequestException('Enable Ollama mode before selecting a model.');
       }
       if (settings.review) {
-        if (!this.generator.reviewSources || !this.generator.revise) throw new BadRequestException('Draft review requires Ollama.');
+        if (!this.generator.reviewSources || !this.generator.revise)
+          throw new BadRequestException('Draft review requires Ollama.');
         if (settings.review.localModel === (settings.generationModel ?? this.generator.model)) {
           throw new BadRequestException('Choose a different Ollama model for source review.');
         }
@@ -82,13 +113,32 @@ export class GenerationService implements OnApplicationBootstrap {
           throw new BadRequestException('Gemini review is not configured.');
         }
       }
-      const audit: Job = { id: randomUUID(), stage: 'queued', created: now(),
+      const audit: Job = {
+        id: randomUUID(),
+        stage: 'queued',
+        created: now(),
         model: settings.generationModel ?? this.generator.model,
-        promptVersion: PROMPT_VERSION, parameters: generationParameters(settings), settings,
-        sources: selected.map(({ id, name, type }) => ({ id, name, type })), evidence: [], warnings: [],
-        review: settings.review ? { passes: [], geminiModel: settings.review.gemini ? this.config.geminiModel : undefined } : undefined };
-      await this.store.run('INSERT INTO jobs (id, doc_id, request_key, input, base_edit, created, stage, audit) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
-        audit.id, id, key, encode({ settings, existing }), edit, audit.created, audit.stage, encode(audit));
+        promptVersion: PROMPT_VERSION,
+        parameters: generationParameters(settings),
+        settings,
+        sources: selected.map(({ id, name, type }) => ({ id, name, type })),
+        evidence: [],
+        warnings: [],
+        review: settings.review
+          ? { passes: [], geminiModel: settings.review.gemini ? this.config.geminiModel : undefined }
+          : undefined,
+      };
+      await this.store.run(
+        'INSERT INTO jobs (id, doc_id, request_key, input, base_edit, created, stage, audit) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
+        audit.id,
+        id,
+        key,
+        encode({ settings, existing }),
+        edit,
+        audit.created,
+        audit.stage,
+        encode(audit),
+      );
       return audit;
     });
     void this.drain();
@@ -100,17 +150,34 @@ export class GenerationService implements OnApplicationBootstrap {
     this.busy = true;
     try {
       for (;;) {
-        const row = await this.store.one<JobRow>("SELECT * FROM jobs WHERE stage = 'queued' ORDER BY created, position LIMIT 1");
+        const row = await this.store.one<JobRow>(
+          "SELECT * FROM jobs WHERE stage = 'queued' ORDER BY created, position LIMIT 1",
+        );
         if (!row) break;
         const audit = decode<Job>(row.audit);
         audit.stage = 'retrieving';
         row.started = now();
-        if (!(await this.store.run("UPDATE jobs SET started = $1, stage = 'retrieving', audit = $2 WHERE id = $3 AND stage = 'queued'",
-          row.started, encode(audit), row.id)).changes) continue;
+        if (
+          !(
+            await this.store.run(
+              "UPDATE jobs SET started = $1, stage = 'retrieving', audit = $2 WHERE id = $3 AND stage = 'queued'",
+              row.started,
+              encode(audit),
+              row.id,
+            )
+          ).changes
+        )
+          continue;
         try {
           await this.process(row, audit);
         } catch (error) {
-          await this.fail(row, audit, error instanceof ProviderError ? error.message : 'Generation could not be completed. Review the selected sources and retry.');
+          await this.fail(
+            row,
+            audit,
+            error instanceof ProviderError
+              ? error.message
+              : 'Generation could not be completed. Review the selected sources and retry.',
+          );
         }
       }
     } finally {
@@ -125,45 +192,62 @@ export class GenerationService implements OnApplicationBootstrap {
     const settings = { ...input.settings, brief: briefLimits(input.settings.brief) };
     if (!settings.brief.subject.trim()) {
       const classroom = await this.store.one<{ subject: string }>(
-        'SELECT c.subject FROM documents d JOIN classrooms c ON c.id = d.class_id WHERE d.id = $1', row.doc_id);
+        'SELECT c.subject FROM documents d JOIN classrooms c ON c.id = d.class_id WHERE d.id = $1',
+        row.doc_id,
+      );
       settings.brief.subject = classroom?.subject.trim() ?? '';
     }
     audit.settings = settings;
-    const { evidence, examPassages, referenceText } = await prepareGenerationSources(this.store, this.index, {
-      documentId: row.doc_id, settings, existing, extractExamFacts: Boolean(this.generator.extractFacts),
-    }, audit);
-    if (audit.model !== (settings.generationModel ?? this.generator.model) ||
-        (settings.generationModel && !this.generator.listModels) || audit.promptVersion !== PROMPT_VERSION) {
+    const { evidence, examPassages, referenceText } = await prepareGenerationSources(
+      this.store,
+      this.index,
+      { documentId: row.doc_id, settings, existing, extractExamFacts: Boolean(this.generator.extractFacts) },
+      audit,
+    );
+    if (
+      audit.model !== (settings.generationModel ?? this.generator.model) ||
+      (settings.generationModel && !this.generator.listModels) ||
+      audit.promptVersion !== PROMPT_VERSION
+    ) {
       throw new ProviderError('Generation settings changed after this request was queued. Start a new attempt.');
     }
 
     const providerWarnings: string[] = [];
     audit.stage = 'generating';
     await this.write(row.id, audit);
-    if (this.config.demoDelay) await new Promise(resolve => setTimeout(resolve, this.config.demoDelay));
+    if (this.config.demoDelay) await new Promise((resolve) => setTimeout(resolve, this.config.demoDelay));
     if (this.generator.extractFacts && examPassages.length) {
       const facts = await this.generator.extractFacts(settings, examPassages.slice(0, 16));
       audit.usage = facts.usage;
       providerWarnings.push(...(facts.warnings ?? []));
       if (facts.evidence.length) {
         evidence.push(...facts.evidence.slice(0, 40 - evidence.length));
-        audit.warnings.push('Past exams supplied source-backed facts and format hints. Original tasks were excluded from drafting.');
+        audit.warnings.push(
+          'Past exams supplied source-backed facts and format hints. Original tasks were excluded from drafting.',
+        );
       } else {
-        const message = 'No supported facts could be extracted from the past exam. Add teaching notes or use the exam as a format reference.';
-        if (!evidence.some(item => item.use !== 'format')) throw new ProviderError(message);
+        const message =
+          'No supported facts could be extracted from the past exam. Add teaching notes or use the exam as a format reference.';
+        if (!evidence.some((item) => item.use !== 'format')) throw new ProviderError(message);
         audit.warnings.push(message);
       }
       await this.write(row.id, audit);
     }
-    const context: GenerationContext = { settings, existing, referenceText,
-      evidence: evidence.filter(item => item.use !== 'format'), format: evidence.filter(item => item.use === 'format') };
+    const context: GenerationContext = {
+      settings,
+      existing,
+      referenceText,
+      evidence: evidence.filter((item) => item.use !== 'format'),
+      format: evidence.filter((item) => item.use === 'format'),
+    };
     const response = await this.generator.generate(context);
     providerWarnings.push(...(response.warnings ?? []));
     this.addUsage(audit, response.usage);
     const current = await this.store.document(row.doc_id);
-    const draft = audit.review && settings.review
-      ? await this.reviewDraft(audit, settings.review, context, response.output, current.draft, providerWarnings)
-      : validateAssessment(response.output, context, current.draft);
+    const draft =
+      audit.review && settings.review
+        ? await this.reviewDraft(audit, settings.review, context, response.output, current.draft, providerWarnings)
+        : validateAssessment(response.output, context, current.draft);
     delete audit.reviewStep;
     audit.stage = 'validating';
     await this.write(row.id, audit);
@@ -177,8 +261,14 @@ export class GenerationService implements OnApplicationBootstrap {
         const { questionId: _questionId, review: _review, ...snapshotSettings } = settings;
         const version = await this.store.addSnapshot(row.doc_id, 'AI', draft, snapshotSettings, audit.id);
         audit.versionId = version.id;
-        const changed = await this.store.run('UPDATE documents SET draft = $1, settings = $2, updated = $3, edit = edit + 1, ready = 0 WHERE id = $4 AND edit = $5',
-          encode(draft), encode(snapshotSettings), now(), row.doc_id, row.base_edit);
+        const changed = await this.store.run(
+          'UPDATE documents SET draft = $1, settings = $2, updated = $3, edit = edit + 1, ready = 0 WHERE id = $4 AND edit = $5',
+          encode(draft),
+          encode(snapshotSettings),
+          now(),
+          row.doc_id,
+          row.base_edit,
+        );
         if (!changed.changes) audit.warnings.push('Teacher edits were kept. Open the generated version in History.');
       }
       audit.stage = 'succeeded';
@@ -187,8 +277,14 @@ export class GenerationService implements OnApplicationBootstrap {
     });
   }
 
-  private async reviewDraft(audit: Job, options: NonNullable<Generation['review']>, context: GenerationContext,
-    output: unknown, previous: Assessment | null, warnings: string[]) {
+  private async reviewDraft(
+    audit: Job,
+    options: NonNullable<Generation['review']>,
+    context: GenerationContext,
+    output: unknown,
+    previous: Assessment | null,
+    warnings: string[],
+  ) {
     const baseline = validateAssessment(output, context, previous);
     const review = audit.review!;
     const raw = modelAssessmentSchema.parse(output);
@@ -196,11 +292,13 @@ export class GenerationService implements OnApplicationBootstrap {
     if (context.evidence.length) {
       audit.reviewStep = 'checkingSources';
       await this.write(audit.id, audit);
-      review.passes.push(await this.reviewPass('local', options.localModel, count, async () => {
-        const models = await this.generator.listModels?.();
-        if (!models?.includes(options.localModel)) throw new ProviderError('The source reviewer is unavailable.');
-        return this.generator.reviewSources!(options.localModel, context, raw);
-      }));
+      review.passes.push(
+        await this.reviewPass('local', options.localModel, count, async () => {
+          const models = await this.generator.listModels?.();
+          if (!models?.includes(options.localModel)) throw new ProviderError('The source reviewer is unavailable.');
+          return this.generator.reviewSources!(options.localModel, context, raw);
+        }),
+      );
     } else {
       review.passes.push({ role: 'local', model: options.localModel, status: 'noEvidence', findings: [], duration: 0 });
     }
@@ -208,13 +306,16 @@ export class GenerationService implements OnApplicationBootstrap {
       const model = review.geminiModel;
       audit.reviewStep = 'askingGemini';
       await this.write(audit.id, audit);
-      review.passes.push(await this.reviewPass('gemini', model, count, async () => {
-        if (!this.config.geminiKey || this.config.geminiModel !== model) throw new ProviderError('Gemini review is unavailable.');
-        return reviewWithGemini(this.config.geminiKey, model, context.settings.brief, raw);
-      }));
+      review.passes.push(
+        await this.reviewPass('gemini', model, count, async () => {
+          if (!this.config.geminiKey || this.config.geminiModel !== model)
+            throw new ProviderError('Gemini review is unavailable.');
+          return reviewWithGemini(this.config.geminiKey, model, context.settings.brief, raw);
+        }),
+      );
     }
     for (const pass of review.passes) this.addUsage(audit, pass.usage);
-    const findings = review.passes.flatMap(pass => pass.findings);
+    const findings = review.passes.flatMap((pass) => pass.findings);
     if (!findings.length) return baseline;
     audit.reviewStep = 'revising';
     await this.write(audit.id, audit);
@@ -233,13 +334,18 @@ export class GenerationService implements OnApplicationBootstrap {
     }
   }
 
-  private async reviewPass(role: ReviewPass['role'], model: string, count: number,
-    run: () => Promise<{ output: unknown; usage?: Job['usage'] }>): Promise<ReviewPass> {
+  private async reviewPass(
+    role: ReviewPass['role'],
+    model: string,
+    count: number,
+    run: () => Promise<{ output: unknown; usage?: Job['usage'] }>,
+  ): Promise<ReviewPass> {
     const started = Date.now();
     try {
       const { output, usage } = await run();
       const { findings } = reviewOutputSchema.parse(output);
-      if (findings.some(item => item.question > count)) throw new ProviderError('Review referred to an unknown question.');
+      if (findings.some((item) => item.question > count))
+        throw new ProviderError('Review referred to an unknown question.');
       return { role, model, status: 'completed', findings, duration: Date.now() - started, usage };
     } catch {
       return { role, model, status: 'unavailable', findings: [], duration: Date.now() - started };
@@ -255,7 +361,12 @@ export class GenerationService implements OnApplicationBootstrap {
   }
 
   private async fail(row: JobRow, audit: Job, error: string) {
-    await this.write(row.id, { ...audit, stage: 'failed', duration: Date.now() - Date.parse(row.started ?? row.created), error });
+    await this.write(row.id, {
+      ...audit,
+      stage: 'failed',
+      duration: Date.now() - Date.parse(row.started ?? row.created),
+      error,
+    });
   }
 
   private async write(id: string, audit: Job) {

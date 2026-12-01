@@ -1,0 +1,10 @@
+.angular/
+.nx/
+.studio/
+.yarn/
+dist/
+graphify-out/
+playwright-report/
+test-results/
+yarn.lock
+apps/web/src/locale/messages.extracted.json

@@ -5,11 +5,16 @@ const modelQuestion = questionBodySchema.extend({ citations: z.array(z.number().
 export const modelAssessmentSchema = z.strictObject({
   title: z.string().trim().min(1).max(180),
   instructions: z.string().max(2500),
-  sections: z.array(z.strictObject({
-    title: z.string().trim().min(1).max(140),
-    instructions: z.string().max(1500),
-    questions: z.array(modelQuestion).min(1).max(30),
-  })).min(1).max(8),
+  sections: z
+    .array(
+      z.strictObject({
+        title: z.string().trim().min(1).max(140),
+        instructions: z.string().max(1500),
+        questions: z.array(modelQuestion).min(1).max(30),
+      }),
+    )
+    .min(1)
+    .max(8),
   teacherNotes: z.string().max(3500),
   warnings: z.array(z.string().trim().min(1).max(500)).max(12),
 });

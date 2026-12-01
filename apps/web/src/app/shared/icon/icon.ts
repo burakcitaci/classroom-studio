@@ -39,8 +39,17 @@ export type IconName = keyof typeof icons;
 @Component({
   selector: 'studio-icon',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-    @for (path of icons[name()]; track path) { <path [attr.d]="path"/> }
+  template: `<svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+    @for (path of icons[name()]; track path) {
+      <path [attr.d]="path" />
+    }
   </svg>`,
 })
 export class Icon {

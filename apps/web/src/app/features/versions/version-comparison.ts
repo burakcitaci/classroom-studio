@@ -17,7 +17,9 @@ export class VersionComparison {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
 
-  protected get vm() { return this.workspace.view; }
+  protected get vm() {
+    return this.workspace.view;
+  }
   protected get diff() {
     const left = this.side(this.vm.compareLeft);
     const right = this.side(this.vm.compareRight);
@@ -27,14 +29,36 @@ export class VersionComparison {
   protected get sourceDiff() {
     const left = this.side(this.vm.compareLeft);
     const right = this.side(this.vm.compareRight);
-    const describe = (side: Side) => side.settings.sources.map(source => (this.vm.doc?.sources.find(item => item.id === source.id)?.name ?? $localize`:@@ui_99516c0ec448:Archived source`) + ' · ' + ui(roleLabels[source.role]))
-      .sort().join('\n') || $localize`:@@ui_909ea4071138:No selected sources`;
+    const describe = (side: Side) =>
+      side.settings.sources
+        .map(
+          (source) =>
+            (this.vm.doc?.sources.find((item) => item.id === source.id)?.name ??
+              $localize`:@@ui_99516c0ec448:Archived source`) +
+            ' · ' +
+            ui(roleLabels[source.role]),
+        )
+        .sort()
+        .join('\n') || $localize`:@@ui_909ea4071138:No selected sources`;
     return left && right ? { left: describe(left), right: describe(right) } : null;
   }
 
   private side(id: string): Side | undefined {
-    if (id === 'working') return this.vm.draft ? { draft: this.vm.draft, settings: this.vm.settings, label: $localize`:@@ui_9b4b98750504:Working draft` } : undefined;
-    const found = this.vm.revisions.find(row => row.id === id);
-    return found ? { ...found, label: $localize`:@@ui_03283ea975df:Version ` + found.number + (found.name ? ' · ' + found.name : '') + ' · ' + found.kind } : undefined;
+    if (id === 'working')
+      return this.vm.draft
+        ? { draft: this.vm.draft, settings: this.vm.settings, label: $localize`:@@ui_9b4b98750504:Working draft` }
+        : undefined;
+    const found = this.vm.revisions.find((row) => row.id === id);
+    return found
+      ? {
+          ...found,
+          label:
+            $localize`:@@ui_03283ea975df:Version ` +
+            found.number +
+            (found.name ? ' · ' + found.name : '') +
+            ' · ' +
+            found.kind,
+        }
+      : undefined;
   }
 }

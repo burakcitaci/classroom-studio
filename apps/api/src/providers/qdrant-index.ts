@@ -5,7 +5,9 @@ import type { Chunk } from '../persistence/studio-store.ts';
 import { localRequest, ProviderError } from './provider-request.ts';
 
 const embeddingResponse = z.object({ embeddings: z.array(z.array(z.number()).min(1).max(8192)) });
-const hitsResponse = z.object({ result: z.object({ points: z.array(z.object({ id: z.string(), score: z.number() })).max(32) }) });
+const hitsResponse = z.object({
+  result: z.object({ points: z.array(z.object({ id: z.string(), score: z.number() })).max(32) }),
+});
 const countResponse = z.object({ result: z.object({ count: z.number() }) });
 
 export class QdrantIndex implements VectorIndex {
@@ -13,26 +15,44 @@ export class QdrantIndex implements VectorIndex {
   private readonly pending = new Map<string, Promise<void>>();
   private creating?: Promise<void>;
 
-  constructor(private readonly config: { ollamaUrl: string; embedding: string; qdrantUrl: string; qdrantKey?: string }) {
-    const hash = createHash('sha256').update(config.ollamaUrl + ':' + config.embedding).digest('hex').slice(0, 16);
+  constructor(
+    private readonly config: { ollamaUrl: string; embedding: string; qdrantUrl: string; qdrantKey?: string },
+  ) {
+    const hash = createHash('sha256')
+      .update(config.ollamaUrl + ':' + config.embedding)
+      .digest('hex')
+      .slice(0, 16);
     this.collection = '/collections/classroom-studio-v1-' + hash;
   }
 
   private request(path: string, body?: unknown, method?: string, allowMissing?: boolean) {
     return localRequest(this.config.qdrantUrl, this.collection + path, {
-      name: 'Qdrant', key: this.config.qdrantKey, timeout: 10_000, body, method, allowMissing,
+      name: 'Qdrant',
+      key: this.config.qdrantKey,
+      timeout: 10_000,
+      body,
+      method,
+      allowMissing,
     });
   }
 
   private async embed(input: string[], search: boolean) {
     const prefix = this.config.embedding.startsWith('nomic-embed-text')
-      ? (search ? 'search_query: ' : 'search_document: ') : '';
-    const result = embeddingResponse.parse(await localRequest(this.config.ollamaUrl, '/api/embed', {
-      name: 'Ollama embeddings', timeout: 45_000,
-      body: { model: this.config.embedding, input: input.map(text => prefix + text), truncate: true },
-    }));
-    if (result.embeddings.length !== input.length ||
-        result.embeddings.some(vector => vector.length !== result.embeddings[0].length)) {
+      ? search
+        ? 'search_query: '
+        : 'search_document: '
+      : '';
+    const result = embeddingResponse.parse(
+      await localRequest(this.config.ollamaUrl, '/api/embed', {
+        name: 'Ollama embeddings',
+        timeout: 45_000,
+        body: { model: this.config.embedding, input: input.map((text) => prefix + text), truncate: true },
+      }),
+    );
+    if (
+      result.embeddings.length !== input.length ||
+      result.embeddings.some((vector) => vector.length !== result.embeddings[0].length)
+    ) {
       throw new ProviderError('Ollama returned incomplete embeddings. Check the embedding model and retry.');
     }
     return result.embeddings;
@@ -41,10 +61,12 @@ export class QdrantIndex implements VectorIndex {
   private async ensureCollection(size: number) {
     if (!this.creating) {
       this.creating = (async () => {
-        if (await this.request('', undefined, 'GET', true) === null) {
+        if ((await this.request('', undefined, 'GET', true)) === null) {
           await this.request('', { vectors: { size, distance: 'Cosine' } }, 'PUT');
         }
-      })().finally(() => { this.creating = undefined; });
+      })().finally(() => {
+        this.creating = undefined;
+      });
     }
     await this.creating;
   }
@@ -59,7 +81,12 @@ export class QdrantIndex implements VectorIndex {
   }
 
   private filter(docId: string, sourceIds: string[]) {
-    return { must: [{ key: 'docId', match: { value: docId } }, { key: 'sourceId', match: { any: sourceIds } }] };
+    return {
+      must: [
+        { key: 'docId', match: { value: docId } },
+        { key: 'sourceId', match: { any: sourceIds } },
+      ],
+    };
   }
 
   private async index(docId: string, sourceId: string, chunks: Chunk[]) {
@@ -69,18 +96,26 @@ export class QdrantIndex implements VectorIndex {
 
     for (let offset = 0; offset < chunks.length; offset += 20) {
       const batch = chunks.slice(offset, offset + 20);
-      const vectors = await this.embed(batch.map(chunk => chunk.text), false);
+      const vectors = await this.embed(
+        batch.map((chunk) => chunk.text),
+        false,
+      );
       if (offset === 0) await this.ensureCollection(vectors[0].length);
-      await this.request('/points?wait=true', {
-        points: batch.map((chunk, i) => ({ id: chunk.id, vector: vectors[i], payload: { docId, sourceId } })),
-      }, 'PUT');
+      await this.request(
+        '/points?wait=true',
+        { points: batch.map((chunk, i) => ({ id: chunk.id, vector: vectors[i], payload: { docId, sourceId } })) },
+        'PUT',
+      );
     }
   }
 
   async search(docId: string, sourceIds: string[], query: string, limit: number): Promise<Hit[]> {
     const [vector] = await this.embed([query], true);
     const result = await this.request('/points/query', {
-      query: vector, filter: this.filter(docId, sourceIds), limit, score_threshold: 0.28,
+      query: vector,
+      filter: this.filter(docId, sourceIds),
+      limit,
+      score_threshold: 0.28,
     });
     return hitsResponse.parse(result).result.points;
   }

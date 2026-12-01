@@ -21,39 +21,55 @@ interface ChatRequest {
 }
 
 function isRepetitionAbort(error: unknown) {
-  return error instanceof ProviderHttpError && error.status === 500 &&
-    /token repeat limit reached/i.test(error.detail ?? '');
+  return (
+    error instanceof ProviderHttpError && error.status === 500 && /token repeat limit reached/i.test(error.detail ?? '')
+  );
 }
 
 export class OllamaClient {
   constructor(private readonly url: string) {}
 
   async listModels() {
-    const result = installedModels.safeParse(await localRequest(this.url, '/api/tags', {
-      name: 'Ollama model list', timeout: 5000,
-    }));
+    const result = installedModels.safeParse(
+      await localRequest(this.url, '/api/tags', { name: 'Ollama model list', timeout: 5000 }),
+    );
     if (!result.success) throw new ProviderError('Ollama returned an unreadable model list.');
-    const names = [...new Set(result.data.models.map(item => item.name))];
-    const eligible = await Promise.all(names.map(name => this.supportsLocalGeneration(name)));
+    const names = [...new Set(result.data.models.map((item) => item.name))];
+    const eligible = await Promise.all(names.map((name) => this.supportsLocalGeneration(name)));
     return names.filter((_, index) => eligible[index]).sort();
   }
 
   async supportsLocalGeneration(model: string) {
-    const details = modelInfo.safeParse(await localRequest(this.url, '/api/show', {
-      name: 'Ollama model details', timeout: 5000, body: { model }, allowMissing: true,
-    }));
+    const details = modelInfo.safeParse(
+      await localRequest(this.url, '/api/show', {
+        name: 'Ollama model details',
+        timeout: 5000,
+        body: { model },
+        allowMissing: true,
+      }),
+    );
     return details.success && !details.data.remote_host && details.data.capabilities.includes('completion');
   }
 
   async complete({ model, instructions, input, schema, name, outputLimit }: ChatRequest) {
     const body = {
-      model, stream: false, think: false, format: z.toJSONSchema(schema),
-      messages: [{ role: 'system', content: instructions }, { role: 'user', content: JSON.stringify(input) }],
+      model,
+      stream: false,
+      think: false,
+      format: z.toJSONSchema(schema),
+      messages: [
+        { role: 'system', content: instructions },
+        { role: 'user', content: JSON.stringify(input) },
+      ],
     };
-    const options = { temperature: defaultSampling.temperature, seed: defaultSampling.seed, num_predict: outputLimit, num_ctx: 16384 };
-    const send = (sampling: typeof options & { repeat_penalty?: number }) => localRequest(this.url, '/api/chat', {
-      name, timeout: 240_000, body: { ...body, options: sampling },
-    });
+    const options = {
+      temperature: defaultSampling.temperature,
+      seed: defaultSampling.seed,
+      num_predict: outputLimit,
+      num_ctx: 16384,
+    };
+    const send = (sampling: typeof options & { repeat_penalty?: number }) =>
+      localRequest(this.url, '/api/chat', { name, timeout: 240_000, body: { ...body, options: sampling } });
     const warnings: string[] = [];
     let reply: unknown;
     try {
@@ -65,10 +81,20 @@ export class OllamaClient {
         reply = await send(recovery);
       } catch (retryError) {
         if (!isRepetitionAbort(retryError)) throw retryError;
-        throw new ProviderError(name + ' stopped because ' + model + ' kept repeating tokens, including after a retry.');
+        throw new ProviderError(
+          name + ' stopped because ' + model + ' kept repeating tokens, including after a retry.',
+        );
       }
-      warnings.push(name + ' recovered after Ollama stopped on repeated tokens. Retried with temperature ' +
-        recovery.temperature + ', seed ' + recovery.seed + ', and a repetition penalty of ' + recovery.repeat_penalty + '.');
+      warnings.push(
+        name +
+          ' recovered after Ollama stopped on repeated tokens. Retried with temperature ' +
+          recovery.temperature +
+          ', seed ' +
+          recovery.seed +
+          ', and a repetition penalty of ' +
+          recovery.repeat_penalty +
+          '.',
+      );
     }
     const response = chatResponse.parse(reply);
     if (response.done_reason === 'length') {
@@ -76,7 +102,11 @@ export class OllamaClient {
     }
     const usage = { input: response.prompt_eval_count, output: response.eval_count };
     let output: unknown;
-    try { output = JSON.parse(response.message.content); } catch { output = null; }
+    try {
+      output = JSON.parse(response.message.content);
+    } catch {
+      output = null;
+    }
     return { output, usage, warnings };
   }
 }

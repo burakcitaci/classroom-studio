@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { assessmentMarkPlan, markedTaskSlots } from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
+import {
+  assessmentMarkPlan,
+  markedTaskSlots,
+} from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
 import { examQuestionCheck } from '../dist/api/apps/api/src/generation/assessment/exam-reference.js';
 import { validateAssessment } from '../dist/api/apps/api/src/generation/assessment/assessment-validation.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
@@ -11,11 +14,30 @@ import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 
-const transportOutput = { title: 'Geography', instructions: 'Answer the question.', teacherNotes: '', warnings: [],
-  sections: [{ title: 'Directions', instructions: '', questions: [{ prompt: 'Name a cardinal direction.', points: 5, lines: 2,
-    answer: 'North.', rubric: 'Five points for a valid direction.', citations: [] }] }] };
+const transportOutput = {
+  title: 'Geography',
+  instructions: 'Answer the question.',
+  teacherNotes: '',
+  warnings: [],
+  sections: [
+    {
+      title: 'Directions',
+      instructions: '',
+      questions: [
+        {
+          prompt: 'Name a cardinal direction.',
+          points: 5,
+          lines: 2,
+          answer: 'North.',
+          rubric: 'Five points for a valid direction.',
+          citations: [],
+        },
+      ],
+    },
+  ],
+};
 
-test('connecting Gemini checks model access and keeps the key out of the response', async t => {
+test('connecting Gemini checks model access and keeps the key out of the response', async (t) => {
   const config = new StudioConfig({ STUDIO_PROVIDER: 'ollama' });
   const controller = new StudioController(config, { model: 'local-drafter' });
   t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -33,15 +55,30 @@ test('connecting Gemini checks model access and keeps the key out of the respons
   assert.equal(config.geminiKey, 'synthetic-key');
 });
 
-test('review isolates the cloud payload and falls back to the valid draft if revision fails', async t => {
+test('review isolates the cloud payload and falls back to the valid draft if revision fails', async (t) => {
   const settings = initialSettings();
   settings.brief.brief = 'Create a five-point assessment on directions.';
   settings.review = { localModel: 'local-reviewer', gemini: true };
   const draft = { ...transportOutput, teacherNotes: 'PRIVATE_TEACHER_NOTE' };
-  const context = { settings, format: [], evidence: [{
-    id: randomUUID(), sourceId: randomUUID(), ordinal: 0, name: 'PRIVATE_FILENAME', text: 'PRIVATE_EXCERPT', use: 'content',
-  }] };
-  const finding = { question: 1, issue: 'The scoring requires an example.', suggestion: 'Clarify the expected answer.' };
+  const context = {
+    settings,
+    format: [],
+    evidence: [
+      {
+        id: randomUUID(),
+        sourceId: randomUUID(),
+        ordinal: 0,
+        name: 'PRIVATE_FILENAME',
+        text: 'PRIVATE_EXCERPT',
+        use: 'content',
+      },
+    ],
+  };
+  const finding = {
+    question: 1,
+    issue: 'The scoring requires an example.',
+    suggestion: 'Clarify the expected answer.',
+  };
   const localCalls = [];
   const generator = {
     listModels: async () => ['local-reviewer'],
@@ -59,22 +96,31 @@ test('review isolates the cloud payload and falls back to the valid draft if rev
     },
   };
   const writes = [];
-  const service = new GenerationService({ run: async (_sql, _stage, audit) => writes.push(JSON.parse(audit).reviewStep) },
-    {}, generator, { geminiKey: 'test-key', geminiModel: 'gemini-test' });
+  const service = new GenerationService(
+    { run: async (_sql, _stage, audit) => writes.push(JSON.parse(audit).reviewStep) },
+    {},
+    generator,
+    { geminiKey: 'test-key', geminiModel: 'gemini-test' },
+  );
   const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent');
     assert.equal(options.headers['x-goog-api-key'], 'test-key');
     assert.doesNotMatch(options.body, /PRIVATE_|test-key|citations/);
     assert.match(options.body, /five-point assessment/);
-    return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ findings: [finding] }) }] } }],
-      usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 3, thoughtsTokenCount: 1 } });
+    return Response.json({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ findings: [finding] }) }] } }],
+      usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 3, thoughtsTokenCount: 1 },
+    });
   });
   const audit = { id: randomUUID(), stage: 'generating', review: { passes: [], geminiModel: 'gemini-test' } };
   const result = await service.reviewDraft(audit, settings.review, context, draft, null, []);
   assert.deepEqual(localCalls, ['review', 'revise']);
   assert.equal(mock.mock.callCount(), 1);
   assert.deepEqual(writes, ['checkingSources', 'askingGemini', 'revising']);
-  assert.deepEqual(audit.review.passes.map(pass => pass.status), ['completed', 'completed']);
+  assert.deepEqual(
+    audit.review.passes.map((pass) => pass.status),
+    ['completed', 'completed'],
+  );
   assert.equal(audit.review.revision, 'keptOriginal');
   assert.deepEqual(audit.usage, { input: 9, output: 6 });
   assert.equal(result.teacherNotes, 'PRIVATE_TEACHER_NOTE');
@@ -86,18 +132,44 @@ test('review isolates the cloud payload and falls back to the valid draft if rev
   assert.equal(mock.mock.callCount(), 1);
 });
 
-test('Ollama sends structured output and validates citation scope, totals and fresh questions', async t => {
+test('Ollama sends structured output and validates citation scope, totals and fresh questions', async (t) => {
   const settings = initialSettings();
   settings.brief.brief = 'Write an exam about pollination.';
   settings.brief.totalPoints = 5;
-  const evidence = [{ id: randomUUID(), sourceId: randomUUID(), ordinal: 0,
-    name: 'Teaching notes', text: 'Bees transfer pollen between flowers.', use: 'content' }];
-  const format = [{ ...evidence[0], id: randomUUID(), text: 'Section A\nQuestion 1: FORMAT_SAMPLE_SENTINEL (5 points)\na) A sample subpart.', use: 'format' }];
+  const evidence = [
+    {
+      id: randomUUID(),
+      sourceId: randomUUID(),
+      ordinal: 0,
+      name: 'Teaching notes',
+      text: 'Bees transfer pollen between flowers.',
+      use: 'content',
+    },
+  ];
+  const format = [
+    {
+      ...evidence[0],
+      id: randomUUID(),
+      text: 'Section A\nQuestion 1: FORMAT_SAMPLE_SENTINEL (5 points)\na) A sample subpart.',
+      use: 'format',
+    },
+  ];
   const context = { settings, evidence, format };
-  const question = { prompt: 'Explain how pollen moves between flowers.', points: 5, lines: 3,
-    answer: 'Bees carry pollen on their bodies.', rubric: 'Give points for the mechanism.', citations: [1] };
-  const output = { title: 'Pollination', instructions: 'Answer in sentences.', teacherNotes: '', warnings: [],
-    sections: [{ title: 'Explain', instructions: '', questions: [question] }] };
+  const question = {
+    prompt: 'Explain how pollen moves between flowers.',
+    points: 5,
+    lines: 3,
+    answer: 'Bees carry pollen on their bodies.',
+    rubric: 'Give points for the mechanism.',
+    citations: [1],
+  };
+  const output = {
+    title: 'Pollination',
+    instructions: 'Answer in sentences.',
+    teacherNotes: '',
+    warnings: [],
+    sections: [{ title: 'Explain', instructions: '', questions: [question] }],
+  };
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const body = JSON.parse(options.body);
     assert.equal(url.pathname, '/api/chat');
@@ -123,15 +195,21 @@ test('Ollama sends structured output and validates citation scope, totals and fr
   question.points = 4;
   assert.throws(() => validateAssessment(output, context), /add up to 5/);
   question.points = 5;
-  assert.throws(() => validateAssessment(output, { ...context, format: [{ ...evidence[0], text: question.prompt }] }), /copied/);
+  assert.throws(
+    () => validateAssessment(output, { ...context, format: [{ ...evidence[0], text: question.prompt }] }),
+    /copied/,
+  );
 });
 
-test('retries a Qwen repetition abort once with the same model and adjusted sampling', async t => {
+test('retries a Qwen repetition abort once with the same model and adjusted sampling', async (t) => {
   const settings = { ...initialSettings(), generationModel: 'qwen3:8b' };
   const context = { settings, evidence: [], format: [] };
   const repeat = () => Response.json({ error: 'prediction aborted, token repeat limit reached' }, { status: 500 });
   const requests = [];
-  let replies = [repeat(), Response.json({ message: { content: JSON.stringify(transportOutput) }, prompt_eval_count: 12, eval_count: 8 })];
+  let replies = [
+    repeat(),
+    Response.json({ message: { content: JSON.stringify(transportOutput) }, prompt_eval_count: 12, eval_count: 8 }),
+  ];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (url.pathname === '/api/show') return Response.json({ capabilities: ['completion'] });
     assert.equal(url.pathname, '/api/chat');
@@ -160,12 +238,24 @@ test('retries a Qwen repetition abort once with the same model and adjusted samp
   assert.equal(requests.length, 1);
 });
 
-test('retries a draft with missing answers and scoring guidance before returning it', async t => {
+test('retries a draft with missing answers and scoring guidance before returning it', async (t) => {
   const settings = initialSettings();
   const context = { settings, evidence: [], format: [] };
-  const question = { prompt: 'Name a cardinal direction.', answer: '', rubric: ' ', points: 5, lines: 1, citations: [] };
-  const output = { title: 'Geography', instructions: '', teacherNotes: '', warnings: [],
-    sections: [{ title: 'Directions', instructions: '', questions: [question] }] };
+  const question = {
+    prompt: 'Name a cardinal direction.',
+    answer: '',
+    rubric: ' ',
+    points: 5,
+    lines: 1,
+    citations: [],
+  };
+  const output = {
+    title: 'Geography',
+    instructions: '',
+    teacherNotes: '',
+    warnings: [],
+    sections: [{ title: 'Directions', instructions: '', questions: [question] }],
+  };
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     calls++;
@@ -184,24 +274,53 @@ test('retries a draft with missing answers and scoring guidance before returning
 });
 
 test('uses a fixed point budget for explicit AFB percentages', () => {
-  const brief = { ...initialSettings().brief, totalPoints: 30,
-    brief: 'AFB I (Reproduktion): ca. 40%\nAFB II (Anwendung): ca. 40%\nAFB III (Transfer): ca. 20%' };
+  const brief = {
+    ...initialSettings().brief,
+    totalPoints: 30,
+    brief: 'AFB I (Reproduktion): ca. 40%\nAFB II (Anwendung): ca. 40%\nAFB III (Transfer): ca. 20%',
+  };
   const plan = assessmentMarkPlan(brief);
-  assert.deepEqual(plan.map(group => group.tasks.map(task => task.marks)), [[6, 6], [6, 6], [6]]);
+  assert.deepEqual(
+    plan.map((group) => group.tasks.map((task) => task.marks)),
+    [[6, 6], [6, 6], [6]],
+  );
   const { project } = markedTaskSlots(plan);
-  const item = { prompt: 'Describe a concrete example.', answer: 'A sample answer.', rubric: 'Six points.', lines: 2, citations: [] };
-  const sections = Object.fromEntries(plan.map(group => [group.key, { title: group.area, instructions: '',
-    questions: Object.fromEntries(group.tasks.map(task => [task.key, item])) }]));
+  const item = {
+    prompt: 'Describe a concrete example.',
+    answer: 'A sample answer.',
+    rubric: 'Six points.',
+    lines: 2,
+    citations: [],
+  };
+  const sections = Object.fromEntries(
+    plan.map((group) => [
+      group.key,
+      {
+        title: group.area,
+        instructions: '',
+        questions: Object.fromEntries(group.tasks.map((task) => [task.key, item])),
+      },
+    ]),
+  );
   const projected = project({ title: 'Geography', instructions: '', warnings: [], teacherNotes: '', sections });
-  assert.deepEqual(projected.sections.map(section => section.questions.reduce((sum, question) => sum + question.points, 0)), [12, 12, 6]);
+  assert.deepEqual(
+    projected.sections.map((section) => section.questions.reduce((sum, question) => sum + question.points, 0)),
+    [12, 12, 6],
+  );
   assert.equal(assessmentMarkPlan({ ...brief, mix: 'Exactly 10 short questions.' }), undefined);
 });
 
-test('drafting receives verified facts without the exam wording or source quotes', async t => {
+test('drafting receives verified facts without the exam wording or source quotes', async (t) => {
   const settings = initialSettings();
   const sourceId = randomUUID();
-  const passages = [{ sourceId, name: 'Geography exam', ordinal: 3,
-    text: 'Aufgabe 4: SAMPLE_TASK_SENTINEL. Lösung: Ein Zentimeter entspricht in diesem Beispiel zehn Kilometern.' }];
+  const passages = [
+    {
+      sourceId,
+      name: 'Geography exam',
+      ordinal: 3,
+      text: 'Aufgabe 4: SAMPLE_TASK_SENTINEL. Lösung: Ein Zentimeter entspricht in diesem Beispiel zehn Kilometern.',
+    },
+  ];
   let calls = 0;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.pathname, '/api/chat');
@@ -210,11 +329,24 @@ test('drafting receives verified facts without the exam wording or source quotes
     calls++;
     if (calls === 1) {
       assert.match(input.passages[0].text, /SAMPLE_TASK_SENTINEL/);
-      return Response.json({ message: { content: JSON.stringify({ facts: [
-        { passage: 1, text: 'A 1:1,000,000 scale maps one centimeter to ten kilometers.',
-          quote: 'Ein Zentimeter entspricht in diesem Beispiel zehn Kilometern.' },
-        { passage: 1, text: 'This invented fact has no supporting quote.', quote: 'Completely invented sentence.' },
-      ] }) } });
+      return Response.json({
+        message: {
+          content: JSON.stringify({
+            facts: [
+              {
+                passage: 1,
+                text: 'A 1:1,000,000 scale maps one centimeter to ten kilometers.',
+                quote: 'Ein Zentimeter entspricht in diesem Beispiel zehn Kilometern.',
+              },
+              {
+                passage: 1,
+                text: 'This invented fact has no supporting quote.',
+                quote: 'Completely invented sentence.',
+              },
+            ],
+          }),
+        },
+      });
     }
     assert.equal(input.evidence.length, 1);
     assert.match(input.evidence[0].excerpt, /ten kilometers/);
@@ -235,48 +367,71 @@ test('recognizes copied subparts and close variants from any page without bannin
     'Aufgabe 5: Arbeiten mit der Karte\na) Welcher Kontinent ist der flächenmäßig größte der Erde?\nb) Nenne die drei großen Ozeane (Weltmeere) unserer Erde.',
     'Aufgabe 6: Eine Strecke auf der Karte ist sechs Zentimeter lang. Berechne die tatsächliche Entfernung zwischen den Städten.',
   ]);
-  assert.ok(check('Kontinente und Ozeane:\na) Welcher Kontinent ist der flächenmäßig größte der Erde?\nb) Nenne die drei großen Ozeane unserer Erde.'));
+  assert.ok(
+    check(
+      'Kontinente und Ozeane:\na) Welcher Kontinent ist der flächenmäßig größte der Erde?\nb) Nenne die drei großen Ozeane unserer Erde.',
+    ),
+  );
   assert.ok(check('Beschreibe zuerst den Maßstab. Berechne dann die tatsächliche Entfernung zwischen den Städten.'));
-  assert.ok(!check('Plane eine Schiffsroute von Europa nach Australien. Über welche Ozeane könnte dein Schiff fahren?'));
-  assert.ok(!check('Dein Schulweg ist auf der Karte vier Zentimeter lang. Welcher Kartenmaßstab passt zu einer Strecke von zwei Kilometern?'));
+  assert.ok(
+    !check('Plane eine Schiffsroute von Europa nach Australien. Über welche Ozeane könnte dein Schiff fahren?'),
+  );
+  assert.ok(
+    !check(
+      'Dein Schulweg ist auf der Karte vier Zentimeter lang. Welcher Kartenmaßstab passt zu einer Strecke von zwei Kilometern?',
+    ),
+  );
 });
 
 test('blocks reused map-scale inputs and shortened recall prompts', () => {
   const check = examQuestionCheck([
     'Aufgabe 2: Kontinente und Ozeane\nb) Nenne die drei großen Ozeane (Weltmeere) unserer Erde.\n' +
-    'Aufgabe 4: Auf einer Karte mit dem Maßstab 1 : 1.000.000 misst du eine Entfernung von 6 Zentimetern.',
+      'Aufgabe 4: Auf einer Karte mit dem Maßstab 1 : 1.000.000 misst du eine Entfernung von 6 Zentimetern.',
   ]);
   assert.ok(check('Nenne die drei Ozeane:'));
   assert.ok(check('Welche Strecke entspricht 6 cm auf einer Karte mit dem Maßstab 1:1000000?'));
-  assert.ok(check('Auf der Karte beträgt die Entfernung 6 cm. Nutze den Atlas auf S. ___ und berechne die wirkliche Strecke.'));
+  assert.ok(
+    check('Auf der Karte beträgt die Entfernung 6 cm. Nutze den Atlas auf S. ___ und berechne die wirkliche Strecke.'),
+  );
   assert.ok(!check('Welche Strecke entspricht 4 cm auf einer Karte mit dem Maßstab 1:50000?'));
 });
 
 test('requires the atlas page placeholder when the brief specifies it', () => {
   const settings = initialSettings();
   settings.brief.brief = 'Nutze den Atlas auf S. ___.';
-  const question = { prompt: 'Finde die Stadt im Atlas.', answer: 'Die Stadt liegt am Fluss.',
-    rubric: 'Punkte für die richtige Lage.', points: 5, lines: 2, citations: [] };
-  const output = { title: 'Geographie', instructions: '', teacherNotes: '', warnings: [],
-    sections: [{ title: 'Atlasarbeit', instructions: '', questions: [question] }] };
+  const question = {
+    prompt: 'Finde die Stadt im Atlas.',
+    answer: 'Die Stadt liegt am Fluss.',
+    rubric: 'Punkte für die richtige Lage.',
+    points: 5,
+    lines: 2,
+    citations: [],
+  };
+  const output = {
+    title: 'Geographie',
+    instructions: '',
+    teacherNotes: '',
+    warnings: [],
+    sections: [{ title: 'Atlasarbeit', instructions: '', questions: [question] }],
+  };
   const context = { settings, evidence: [], format: [] };
   assert.throws(() => validateAssessment(output, context), /page placeholder/);
   question.prompt = 'Nutze den Atlas auf S. ___. Finde die Stadt am Fluss.';
   assert.equal(validateAssessment(output, context).sections.length, 1);
 });
 
-test('lists local completion models and sends the selected model to Ollama', async t => {
+test('lists local completion models and sends the selected model to Ollama', async (t) => {
   const settings = { ...initialSettings(), generationModel: 'chosen:8b' };
   const requests = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     const body = options.body ? JSON.parse(options.body) : undefined;
     requests.push([url.pathname, body?.model]);
-    if (url.pathname === '/api/tags') return Response.json({ models: [
-      { name: 'chosen:8b' }, { name: 'embedding:latest' }, { name: 'cloud:latest' },
-    ] });
+    if (url.pathname === '/api/tags')
+      return Response.json({ models: [{ name: 'chosen:8b' }, { name: 'embedding:latest' }, { name: 'cloud:latest' }] });
     if (url.pathname === '/api/show') {
       if (body.model === 'embedding:latest') return Response.json({ capabilities: ['embedding'] });
-      if (body.model === 'cloud:latest') return Response.json({ capabilities: ['completion'], remote_host: 'https://example.org' });
+      if (body.model === 'cloud:latest')
+        return Response.json({ capabilities: ['completion'], remote_host: 'https://example.org' });
       if (body.model === 'chosen:8b') return Response.json({ capabilities: ['completion'] });
       return new Response(null, { status: 404 });
     }
@@ -285,13 +440,18 @@ test('lists local completion models and sends the selected model to Ollama', asy
   const model = new OllamaGenerator('http://localhost:11434', 'configured-default:8b');
   assert.deepEqual(await model.listModels(), ['chosen:8b']);
   await model.generate({ settings, evidence: [], format: [] });
-  assert.deepEqual(requests.filter(([path]) => path === '/api/chat'), [['/api/chat', 'chosen:8b']]);
-  await assert.rejects(model.generate({ settings: { ...settings, generationModel: 'removed:8b' }, evidence: [], format: [] }),
-    /unavailable for local text generation/);
+  assert.deepEqual(
+    requests.filter(([path]) => path === '/api/chat'),
+    [['/api/chat', 'chosen:8b']],
+  );
+  await assert.rejects(
+    model.generate({ settings: { ...settings, generationModel: 'removed:8b' }, evidence: [], format: [] }),
+    /unavailable for local text generation/,
+  );
   assert.equal(requests.filter(([path]) => path === '/api/chat').length, 1);
 });
 
-test('Qdrant rebuilds its projection from chunks and scopes query by both document and source', async t => {
+test('Qdrant rebuilds its projection from chunks and scopes query by both document and source', async (t) => {
   const docId = randomUUID();
   const sourceId = randomUUID();
   const id = randomUUID();
@@ -302,32 +462,70 @@ test('Qdrant rebuilds its projection from chunks and scopes query by both docume
     const body = options.body ? JSON.parse(options.body) : undefined;
     requests.push({ path: url.pathname, method: options.method, body });
     if (url.pathname === '/api/embed') return Response.json({ embeddings: [[0.5, 0.25]] });
-    if (url.pathname.endsWith('/points/count')) return available ? Response.json({ result: { count } }) : new Response(null, { status: 404 });
+    if (url.pathname.endsWith('/points/count'))
+      return available ? Response.json({ result: { count } }) : new Response(null, { status: 404 });
     if (url.pathname.endsWith('/points/query')) return Response.json({ result: { points: [{ id, score: 0.8 }] } });
-    if (url.pathname.endsWith('/points')) { count = body.points.length; return Response.json({ result: true }); }
+    if (url.pathname.endsWith('/points')) {
+      count = body.points.length;
+      return Response.json({ result: true });
+    }
     if (options.method === 'GET') return new Response(null, { status: 404 });
     available = true;
     return Response.json({ result: true });
   });
-  const index = new QdrantIndex({ ollamaUrl: 'http://localhost:11434', qdrantUrl: 'http://localhost:6333', embedding: 'nomic-embed-text' });
+  const index = new QdrantIndex({
+    ollamaUrl: 'http://localhost:11434',
+    qdrantUrl: 'http://localhost:6333',
+    embedding: 'nomic-embed-text',
+  });
   const chunks = [{ id, source_id: sourceId, ordinal: 0, text: 'A trusted source excerpt.' }];
   await index.prepare(docId, sourceId, chunks);
   await index.prepare(docId, sourceId, chunks);
   assert.deepEqual(await index.search(docId, [sourceId], 'Trusted source', 4), [{ id, score: 0.8 }]);
-  assert.equal(requests.filter(item => item.method === 'PUT' && item.path.endsWith('/points')).length, 1);
-  const query = requests.find(item => item.path.endsWith('/points/query')).body;
-  assert.deepEqual(query.filter.must, [{ key: 'docId', match: { value: docId } }, { key: 'sourceId', match: { any: [sourceId] } }]);
-  assert.ok(requests.some(item => item.body?.input?.[0].startsWith('search_document: ')));
-  assert.ok(requests.some(item => item.body?.input?.[0].startsWith('search_query: ')));
+  assert.equal(requests.filter((item) => item.method === 'PUT' && item.path.endsWith('/points')).length, 1);
+  const query = requests.find((item) => item.path.endsWith('/points/query')).body;
+  assert.deepEqual(query.filter.must, [
+    { key: 'docId', match: { value: docId } },
+    { key: 'sourceId', match: { any: [sourceId] } },
+  ]);
+  assert.ok(requests.some((item) => item.body?.input?.[0].startsWith('search_document: ')));
+  assert.ok(requests.some((item) => item.body?.input?.[0].startsWith('search_query: ')));
 });
 
-test('teacher document types send reusable guidance and reference tasks without student copy restrictions', async t => {
+test('teacher document types send reusable guidance and reference tasks without student copy restrictions', async (t) => {
   const settings = initialSettings();
   settings.brief.totalPoints = 5;
-  settings.brief.documentType = { id: randomUUID(), edit: 0, title: 'Erwartungshorizont', audience: 'teacher', guidance: 'GUIDANCE_SENTINEL: exact solutions and points.' };
+  settings.brief.documentType = {
+    id: randomUUID(),
+    edit: 0,
+    title: 'Erwartungshorizont',
+    audience: 'teacher',
+    guidance: 'GUIDANCE_SENTINEL: exact solutions and points.',
+  };
   const prompt = 'Explain how pollen moves between flowers.';
   const context = { settings, evidence: [], format: [], referenceText: [prompt] };
-  const output = { title: 'Solutions', instructions: '', teacherNotes: '', warnings: [], sections: [{ title: 'Task 1', instructions: '', questions: [{ prompt, points: 5, lines: 3, answer: 'Bees carry pollen.', rubric: 'Award five points for the mechanism.', citations: [] }] }] };
+  const output = {
+    title: 'Solutions',
+    instructions: '',
+    teacherNotes: '',
+    warnings: [],
+    sections: [
+      {
+        title: 'Task 1',
+        instructions: '',
+        questions: [
+          {
+            prompt,
+            points: 5,
+            lines: 3,
+            answer: 'Bees carry pollen.',
+            rubric: 'Award five points for the mechanism.',
+            citations: [],
+          },
+        ],
+      },
+    ],
+  };
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const request = JSON.parse(JSON.parse(options.body).messages[1].content);
     assert.equal(request.brief.documentType.guidance, settings.brief.documentType.guidance);
@@ -336,6 +534,12 @@ test('teacher document types send reusable guidance and reference tasks without 
   });
   const result = await new OllamaGenerator('http://localhost:11434', 'test-model').generate(context);
   assert.equal(validateAssessment(result.output, context).sections[0].questions[0].prompt, prompt);
-  const student = { ...context, settings: { ...settings, brief: { ...settings.brief, documentType: { ...settings.brief.documentType, audience: 'student' } } } };
+  const student = {
+    ...context,
+    settings: {
+      ...settings,
+      brief: { ...settings.brief, documentType: { ...settings.brief.documentType, audience: 'student' } },
+    },
+  };
   assert.throws(() => validateAssessment(output, student), /copied/);
 });

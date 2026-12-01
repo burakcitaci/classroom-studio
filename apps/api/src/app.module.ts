@@ -10,7 +10,16 @@ import { SourcesModule } from './sources/sources.module.ts';
 import { StudioController } from './studio.controller.ts';
 
 @Module({
-  imports: [DocumentTypesModule, StudioConfigModule, ProvidersModule, ClassroomsModule, DocumentsModule, SourcesModule, GenerationModule, ExportsModule],
+  imports: [
+    DocumentTypesModule,
+    StudioConfigModule,
+    ProvidersModule,
+    ClassroomsModule,
+    DocumentsModule,
+    SourcesModule,
+    GenerationModule,
+    ExportsModule,
+  ],
   controllers: [StudioController],
 })
 export class AppModule {}

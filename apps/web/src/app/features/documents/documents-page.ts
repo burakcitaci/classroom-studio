@@ -20,7 +20,9 @@ export class DocumentsPage implements OnInit, OnDestroy {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
 
-  protected get vm() { return this.workspace.view; }
+  protected get vm() {
+    return this.workspace.view;
+  }
   private readonly api = inject(StudioApi);
   private readonly classes = inject(ClassroomsApi);
   protected readonly classOptions = signal<ClassroomSummary[]>([]);
@@ -35,10 +37,14 @@ export class DocumentsPage implements OnInit, OnDestroy {
   protected classFilter = 'all';
   protected readonly copy = designCopy;
   protected statusFilter = 'all';
-  protected get hasFilters() { return !!this.search || this.classFilter !== 'all' || this.filter !== 'All types' || this.statusFilter !== 'all'; }
+  protected get hasFilters() {
+    return !!this.search || this.classFilter !== 'all' || this.filter !== 'All types' || this.statusFilter !== 'all';
+  }
 
   ngOnInit() {
-    void this.classes.list().then(items => this.classOptions.set(items.sort((a, b) => a.title.localeCompare(b.title, interfaceLocale))))
+    void this.classes
+      .list()
+      .then((items) => this.classOptions.set(items.sort((a, b) => a.title.localeCompare(b.title, interfaceLocale))))
       .catch(() => undefined);
     void this.loadPage(1);
   }
@@ -52,7 +58,9 @@ export class DocumentsPage implements OnInit, OnDestroy {
     clearTimeout(this.searchTimer);
     this.searchToken++;
     this.loading.set(true);
-    this.searchTimer = setTimeout(() => { void this.loadPage(1); }, 180);
+    this.searchTimer = setTimeout(() => {
+      void this.loadPage(1);
+    }, 180);
   }
 
   protected async loadPage(number: number) {
@@ -83,11 +91,18 @@ export class DocumentsPage implements OnInit, OnDestroy {
     this.filterChanged();
   }
 
-  protected get filtered() { return this.page().items; }
+  protected get filtered() {
+    return this.page().items;
+  }
 
   protected summaryLabel(item: DocumentSummary) {
     if (item.context) return [item.context.classTitle, item.context.lessonTitle].filter(Boolean).join(' · ');
-    return [item.subject, item.grade].filter(Boolean).join(' · ') || (item.language === 'de' ? $localize`:@@ui_da91388c72d3:German` : $localize`:@@ui_649df08a448e:English`);
+    return (
+      [item.subject, item.grade].filter(Boolean).join(' · ') ||
+      (item.language === 'de' ? $localize`:@@ui_da91388c72d3:German` : $localize`:@@ui_649df08a448e:English`)
+    );
   }
-  protected shortDate(value: string) { return new Date(value).toLocaleDateString(interfaceLocale, { month: 'short', day: 'numeric' }); }
+  protected shortDate(value: string) {
+    return new Date(value).toLocaleDateString(interfaceLocale, { month: 'short', day: 'numeric' });
+  }
 }

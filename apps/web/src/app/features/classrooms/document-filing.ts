@@ -19,10 +19,13 @@ export class DocumentFiling implements OnInit {
   readonly duplicate = input(false);
   readonly version = input<Revision>();
   protected get title() {
-    return this.duplicate() ? $localize`:@@duplicateDocument:Duplicate document` : $localize`:@@ui_780a5add242b:Organize document`;
+    return this.duplicate()
+      ? $localize`:@@duplicateDocument:Duplicate document`
+      : $localize`:@@ui_780a5add242b:Organize document`;
   }
   protected get description() {
-    return this.duplicate() ? $localize`:@@duplicateDocumentHelp:Choose a destination for the new editable copy.`
+    return this.duplicate()
+      ? $localize`:@@duplicateDocumentHelp:Choose a destination for the new editable copy.`
       : $localize`:@@ui_47046024420b:Choose where this document should appear in your class planner.`;
   }
   private readonly api = inject(ClassroomsApi);
@@ -43,8 +46,9 @@ export class DocumentFiling implements OnInit {
     this.lessonId = context?.lessonId ?? '';
     try {
       const classes = await this.api.list();
-      this.classes.set(classes.filter(item => !item.archived || (!this.duplicate() && item.id === context?.classId)));
-      if (this.duplicate() && !this.classes().some(item => item.id === this.classId)) this.classId = this.lessonId = '';
+      this.classes.set(classes.filter((item) => !item.archived || (!this.duplicate() && item.id === context?.classId)));
+      if (this.duplicate() && !this.classes().some((item) => item.id === this.classId))
+        this.classId = this.lessonId = '';
       await this.loadLessons();
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : $localize`:@@ui_c3965316d97f:Could not load classes.`);
@@ -66,7 +70,8 @@ export class DocumentFiling implements OnInit {
       const detail = this.classId ? await this.api.detail(this.classId) : null;
       if (token === this.loadId) this.lessons.set(detail?.lessons ?? []);
     } catch (error) {
-      if (token === this.loadId) this.error.set(error instanceof Error ? error.message : $localize`:@@ui_588c1089d9f6:Could not load lessons.`);
+      if (token === this.loadId)
+        this.error.set(error instanceof Error ? error.message : $localize`:@@ui_588c1089d9f6:Could not load lessons.`);
     } finally {
       if (token === this.loadId) this.loading.set(false);
     }
@@ -76,12 +81,16 @@ export class DocumentFiling implements OnInit {
     this.saving.set(true);
     try {
       const context = { classId: this.classId || null, lessonId: this.lessonId || null };
-      const saved = this.duplicate() ? await this.workspace.duplicateDocument(context, this.version()) : await this.workspace.fileDocument(context);
+      const saved = this.duplicate()
+        ? await this.workspace.duplicateDocument(context, this.version())
+        : await this.workspace.fileDocument(context);
       if (saved) {
         this.closed.emit();
       } else {
         this.error.set(this.workspace.view.error || this.title);
       }
-    } finally { this.saving.set(false); }
+    } finally {
+      this.saving.set(false);
+    }
   }
 }

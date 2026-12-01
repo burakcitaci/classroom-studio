@@ -3,9 +3,5 @@
   "defaultBase": "master",
   "neverConnectToCloud": true,
   "analytics": false,
-  "targetDefaults": {
-    "build": { "cache": true },
-    "lint": { "cache": true },
-    "test": { "cache": true }
-  }
+  "targetDefaults": { "build": { "cache": true }, "lint": { "cache": true }, "test": { "cache": true } }
 }

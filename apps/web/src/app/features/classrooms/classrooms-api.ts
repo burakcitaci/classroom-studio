@@ -1,6 +1,15 @@
 import { Injectable, effect, inject, resource, type Signal } from '@angular/core';
 import type {
-  Classroom, ClassroomDetail, ClassroomInput, ClassroomSummary, ClassLibrary, ClassMaterialInput, ClassTopic, Lesson, LessonInput, LibraryMaterial,
+  Classroom,
+  ClassroomDetail,
+  ClassroomInput,
+  ClassroomSummary,
+  ClassLibrary,
+  ClassMaterialInput,
+  ClassTopic,
+  Lesson,
+  LessonInput,
+  LibraryMaterial,
 } from '../../../../../../libs/contracts/src';
 import { StudioApi } from '../../core/studio-api';
 
@@ -8,14 +17,26 @@ import { StudioApi } from '../../core/studio-api';
 export class ClassroomsApi {
   private readonly api = inject(StudioApi);
 
-  list() { return this.api.request<ClassroomSummary[]>('/classes'); }
+  list() {
+    return this.api.request<ClassroomSummary[]>('/classes');
+  }
 
-  detail(id: string) { return this.api.request<ClassroomDetail>('/classes/' + encodeURIComponent(id)); }
+  detail(id: string) {
+    return this.api.request<ClassroomDetail>('/classes/' + encodeURIComponent(id));
+  }
 
   watchLibrary(classId: Signal<string | undefined>) {
-    const library = resource({ params: classId, loader: ({ params }) => this.api.request<ClassLibrary>('/classes/' + params + '/library') });
-    effect(onCleanup => {
-      if (library.isLoading() || !library.hasValue() || !library.value().materials.some(item => item.status === 'extracting' || item.status === 'indexing')) return;
+    const library = resource({
+      params: classId,
+      loader: ({ params }) => this.api.request<ClassLibrary>('/classes/' + params + '/library'),
+    });
+    effect((onCleanup) => {
+      if (
+        library.isLoading() ||
+        !library.hasValue() ||
+        !library.value().materials.some((item) => item.status === 'extracting' || item.status === 'indexing')
+      )
+        return;
       const timer = setTimeout(() => library.reload(), 1500);
       onCleanup(() => clearTimeout(timer));
     });
@@ -24,12 +45,16 @@ export class ClassroomsApi {
 
   saveTopic(classId: string, title: string, id?: string) {
     return this.api.request<ClassTopic>('/classes/' + classId + '/topics' + (id ? '/' + id : ''), {
-      method: id ? 'PATCH' : 'POST', body: { title },
+      method: id ? 'PATCH' : 'POST',
+      body: { title },
     });
   }
 
   moveTopic(classId: string, id: string, direction: 'up' | 'down') {
-    return this.api.request<ClassTopic[]>('/classes/' + classId + '/topics/' + id + '/move', { method: 'POST', body: { direction } });
+    return this.api.request<ClassTopic[]>('/classes/' + classId + '/topics/' + id + '/move', {
+      method: 'POST',
+      body: { direction },
+    });
   }
 
   uploadMaterial(classId: string, file: File, input: ClassMaterialInput) {
@@ -41,12 +66,16 @@ export class ClassroomsApi {
   }
 
   saveMaterial(classId: string, id: string, input: ClassMaterialInput) {
-    return this.api.request<LibraryMaterial>('/classes/' + classId + '/library/materials/' + id, { method: 'PATCH', body: input });
+    return this.api.request<LibraryMaterial>('/classes/' + classId + '/library/materials/' + id, {
+      method: 'PATCH',
+      body: input,
+    });
   }
 
   saveClass(input: ClassroomInput, id?: string) {
     return this.api.request<Classroom>(id ? '/classes/' + id : '/classes', {
-      method: id ? 'PATCH' : 'POST', body: input,
+      method: id ? 'PATCH' : 'POST',
+      body: input,
     });
   }
 
@@ -57,7 +86,8 @@ export class ClassroomsApi {
   saveLesson(classId: string, input: LessonInput, id?: string) {
     const collection = '/classes/' + classId + '/lessons';
     return this.api.request<Lesson>(id ? collection + '/' + id : collection, {
-      method: id ? 'PATCH' : 'POST', body: input,
+      method: id ? 'PATCH' : 'POST',
+      body: input,
     });
   }
 }

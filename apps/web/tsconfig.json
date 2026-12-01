@@ -8,9 +8,6 @@
     "resolveJsonModule": true,
     "allowSyntheticDefaultImports": true
   },
-  "angularCompilerOptions": {
-    "strictTemplates": true,
-    "strictInjectionParameters": true
-  },
+  "angularCompilerOptions": { "strictTemplates": true, "strictInjectionParameters": true },
   "include": ["src/**/*.ts"]
 }

@@ -48,10 +48,9 @@ export const lessonSchema = z.strictObject({
 });
 export type LessonInput = z.infer<typeof lessonSchema>;
 
-export const documentContextInputSchema = z.strictObject({
-  classId: z.uuid().nullable(),
-  lessonId: z.uuid().nullable(),
-}).refine(value => !value.lessonId || value.classId, 'Choose a class for the lesson.');
+export const documentContextInputSchema = z
+  .strictObject({ classId: z.uuid().nullable(), lessonId: z.uuid().nullable() })
+  .refine((value) => !value.lessonId || value.classId, 'Choose a class for the lesson.');
 export type DocumentContextInput = z.infer<typeof documentContextInputSchema>;
 
 export interface DocumentContext {

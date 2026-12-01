@@ -25,11 +25,13 @@ export class ClassLibraryPanel {
   private readonly api = inject(ClassroomsApi);
   protected readonly ui = ui;
   protected readonly library = this.api.watchLibrary(this.classId);
-  protected readonly topics = computed(() => this.library.hasValue() ? this.library.value().topics : []);
-  protected readonly materials = computed(() => this.library.hasValue() ? this.library.value().materials : []);
+  protected readonly topics = computed(() => (this.library.hasValue() ? this.library.value().topics : []));
+  protected readonly materials = computed(() => (this.library.hasValue() ? this.library.value().materials : []));
   protected readonly visibleMaterials = computed(() => {
     const topic = this.filter();
-    return this.materials().filter(item => !topic || (topic === 'untagged' ? !item.topicIds.length : item.topicIds.includes(topic)));
+    return this.materials().filter(
+      (item) => !topic || (topic === 'untagged' ? !item.topicIds.length : item.topicIds.includes(topic)),
+    );
   });
   protected readonly busy = signal(false);
   protected readonly filter = signal('');
@@ -41,9 +43,13 @@ export class ClassLibraryPanel {
   protected topicTitle = '';
   protected uploadTopic = '';
 
-  protected canUpload() { return this.pending().every(item => !!item.name.trim()); }
+  protected canUpload() {
+    return this.pending().every((item) => !!item.name.trim());
+  }
 
-  protected skipFile(item: PendingFile) { this.pending.update(files => files.filter(file => file !== item)); }
+  protected skipFile(item: PendingFile) {
+    this.pending.update((files) => files.filter((file) => file !== item));
+  }
 
   protected readonly topicHeading = {
     add: $localize`:@@topicAdd:Add topic`,
@@ -54,10 +60,13 @@ export class ClassLibraryPanel {
     this.error.set('');
     this.feedback.set('');
     this.uploadTopic = '';
-    this.pending.set(Array.from(files ?? [], file => ({
-      file, name: (file.name.replace(/\.[^.]+$/, '').trim() || file.name).slice(0, 220),
-      topicIds: this.filter() && this.filter() !== 'untagged' ? [this.filter()] : [],
-    })));
+    this.pending.set(
+      Array.from(files ?? [], (file) => ({
+        file,
+        name: (file.name.replace(/\.[^.]+$/, '').trim() || file.name).slice(0, 220),
+        topicIds: this.filter() && this.filter() !== 'untagged' ? [this.filter()] : [],
+      })),
+    );
   }
 
   protected editTopic(topic: ClassTopic = { id: '', title: '' }) {
@@ -79,7 +88,7 @@ export class ClassLibraryPanel {
   }
 
   protected toggleTopic(item: ClassMaterialInput, id: string, checked: boolean) {
-    item.topicIds = checked ? [...item.topicIds, id] : item.topicIds.filter(value => value !== id);
+    item.topicIds = checked ? [...item.topicIds, id] : item.topicIds.filter((value) => value !== id);
   }
 
   protected saveTopic(topic: ClassTopic) {
@@ -102,7 +111,7 @@ export class ClassLibraryPanel {
   protected async moveTopic(topic: ClassTopic, direction: 'up' | 'down') {
     await this.run(async () => {
       const topics = await this.api.moveTopic(this.classId(), topic.id, direction);
-      if (this.library.hasValue()) this.library.update(data => ({ ...data, topics }));
+      if (this.library.hasValue()) this.library.update((data) => ({ ...data, topics }));
       this.library.reload();
     });
   }
@@ -118,11 +127,14 @@ export class ClassLibraryPanel {
   protected upload() {
     return this.run(async () => {
       const files = this.pending();
-      if (files.some(item => !item.name.trim())) return;
+      if (files.some((item) => !item.name.trim())) return;
       const remaining: PendingFile[] = [];
       for (const item of files) {
-        try { await this.api.uploadMaterial(this.classId(), item.file, item); }
-        catch (error) { remaining.push({ ...item, error: this.message(error) }); }
+        try {
+          await this.api.uploadMaterial(this.classId(), item.file, item);
+        } catch (error) {
+          remaining.push({ ...item, error: this.message(error) });
+        }
       }
       this.pending.set(remaining);
       if (remaining.length < files.length) {
@@ -132,16 +144,24 @@ export class ClassLibraryPanel {
     });
   }
 
-  protected count(topic: string) { return this.materials().filter(item => item.topicIds.includes(topic)).length; }
+  protected count(topic: string) {
+    return this.materials().filter((item) => item.topicIds.includes(topic)).length;
+  }
 
-  protected message(error: unknown) { return error instanceof Error ? error.message : $localize`:@@ui_83a6fd7b7878:Please try again.`; }
+  protected message(error: unknown) {
+    return error instanceof Error ? error.message : $localize`:@@ui_83a6fd7b7878:Please try again.`;
+  }
 
   private async run(work: () => Promise<void>) {
     if (this.busy()) return;
     this.busy.set(true);
     this.error.set('');
-    try { await work(); }
-    catch (error) { this.error.set(this.message(error)); }
-    finally { this.busy.set(false); }
+    try {
+      await work();
+    } catch (error) {
+      this.error.set(this.message(error));
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

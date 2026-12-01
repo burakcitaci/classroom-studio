@@ -24,18 +24,30 @@ export class VersionHistory {
   protected renaming?: Revision;
   protected nameDraft = '';
   protected savingName = false;
-  protected editName(version: Revision) { this.renaming = version; this.nameDraft = version.name ?? ''; }
+  protected editName(version: Revision) {
+    this.renaming = version;
+    this.nameDraft = version.name ?? '';
+  }
   protected async saveName() {
     if (!this.renaming || this.savingName) return;
     this.savingName = true;
-    try { if (await this.vm.renameVersion(this.renaming, this.nameDraft)) this.renaming = undefined; }
-    finally { this.savingName = false; }
+    try {
+      if (await this.vm.renameVersion(this.renaming, this.nameDraft)) this.renaming = undefined;
+    } finally {
+      this.savingName = false;
+    }
   }
   protected readonly copy = designCopy;
-  protected compare(version: Revision) { this.vm.compareLeft = version.id; this.vm.compareRight = 'working'; this.vm.selectTab('compare'); }
+  protected compare(version: Revision) {
+    this.vm.compareLeft = version.id;
+    this.vm.compareRight = 'working';
+    this.vm.selectTab('compare');
+  }
   private readonly workspace = inject(WorkspaceStore);
 
-  protected get vm() { return this.workspace.view; }
+  protected get vm() {
+    return this.workspace.view;
+  }
   protected readonly points = totalPoints;
   protected readonly evidenceFor = evidenceFor;
   protected readonly time = formatTimestamp;

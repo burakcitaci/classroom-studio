@@ -1,17 +1,41 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { documentContextInputSchema, kinds, selectionSchema, settingsSchema, sourceLimit, updateSchema, uuid } from '../../../../libs/contracts/src/index.ts';
+import {
+  documentContextInputSchema,
+  kinds,
+  selectionSchema,
+  settingsSchema,
+  sourceLimit,
+  updateSchema,
+  uuid,
+} from '../../../../libs/contracts/src/index.ts';
 import { check, editSchema } from '../http/validation.ts';
 import { StudioStore } from '../persistence/studio-store.ts';
 import { DocumentsService } from './documents.service.ts';
 
 const createSchema = z.strictObject({
-  kind: z.enum(kinds), settings: settingsSchema.optional(), context: documentContextInputSchema.optional(),
-  selection: z.strictObject({ topics: z.union([z.literal('all'), z.array(uuid)]), materials: z.array(selectionSchema).max(sourceLimit)
-    .refine(items => new Set(items.map(item => item.id)).size === items.length, 'Choose each material only once.') }).optional(),
+  kind: z.enum(kinds),
+  settings: settingsSchema.optional(),
+  context: documentContextInputSchema.optional(),
+  selection: z
+    .strictObject({
+      topics: z.union([z.literal('all'), z.array(uuid)]),
+      materials: z
+        .array(selectionSchema)
+        .max(sourceLimit)
+        .refine(
+          (items) => new Set(items.map((item) => item.id)).size === items.length,
+          'Choose each material only once.',
+        ),
+    })
+    .optional(),
 });
 const fileSchema = z.strictObject({ edit: editSchema, context: documentContextInputSchema });
-const commitSchema = z.strictObject({ edit: editSchema, kind: z.enum(['Teacher', 'Ready']), acceptWarnings: z.boolean().default(false) });
+const commitSchema = z.strictObject({
+  edit: editSchema,
+  kind: z.enum(['Teacher', 'Ready']),
+  acceptWarnings: z.boolean().default(false),
+});
 const duplicateSchema = fileSchema.extend({ version: uuid.optional() });
 const searchSchema = z.strictObject({
   query: z.string().trim().max(240).default(''),
@@ -25,25 +49,40 @@ const renameSchema = z.strictObject({ name: z.string().trim().max(120), nameEdit
 
 @Controller('documents')
 export class DocumentsController {
-  constructor(private readonly store: StudioStore, private readonly documents: DocumentsService) {}
+  constructor(
+    private readonly store: StudioStore,
+    private readonly documents: DocumentsService,
+  ) {}
 
   @Get()
-  list() { return this.store.list(); }
+  list() {
+    return this.store.list();
+  }
 
   @Get('search')
-  search(@Query() query: unknown) { return this.store.searchDocuments(check(searchSchema, query)); }
+  search(@Query() query: unknown) {
+    return this.store.searchDocuments(check(searchSchema, query));
+  }
 
   @Post()
-  create(@Body() body: unknown) { return this.documents.create(check(createSchema, body)); }
+  create(@Body() body: unknown) {
+    return this.documents.create(check(createSchema, body));
+  }
 
   @Get(':id')
-  document(@Param('id') id: string) { return this.store.document(id); }
+  document(@Param('id') id: string) {
+    return this.store.document(id);
+  }
 
   @Get(':id/activity')
-  activity(@Param('id') id: string) { return this.store.activity(id); }
+  activity(@Param('id') id: string) {
+    return this.store.activity(id);
+  }
 
   @Patch(':id')
-  save(@Param('id') id: string, @Body() body: unknown) { return this.store.save(id, check(updateSchema, body)); }
+  save(@Param('id') id: string, @Body() body: unknown) {
+    return this.store.save(id, check(updateSchema, body));
+  }
 
   @Patch(':id/location')
   updateLocation(@Param('id') id: string, @Body() body: unknown) {
@@ -58,7 +97,9 @@ export class DocumentsController {
   }
 
   @Get(':id/versions')
-  versions(@Param('id') id: string) { return this.store.snapshots(id); }
+  versions(@Param('id') id: string) {
+    return this.store.snapshots(id);
+  }
 
   @Post(':id/versions')
   commit(@Param('id') id: string, @Body() body: unknown) {
