@@ -95,34 +95,15 @@ test('startup reports an occupied API port and exits without leaving its databas
 test('API exits after its launcher is forcibly terminated and the same port can be reused repeatedly', async () => {
   const orphanClient = apiClient('http://127.0.0.1:4373');
   for (let attempt = 0; attempt < 3; attempt++) {
-    const launcherCommand =
-      process.platform === 'win32'
-        ? [
-            'powershell.exe',
-            [
-              '-NoProfile',
-              '-NonInteractive',
-              '-Command',
-              `
-          $studioChild = Start-Process -FilePath $env:STUDIO_TEST_NODE -ArgumentList 'dist/api/apps/api/src/main.js' -WindowStyle Hidden -PassThru
-          Write-Output ('API_PID=' + $studioChild.Id)
-          Wait-Process -Id $studioChild.Id
-        `,
-            ],
-          ]
-        : [
-            process.execPath,
-            [
-              '--input-type=module',
-              '-e',
-              `
+    const launcherScript = `
       import { spawn } from 'node:child_process';
-      const api = spawn(process.execPath, ['dist/api/apps/api/src/main.js'], { stdio: ['ignore', 'inherit', 'inherit'] });
+      const api = spawn(process.execPath, ['dist/api/apps/api/src/main.js'], {
+        stdio: ['ignore', 'inherit', 'inherit'],
+        windowsHide: true,
+      });
       console.log('API_PID=' + api.pid);
-    `,
-            ],
-          ];
-    const launcher = spawn(...launcherCommand, {
+    `;
+    const launcher = spawn(process.execPath, ['--input-type=module', '-e', launcherScript], {
       env: {
         ...process.env,
         ...database.env,
@@ -130,7 +111,6 @@ test('API exits after its launcher is forcibly terminated and the same port can 
         STUDIO_PORT: '4373',
         STUDIO_DATA: folder,
         NODE_ENV: 'test',
-        STUDIO_TEST_NODE: process.execPath,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,

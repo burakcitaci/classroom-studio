@@ -1,132 +1,185 @@
 # Classroom Studio
 
-Classroom Studio is a local workspace for preparing exams, quizzes, worksheets, practice tests and custom assessments. It starts in **Demo mode**, with a deterministic template generator and source matching. Ollama mode uses a local language model and Qdrant retrieval.
+Classroom Studio helps teachers turn lesson materials into editable worksheets, quizzes, and exams. Create a class, organize files by topic, select the material you want to use, and review the draft before sharing it with students.
 
-## Run on Windows
+You can try the workflow in **Demo mode** with the built-in sample exam. Switch to **Ollama mode** when you want a language model running on your own computer to write the draft.
 
-Use Node.js 26 LTS and Corepack. Node.js 24.15 or later on the 24 LTS line also satisfies the workspace engines. If Corepack is missing, install it once with `npm.cmd install --global corepack@0.36.0`, then run `corepack.cmd enable` to expose the Yarn shim. PowerShell can use the `.cmd` shims without changing execution policy.
+- [Get started](#get-started)
+- [Create a worksheet](#create-a-worksheet)
+- [Run Studio with Ollama](#run-studio-with-ollama)
+- [How the model and API work](#how-the-model-and-api-work)
+- [Optional draft review](#optional-draft-review)
+- [Where your work is stored](#where-your-work-is-stored)
+- [Developer guide](#developer-guide)
 
-```powershell
-docker compose up -d --wait postgres qdrant
-yarn.cmd install --immutable
-yarn.cmd build
-yarn.cmd start
+## Get started
+
+You need Docker with Compose, Node.js, and Yarn. The repo pins the versions in [`.node-version`](.node-version) and [`package.json`](package.json). If Yarn is unavailable, install Corepack and enable its Yarn shim.
+
+```bash
+npm install --global corepack@0.36.0
+corepack enable
 ```
 
-Open [Classroom Studio](http://127.0.0.1:4300). For Angular live reload, run `yarn.cmd dev` and open [the dev server](http://127.0.0.1:4200). Restart the dev command after changes to the API. On macOS and Linux, use `yarn` in place of `yarn.cmd`.
+Open Bash in the repo with Docker running. On Windows, use Git Bash. These commands start **Demo mode** on a fresh checkout.
 
-The API runs in the foreground and exits if its launching process disappears, including when a Windows terminal or runner is forcibly closed. This prevents an orphaned API from keeping port 4300 occupied on the next start. An `EADDRINUSE` startup error means another process still owns the configured port; stop that instance before starting another one.
-
-The workspace pins Nx and @nx/angular 24.0.5, Angular 22.2.5 with Angular Build 22.2.6, NestJS 12.4.2, Tailwind 4.3.5, TypeScript 6.0.3 and Yarn 4.18.1. TypeScript 6.0 is the newest line supported by Angular 22. Nx runs the Angular build and dev server through @nx/angular, and builds the NestJS API with tsc. The @nx/nest 24.0.5 generator supports NestJS 10 and 11. The API uses NestJS 12 directly. [Nx compatibility](https://nx.dev/docs/kb/angular-nx-version-matrix), [Angular compatibility](https://angular.dev/reference/versions), [Node LTS release](https://nodejs.org/en/blog/release/v26.13.0).
-
-## PostgreSQL
-
-Docker Compose runs PostgreSQL 18 at 127.0.0.1:5433 and stores the database in the classroom_database Docker volume. Configure the API connection with DATABASE_URL in .env. The defaults in .env.example match the local Compose service.
-
-PostgreSQL is the source of truth for classes, lessons, documents, source text, revisions and generation jobs. The API applies ordered SQL migrations from apps/api/migrations at startup. Original uploaded files are stored in .studio/uploads; Qdrant holds a rebuildable search index derived from PostgreSQL.
-
-Start PostgreSQL before running the API or test suites. Tests create and remove their own PostgreSQL schemas. Docker Compose shutdown preserves the database volume.
-
-## Back up or move a workspace
-
-Build Studio, then run the backup command with the API stopped and PostgreSQL running. It writes a portable directory with a manifest and original uploads. Choose a directory that does not exist yet.
-
-```powershell
-yarn.cmd backup create ./classroom-backup
-yarn.cmd backup inspect ./classroom-backup
-yarn.cmd backup restore ./classroom-backup classroom_restored ./.studio-restored
+```bash
+docker compose up -d --wait postgres
+yarn install --immutable
+yarn build
+yarn start
 ```
 
-Inspect verifies the original uploads and shows the record counts before import. Restore requires a new PostgreSQL schema and a new data directory, and checks that the build uses the backup's migrations. Set `STUDIO_DATABASE_SCHEMA=classroom_restored` and `STUDIO_DATA=./.studio-restored` in .env to open the restored workspace. Ollama retrieval rebuilds missing Qdrant vectors from the restored chunks.
+Open [Classroom Studio](http://127.0.0.1:4300) and choose **Classes → Try a sample exam**.
 
-## Interface language
+| Mode | What writes the draft | Services |
+| --- | --- | --- |
+| **Demo** | Built-in templates and a small sample question bank. Use this to try planning, editing, and exporting. | PostgreSQL |
+| **Ollama** | A local text model. Studio can look up relevant passages from your files to support its draft. | PostgreSQL, Ollama, and Qdrant for file search |
 
-Choose **English** or **Deutsch** in the top bar. Studio starts with your browser language and remembers your choice on this browser. Switching languages saves the current document and reloads the same page. Close an open planning form or add pasted notes before switching. New unfiled documents and classes default to the current interface language; changing the interface never changes an existing document's output language or teacher-written content.
+## Create a worksheet
 
-The interface uses Angular's native `i18n` attributes and `$localize` messages, with `loadTranslations` called before application modules load. Both languages run from the same production build and the same development server. Dates and numbers follow the selected locale. Language preference is stored in the browser; classroom and document records remain in PostgreSQL.
+For a Grade 5 geography worksheet on *Wetter und Klima*, use the steps below. Enable Ollama when you want the model to write the worksheet from your materials.
 
-Run `yarn.cmd i18n:extract` to regenerate `apps/web/src/locale/messages.extracted.json`. Update the English and German simple JSON catalogs in that directory when adding messages. `yarn.cmd i18n:check` extracts again and verifies that both catalogs contain every message and preserve interpolation placeholders. CI runs the same check. [Angular internationalization](https://angular.dev/guide/i18n), [runtime translations](https://angular.dev/api/localize/loadTranslations).
+1. In **Classes** (**Klassen**), create a geography class and set its grade and default document language.
+2. Open **Topics** (**Themen**) and add *Wetter und Klima*. In **Materials** (**Materialien**), select your PDFs, give each file a title, and assign it to the topic. A file can belong to several topics. Studio also accepts DOCX and UTF-8 TXT files. Run OCR on image-only PDFs before uploading. The limit is 10 MB per file and 16 sources per document.
+3. Create a reusable type such as *Übungsblatt* under **Document types**. Give it guidance for the format, such as a short warm-up, two application tasks, and a separate answer key. Studio saves a copy of that guidance with each document.
+4. Back in the class, choose **Create document** (**Dokument erstellen**). Pick the type, select one or more topics or **All topics in this class**, and check the content sources you want Studio to use. You can also pick a past exam as a **Format reference** to guide the layout and task style. Use **Documents** to find and reopen your saved work.
+5. In **Plan**, give Studio an instruction for this document. For example, “Create a 25-minute worksheet for Grade 5. Ask students to distinguish weather from climate and explain two weather elements using the selected materials.” Save the plan and generate a draft.
+6. In **Editor**, review the questions, answers, points, and cited excerpts. Edit the draft, preview the student copy, and mark it as ready when you’re satisfied. **Export** offers Word files and print views for students or teachers. The teacher copy includes answers and scoring guidance.
 
-## Plan a class
+**History** lets you compare, export, or restore earlier versions. **Generation audit** shows which model ran, which excerpts it received, and any warnings. The interface and document output can each be set to English or German.
 
-Classes is the start page. Create a class with its subject, grade, description, school year, and default document language. Add dated or unscheduled lessons with learning goals. Open a lesson and choose **Create document** to reuse its topic and goals in the assessment brief.
+## Run Studio with Ollama
 
-From **Classes**, choose **Create class** to plan lessons or **Create document** to start an assessment. The **Documents** library uses the same creation form. You can leave an assessment unfiled or choose its class and lesson during creation. When you create a document from a class or lesson, Studio fills in that location. To move a document later, open **Document actions → Organize**. Archive completed classes from **Class details** and find them again under **Archived**.
+Install Ollama on the computer running the Studio backend and make sure Ollama is running. Two model downloads serve different purposes. `qwen3:8b` writes text. `nomic-embed-text` turns passages into lists of numbers so Studio can look up passages with similar meaning. If you already have suitable local models, check them with `ollama list` and use their names in `.env`. [Ollama setup and API overview](https://docs.ollama.com/api/introduction)
 
-## Try an exam
-
-1. Choose **Create document** and pick a type, or use **Try a sample exam** to load the bundled biology brief and two sources.
-2. In **Plan**, choose **Edit plan**, enter a brief and optionally set the language, duration, question mix and total points under **More options**. Choose **Save plan** to persist the changes, **Save plan and generate** to start drafting, or **Cancel** to restore the previous plan. New empty plans start in edit mode. Save or cancel plan edits before generating or leaving the view. The interface, generated assessments and export labels support English and German. Choose the interface language in the top bar; the document output language is a separate setting.
-3. Upload PDF, DOCX or UTF-8 TXT files, or paste notes. Select the sources to use and label each one by purpose. Expand **Preview extracted text** to inspect what Studio read. Scanned PDFs require OCR before upload. Archive an unused source to free a slot while preserving its historical excerpts. In a filed document, **Save to class materials** makes a ready source reusable in other documents in the same class.
-4. Choose **How should AI use your materials?** Format samples guide structure in Ollama mode. Off uses the brief and selected notes. Basic searches selected content uploads for passages with similar meaning. Advanced combines that ranking with keyword retrieval and removes near duplicates. Graph also follows nearby passages and shared terms. Indexed content uploads default to Basic. Pasted notes are direct context.
-5. Generate, then open **Editor**. Review warnings and supporting excerpts, edit prompts, points, answers and scoring, and reorder questions. For a replacement, choose **Regenerate question**, then preview and apply it. **Save version** creates an immutable snapshot. **Preview**, immediately before **Mark as ready**, saves edits and opens the student print view without creating a version. **Mark as ready** records a reviewed version.
-6. Use **History** to preview, export, duplicate or restore older versions. Restore checkpoints the outgoing draft and offers Undo. Use **Duplicate document** to make an editable copy in another class or lesson. **Compare** shows stable-question changes and source settings side by side. **Generation audit** includes failures, timing, configured model, prompt version, parameters, usage when available and the actual excerpts used.
-7. With Ollama and retrieval enabled, a past exam selected as content supplies extracted facts with source quotes. The drafting model receives those facts and format hints, and the completed draft is checked for copied questions. Use **Export** in the document header for student or teacher Word files and A4 print views. The export dialog identifies the working draft or saved version and highlights the default audience. The print view has a **Print / save as PDF** button. Keep teacher-only information in the designated answer, scoring and private-note fields.
-
-The synthetic [format sample](fixtures/sample-exam.txt) and [teaching materials](fixtures/teaching-notes.txt) are available for manual upload. Demo mode uses a small bilingual question bank for ecosystems and general templates for other topics. Its scoring guidance and source matching are illustrative.
-
-## Enable Ollama
-
-If Ollama is already running, Classroom Studio connects to it at http://127.0.0.1:11434. Run the pull commands only for models missing from ollama list.
-
-```powershell
-Copy-Item .env.example .env
+```bash
+if [ ! -e .env ]; then
+  cp .env.example .env
+fi
 docker compose up -d --wait postgres qdrant
 ollama pull qwen3:8b
 ollama pull nomic-embed-text
 ```
 
-Set `STUDIO_PROVIDER=ollama` in `.env`, then run `yarn.cmd start`. Open an assessment and choose its **Ollama model** before generating. The selection is saved with the document, and each generation attempt records the model it used. Adjust `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_EMBED_MODEL` and `QDRANT_URL` as needed. The bundled Qdrant service binds to `127.0.0.1:6335`. The API is bound to `127.0.0.1:4300`. Run one API process for the configured database. Qdrant can be rebuilt from saved PostgreSQL chunks when a document is retrieved. Use **Retry indexing** after fixing a failed embedding or Qdrant connection.
+Set these values in `.env`. Use the base address for `OLLAMA_URL` because Studio appends the API paths when it makes requests.
 
-## Review generated drafts
-
-With two distinct local Ollama text models installed, open **Plan** and select **Local source review** under **Draft review**. The drafting model writes the assessment and the second model checks it against retrieved excerpts. If material is missing, the audit records that the source check was skipped.
-
-To try a Gemini connection for the current server session, open **External models → Connect Gemini** in Plan, enter a model ID and API key, then connect. Studio checks that the model is accessible before offering it for review. This connection lives in server memory until restart. Environment configuration provides the connection at startup.
-
-For an optional Gemini second opinion, set `GEMINI_API_KEY` and `GEMINI_MODEL` to a Gemini model ID that supports structured output in the API server’s environment, then restart Studio. Choose **Local + Gemini** and confirm the data disclosure for that run. The API sends Google a projection of the plan and draft. Original files, retrieved excerpts and private notes stay local. Use synthetic materials while evaluating the feature. See the [Gemini API terms](https://ai.google.dev/gemini-api/terms) before offering cloud review to teachers.
-
-Findings can trigger one revision by the drafting model. Studio validates the result and keeps the original valid draft if revision fails. **Generation audit** records each reviewer, its findings and duration, and whether a revision was saved. To compare reviewers, try the same brief with standard generation, local review, and the Gemini second opinion.
-
-## Architecture
-
-- `apps/web/src/app/features` groups the standalone Angular screens for documents, assessments, sources, generation and versions. Templates sit beside their components. Shared styles and feature layouts are grouped in `apps/web/src/styles.css`. The interface uses Spartan UI’s Angular button and dialog primitives with local styling. Spartan Sonner displays success, error and generation progress toasts. Save-conflict toasts retain actions to keep edits or load the latest draft. The workspace store coordinates autosave and background progress, and `app/core/studio-api.ts` handles HTTP.
-- `apps/api/src` contains NestJS feature modules for classes and lessons, documents, sources, generation and exports. Controllers handle HTTP and delegate to services and persistence. Nest injects the Ollama or demo provider and the vector index. Ordered SQL migrations run at startup. `.studio` holds original uploads. PostgreSQL holds classes, lessons, documents, revisions, jobs and source text. The connection pool uses a single connection per transaction.
-- `libs/contracts` defines the shared schemas for settings, drafts, questions, citations and revision tokens.
-- Generation queues one inference at a time. The document and idempotency key identify an attempt. PostgreSQL records stage, timing and evidence. Startup requeues interrupted retrieval and records interrupted inference as failed. Successful generation commits the audit and AI version atomically. A revision check preserves a working draft saved while inference was running.
-- PostgreSQL stores authoritative source text. Qdrant stores vectors keyed by chunk ID. Retrieval filters by both document and explicitly selected source IDs and checks returned IDs against the PostgreSQL corpus. Advanced uses BM25 and reciprocal rank fusion. Graph starts from hybrid anchors, visits up to 40 nodes at one or two hops, and records the path. The runtime source graph is distinct from the repository’s Graphify map.
-- Uploads are capped at 16 sources per document and 10 MB per file. File extraction runs in a bounded child process, with limits of 40 PDF pages and 64,000 extracted characters. Uploads enter the model prompt as reference data. Prompt bodies and source text stay out of application logs. Assessment validation checks point totals, fresh prompts, answer/scoring fields and citation references before saving.
-- Exports are built from an explicit student or teacher projection. Student documents get instructions, question prompts, points and response space. Teacher copies include the answer key, scoring guidance, citations and review notes.
-
-The approach adapts Product Intelligence Hub’s source selection, durable job records, evidence snapshots and review workflow. [Reference README](https://github.com/burakcitaci/product-intelligence/blob/13be710/README.md), [generation and retrieval](https://github.com/burakcitaci/product-intelligence/blob/13be710/docs/architecture/generation-and-rag.md), [generation jobs](https://github.com/burakcitaci/product-intelligence/blob/13be710/docs/architecture/generation-jobs.md).
-
-### Where to start in the backend
-
-- **API routes.** `main.ts` starts NestJS and mounts the feature modules under `/api`. For example, document routes validate requests and delegate class, topic and material selection to the document service. [API entry point](apps/api/src/main.ts) · [Document routes](apps/api/src/documents/documents.controller.ts) · [Document workflow](apps/api/src/documents/documents.service.ts)
-- **Draft attempts.** The generation service owns the job stages and saves the result. Source preparation gathers the evidence and format references for each attempt. [Job workflow](apps/api/src/generation/generation.service.ts) · [Source preparation](apps/api/src/generation/generation-sources.ts)
-- **Assessment rules.** Draft instructions describe how to use the teacher’s plan and documents. The task plan defines question slots for structured exams. The output schema and validation check the model response before Studio saves it. [Draft instructions](apps/api/src/generation/assessment/assessment-draft-request.ts) · [Task planning](apps/api/src/generation/assessment/assessment-task-plan.ts) · [Output schema](apps/api/src/generation/assessment/assessment-output-schema.ts) · [Draft validation](apps/api/src/generation/assessment/assessment-validation.ts)
-- **Model calls.** The Ollama generator coordinates drafting, reviewing and revising. The Ollama client owns HTTP requests, response parsing and retrying an interrupted completion. [Ollama generator](apps/api/src/providers/ollama-generator.ts) · [Ollama client](apps/api/src/providers/ollama-client.ts)
-
-Backend and shared TypeScript files import relative source files with `.ts`. TypeScript’s `rewriteRelativeImportExtensions` option emits those imports as `.js` so Node can load the compiled ES modules from `dist/api`. Runtime paths to compiled files, such as the file extraction worker and test imports, use `.js` directly.
-
-## Verification
-
-```powershell
-yarn.cmd lint
-yarn.cmd build
-yarn.cmd test
-yarn.cmd test:browser
-yarn.cmd test:live
+```dotenv
+STUDIO_PROVIDER=ollama
+OLLAMA_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen3:8b
+OLLAMA_EMBED_MODEL=nomic-embed-text
+QDRANT_URL=http://127.0.0.1:6335
 ```
 
-On Windows the browser suite uses installed Microsoft Edge. Linux CI installs Playwright Chromium. The browser suite uses an isolated PostgreSQL schema and the production Angular build. The optional live smoke requires Ollama and Qdrant to be running. It uses a temporary PostgreSQL schema and adds test vectors to the Classroom Studio collection.
+Stop the running Studio process and start it again with `yarn start` so it reads the new settings. In the document’s **Plan**, open the **Ollama model** picker and choose a text model. Studio uses `OLLAMA_MODEL` as its default and saves the document’s selection for future drafts. Ollama’s local API accepts requests without an API key. [Environment template](.env.example) · [Ollama local API](https://docs.ollama.com/api/introduction)
 
-## Repository graph
+### If you get stuck
 
-Open [the Graphify report](graphify-out/GRAPH_REPORT.md) or [the interactive map](graphify-out/graph.html). Use `graphify query "How does a generation become a version?"` from this directory to explore the graph. Use `graphify update .` after changing code.
+| What you see | What to check |
+| --- | --- |
+| Studio cannot start | Start the PostgreSQL service. If port 4300 is occupied, stop the other Studio process. |
+| The model picker is empty | Check that Ollama is running at `OLLAMA_URL`, run `ollama list`, and refresh the picker. |
+| A file fails to index | Check that Qdrant is running and that `OLLAMA_EMBED_MODEL` names a downloaded embedding model. Back in Studio, choose **Retry indexing** for the file. |
+| The extracted text is empty | Open the source preview. For scanned PDFs, upload a copy with selectable text after OCR. |
 
-### Reusable document types
+## How the model and API work
 
-Use **Manage document types** in Documents or Brief & Sources to save a name, reusable guidance and an output audience. For example, start with **Erwartungshorizont**, keep the instructions about model answers and marking criteria, then enter only the topic and special requirements in each document's Plan. Save the Plan before generating.
+The browser calls the **Studio API** at `127.0.0.1:4300`. The Studio backend then calls **Ollama** at `127.0.0.1:11434` by default. Ollama loads the requested model and returns the result to Studio.
 
-Types are stored in PostgreSQL. Selecting a type saves its guidance with the document; editing or archiving the reusable type does not change existing documents. Teacher types use the selected reference tasks to produce solutions and marking criteria, and Preview opens the teacher copy. Student types continue to require fresh questions. Ollama combines the saved guidance with the brief and selected sources; Demo mode produces sample content.
+```mermaid
+flowchart LR
+    Browser["Browser · Classroom Studio"] <--> Studio["Studio backend · port 4300"]
+    Studio <--> Ollama["Ollama · text and embedding models"]
+    Studio <--> Qdrant["Qdrant · passage search"]
+    Studio <--> Postgres["PostgreSQL · saved work"]
+    Studio -.->|Optional cloud review| Gemini["Google Gemini"]
+```
+
+| What Studio asks for | Request Studio sends to Ollama |
+| --- | --- |
+| List models that the server knows about | `GET /api/tags` |
+| Check whether a model can generate text | `POST /api/show` for model details. Studio offers local completion models in its picker. |
+| Represent source passages and a search query as numbers | `POST /api/embed` with the embedding model and text. Qdrant uses the resulting vectors to find relevant passages. |
+| Write, review, or revise a draft | `POST /api/chat` with the chosen text model, instructions, and a JSON schema that describes the expected response. |
+
+[Ollama chat API](https://docs.ollama.com/api/chat) · [Ollama embeddings API](https://docs.ollama.com/api/embed) · [Studio’s Ollama client](apps/api/src/providers/ollama-client.ts) · [Studio’s search adapter](apps/api/src/providers/qdrant-index.ts)
+
+Use these commands to check the two model lists.
+
+```bash
+# Ask Ollama which models it has.
+curl --fail --show-error --silent --write-out '\n' http://127.0.0.1:11434/api/tags
+
+# Ask Studio which models are eligible for its picker.
+curl --fail --show-error --silent --write-out '\n' http://127.0.0.1:4300/api/models
+```
+
+### From uploaded file to editable draft
+
+1. **Read the files.** Studio extracts text from uploads, splits it into short passages, and saves the text in PostgreSQL. **Preview extracted text** shows what Studio read.
+2. **Find relevant passages.** Studio searches the selected content files using the plan and topic. **Basic** looks for similar meaning, **Advanced** also checks keywords, and **Graph** can follow related terms and nearby passages. **Off** uses the brief and selected notes. This approach is often called retrieval-augmented generation, or **RAG**.
+3. **Request a draft.** Studio sends the model the plan, saved document-type guidance, selected excerpts, and applicable format hints. The model returns structured questions, answers, points, scoring guidance, and references to the supplied excerpts.
+4. **Validate and save.** Studio checks the response, including question fields, points, and whether citations refer to supplied material. You review the result in the editor and can inspect the evidence under **Generation audit**.
+
+A past exam used as a format reference can guide structure. With Ollama and file search enabled, Studio can also extract supported facts from a past exam selected as content and check student drafts for copied tasks. A teacher-facing document type such as *Erwartungshorizont* can use the original reference tasks to produce an answer key.
+
+## Optional draft review
+
+Standard drafting uses one Ollama text model. You can also choose these options under **Draft review** in **Plan**.
+
+- **Local source review** uses a second, distinct Ollama text model to check the draft against the excerpts. When there are no excerpts to check, Studio records the review as skipped.
+- **Local + Gemini** adds a cloud review for alignment with the plan, clarity, and scoring. Connect through **External models → Connect Gemini** for the current server session, or set both `GEMINI_API_KEY` and `GEMINI_MODEL` in the backend environment. Studio asks you to confirm before sending the review for that generation.
+
+For Gemini review, Studio sends Google the plan text, language, grade, total points, and draft content including questions, answers, and rubrics. Original files, retrieved excerpts, citations, and private teacher notes stay out of that request. The draft itself can contain details from the source material. Gemini returns feedback. If findings call for a revision, the drafting model can revise once, and Studio keeps the original valid draft if the revision fails validation. [Gemini review client](apps/api/src/providers/gemini-client.ts) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+
+## Where your work is stored
+
+- **PostgreSQL** stores classes, topics, documents, extracted text, versions, and generation jobs. The bundled database listens on `127.0.0.1:5433` and persists in a Docker volume. Use `DATABASE_URL` to configure the connection.
+- **`.studio/uploads`** holds original uploaded files by default. `STUDIO_DATA` changes the data directory.
+- **Qdrant** stores the search index for Ollama mode. Studio can rebuild that index using the saved passages in PostgreSQL.
+
+### Back up or move a workspace
+
+Build Studio, stop its API process, and leave PostgreSQL running. Choose a new backup directory.
+
+```bash
+yarn backup create ./classroom-backup
+yarn backup inspect ./classroom-backup
+yarn backup restore ./classroom-backup classroom_restored ./.studio-restored
+```
+
+The backup includes database records and original uploads. Restore into a new PostgreSQL schema and a new data directory using a build with the same migrations. After restore, set `STUDIO_DATABASE_SCHEMA=classroom_restored` and `STUDIO_DATA=./.studio-restored` in `.env` to open the restored workspace.
+
+## Developer guide
+
+For Angular live reload, run `yarn dev` and open [the dev server](http://127.0.0.1:4200). It forwards `/api` requests to Studio on port 4300. Restart the dev command after backend changes. The API applies ordered SQL migrations on startup. [Dev proxy](apps/web/proxy.json) · [Database migrations](apps/api/migrations)
+
+| To understand… | Start here |
+| --- | --- |
+| The screens, navigation, and requests to Studio | [Angular features](apps/web/src/app/features) and the [browser API client](apps/web/src/app/core/studio-api.ts) |
+| The API routes and document creation workflow | [API entry point](apps/api/src/main.ts), [document routes](apps/api/src/documents/documents.controller.ts), and [document service](apps/api/src/documents/documents.service.ts) |
+| How a generation job becomes a saved draft | [Generation service](apps/api/src/generation/generation.service.ts) and [source preparation](apps/api/src/generation/generation-sources.ts) |
+| What the model receives and how Studio checks its response | [Draft request](apps/api/src/generation/assessment/assessment-draft-request.ts), [task plan](apps/api/src/generation/assessment/assessment-task-plan.ts), and [assessment validation](apps/api/src/generation/assessment/assessment-validation.ts) |
+| The contracts shared by the browser and API | [Shared schemas](libs/contracts/src/index.ts) |
+
+The backend uses Node ES modules. TypeScript’s `rewriteRelativeImportExtensions` option turns relative `.ts` imports into `.js` paths in the compiled API. Scripts and workers that load compiled files use `.js` paths directly. [TypeScript configuration](tsconfig.base.json)
+
+### Checks and translations
+
+```bash
+yarn lint
+yarn build
+yarn test
+yarn test:browser
+yarn i18n:check
+```
+
+Start PostgreSQL before running the tests. The browser suite uses the production web build and an isolated PostgreSQL schema. It uses installed Microsoft Edge on Windows and Playwright Chromium in Linux CI. The optional `yarn test:live` smoke test also needs Ollama and Qdrant. It uses a temporary PostgreSQL schema and adds test vectors to Qdrant.
+
+Use `yarn i18n:extract` when adding UI messages. Update the English and German catalogs under [`apps/web/src/locale`](apps/web/src/locale) and run `yarn i18n:check` to verify message IDs and placeholders.
+
+The checked-in [Graphify report](graphify-out/GRAPH_REPORT.md) and [interactive map](graphify-out/graph.html) give a snapshot of the code relationships. The bundled [sample exam](fixtures/sample-exam.txt) and [teaching notes](fixtures/teaching-notes.txt) can also be uploaded manually.
+
+Studio’s generation and retrieval design draws on [Product Intelligence Hub’s generation workflow](https://github.com/burakcitaci/product-intelligence/blob/13be710/docs/architecture/generation-and-rag.md).
