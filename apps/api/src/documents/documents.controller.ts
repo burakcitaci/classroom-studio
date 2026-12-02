@@ -8,10 +8,10 @@ import {
   sourceLimit,
   updateSchema,
   uuid,
-} from '../../../../libs/contracts/src/index.ts';
-import { check, editSchema } from '../http/validation.ts';
-import { StudioStore } from '../persistence/studio-store.ts';
-import { DocumentsService } from './documents.service.ts';
+} from '../../../../libs/contracts/src/index';
+import { check, editSchema } from '../http/validation';
+import { StudioStore } from '../persistence/studio-store';
+import { DocumentsService } from './documents.service';
 
 const createSchema = z.strictObject({
   kind: z.enum(kinds),

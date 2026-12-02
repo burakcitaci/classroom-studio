@@ -12,12 +12,12 @@ import {
 } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { StudioConfig } from './config/studio-config.ts';
-import type { Generator } from './generation/generation-provider.ts';
-import { canReviewWithGemini } from './providers/gemini-client.ts';
-import { ProviderError } from './providers/provider-request.ts';
-import { check } from './http/validation.ts';
-import { GENERATOR } from './providers/providers.module.ts';
+import { StudioConfig } from './config/studio-config';
+import type { Generator } from './generation/generation-provider';
+import { canReviewWithGemini } from './providers/gemini-client';
+import { ProviderError } from './providers/provider-request';
+import { check } from './http/validation';
+import { GENERATOR } from './providers/providers.module';
 
 const sampleSchema = z.enum(['notes', 'exam']);
 const geminiSetup = z.strictObject({

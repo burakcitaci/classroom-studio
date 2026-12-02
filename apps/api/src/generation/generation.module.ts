@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
-import { StudioConfigModule } from '../config/studio-config.module.ts';
-import { PersistenceModule } from '../persistence/persistence.module.ts';
-import { ProvidersModule } from '../providers/providers.module.ts';
-import { GenerationController } from './generation.controller.ts';
-import { GenerationService } from './generation.service.ts';
+import { StudioConfigModule } from '../config/studio-config.module';
+import { PersistenceModule } from '../persistence/persistence.module';
+import { ProvidersModule } from '../providers/providers.module';
+import { GenerationController } from './generation.controller';
+import { GenerationService } from './generation.service';
 
 @Module({
   imports: [StudioConfigModule, PersistenceModule, ProvidersModule],

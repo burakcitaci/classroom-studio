@@ -14,18 +14,18 @@ import {
   type Job,
   type Question,
   type ReviewPass,
-} from '../../../../libs/contracts/src/index.ts';
-import { modelAssessmentSchema } from './assessment/assessment-output-schema.ts';
-import { validateAssessment } from './assessment/assessment-validation.ts';
-import { generationParameters, PROMPT_VERSION } from './generation-defaults.ts';
-import type { GenerationContext, Generator } from './generation-provider.ts';
-import { prepareGenerationSources } from './generation-sources.ts';
-import { ProviderError } from '../providers/provider-request.ts';
-import type { VectorIndex } from '../sources/retrieval.ts';
-import { decode, encode, now, StudioStore, type JobRow } from '../persistence/studio-store.ts';
-import { StudioConfig } from '../config/studio-config.ts';
-import { GENERATOR, VECTOR_INDEX } from '../providers/providers.module.ts';
-import { reviewWithGemini } from '../providers/gemini-client.ts';
+} from '../../../../libs/contracts/src/index';
+import { modelAssessmentSchema } from './assessment/assessment-output-schema';
+import { validateAssessment } from './assessment/assessment-validation';
+import { generationParameters, PROMPT_VERSION } from './generation-defaults';
+import type { GenerationContext, Generator } from './generation-provider';
+import { prepareGenerationSources } from './generation-sources';
+import { ProviderError } from '../providers/provider-request';
+import type { VectorIndex } from '../sources/retrieval';
+import { decode, encode, now, StudioStore, type JobRow } from '../persistence/studio-store';
+import { StudioConfig } from '../config/studio-config';
+import { GENERATOR, VECTOR_INDEX } from '../providers/providers.module';
+import { reviewWithGemini } from '../providers/gemini-client';
 
 interface Input {
   settings: Generation;

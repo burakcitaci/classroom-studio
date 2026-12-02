@@ -1,4 +1,4 @@
-import { terms } from '../../sources/retrieval.ts';
+import { terms } from '../../sources/retrieval';
 
 const examHeading =
   /\b(?:klassenarbeit|klausur|(?:sample|past|mock|practice)\s+(?:assessment|exam|test)|exam(?:ination)?\s+paper)\b/i;

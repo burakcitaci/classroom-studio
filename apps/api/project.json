@@ -7,7 +7,7 @@
     "build": {
       "executor": "nx:run-commands",
       "outputs": ["{workspaceRoot}/dist/api"],
-      "options": { "command": "tsc -p apps/api/tsconfig.json" }
+      "options": { "command": "node apps/api/build.mjs" }
     },
     "serve": {
       "dependsOn": ["build"],

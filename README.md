@@ -164,7 +164,7 @@ For Angular live reload, run `yarn dev` and open [the dev server](http://127.0.0
 | What the model receives and how Studio checks its response | [Draft request](apps/api/src/generation/assessment/assessment-draft-request.ts), [task plan](apps/api/src/generation/assessment/assessment-task-plan.ts), and [assessment validation](apps/api/src/generation/assessment/assessment-validation.ts) |
 | The contracts shared by the browser and API | [Shared schemas](libs/contracts/src/index.ts) |
 
-The backend uses Node ES modules. TypeScript’s `rewriteRelativeImportExtensions` option turns relative `.ts` imports into `.js` paths in the compiled API. Scripts and workers that load compiled files use `.js` paths directly. [TypeScript configuration](tsconfig.base.json)
+Source files use extensionless relative imports. The API build adds the explicit `.js` paths that Node needs when it runs the compiled ES modules. Scripts and workers that load compiled files use `.js` paths directly. [API build](apps/api/build.mjs)
 
 ### Checks and translations
 

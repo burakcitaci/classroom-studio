@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { assessmentSchema, type Assessment } from '../../../../../libs/contracts/src/index.ts';
-import { ProviderError } from '../../providers/provider-request.ts';
-import type { GenerationContext } from '../generation-provider.ts';
-import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema.ts';
-import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements.ts';
-import { comparable, examQuestionCheck } from './exam-reference.ts';
+import { assessmentSchema, type Assessment } from '../../../../../libs/contracts/src/index';
+import { ProviderError } from '../../providers/provider-request';
+import type { GenerationContext } from '../generation-provider';
+import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
+import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
+import { comparable, examQuestionCheck } from './exam-reference';
 
 // Check explicit subject labels. Terms inside tasks may legitimately cross subjects.
 const subjectLabels = [

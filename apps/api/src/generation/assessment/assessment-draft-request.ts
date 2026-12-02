@@ -1,7 +1,7 @@
-import type { GenerationContext } from '../generation-provider.ts';
-import { assessmentRequirements, atlasPlaceholder } from './assessment-requirements.ts';
-import { abiturTaskSlots, assessmentMarkPlan, markedTaskSlots } from './assessment-task-plan.ts';
-import { referenceMapDistances } from './exam-reference.ts';
+import type { GenerationContext } from '../generation-provider';
+import { assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
+import { abiturTaskSlots, assessmentMarkPlan, markedTaskSlots } from './assessment-task-plan';
+import { referenceMapDistances } from './exam-reference';
 
 export const assessmentDraftInstructions = [
   // Output shape, student-facing instructions and scoring.

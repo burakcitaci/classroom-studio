@@ -21,7 +21,7 @@ import {
   type Source,
   type StudioDocument,
   type Working,
-} from '../../../../libs/contracts/src/index.ts';
+} from '../../../../libs/contracts/src/index';
 
 export const now = () => new Date().toISOString();
 export const encode = (value: unknown) => JSON.stringify(value);

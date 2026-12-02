@@ -11,8 +11,8 @@ import {
   TabStopType,
   TextRun,
 } from 'docx';
-import type { Assessment, Settings } from '../../../../libs/contracts/src/index.ts';
-import { normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index.ts';
+import type { Assessment, Settings } from '../../../../libs/contracts/src/index';
+import { normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index';
 
 type Copy = 'student' | 'teacher';
 

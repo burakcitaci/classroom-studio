@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { reviewOutputSchema, type Brief } from '../../../../libs/contracts/src/index.ts';
-import type { ModelAssessment } from '../generation/assessment/assessment-output-schema.ts';
-import { ProviderError } from './provider-request.ts';
+import { reviewOutputSchema, type Brief } from '../../../../libs/contracts/src/index';
+import type { ModelAssessment } from '../generation/assessment/assessment-output-schema';
+import { ProviderError } from './provider-request';
 
 const responseSchema = z.object({
   candidates: z

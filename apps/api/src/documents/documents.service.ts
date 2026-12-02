@@ -6,10 +6,10 @@ import {
   type ClassDocumentSelection,
   type DocumentContextInput,
   type Settings,
-} from '../../../../libs/contracts/src/index.ts';
-import { ClassroomsService } from '../classrooms/classrooms.service.ts';
-import { StudioStore } from '../persistence/studio-store.ts';
-import { SourcesService } from '../sources/sources.service.ts';
+} from '../../../../libs/contracts/src/index';
+import { ClassroomsService } from '../classrooms/classrooms.service';
+import { StudioStore } from '../persistence/studio-store';
+import { SourcesService } from '../sources/sources.service';
 
 interface CreateDocumentInput {
   kind: Brief['kind'];

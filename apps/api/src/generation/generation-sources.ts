@@ -1,9 +1,9 @@
-import type { Job } from '../../../../libs/contracts/src/index.ts';
-import type { StudioStore } from '../persistence/studio-store.ts';
-import { ProviderError } from '../providers/provider-request.ts';
-import { retrieve, type VectorIndex } from '../sources/retrieval.ts';
-import { factPassages, isExamReference } from './assessment/exam-reference.ts';
-import type { FactPassage, GenerationContext } from './generation-provider.ts';
+import type { Job } from '../../../../libs/contracts/src/index';
+import type { StudioStore } from '../persistence/studio-store';
+import { ProviderError } from '../providers/provider-request';
+import { retrieve, type VectorIndex } from '../sources/retrieval';
+import { factPassages, isExamReference } from './assessment/exam-reference';
+import type { FactPassage, GenerationContext } from './generation-provider';
 
 interface SourceRequest extends Pick<GenerationContext, 'settings' | 'existing'> {
   documentId: string;

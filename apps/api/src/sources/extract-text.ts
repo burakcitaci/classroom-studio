@@ -4,7 +4,7 @@ import { fromBuffer, type Entry, type ZipFile } from 'yauzl';
 export const MAX_UPLOAD = 10 * 1024 * 1024;
 export const MAX_TEXT = 64_000;
 export const MAX_CHUNKS = 80;
-export { sourceLimit as MAX_SOURCES } from '../../../../libs/contracts/src/index.ts';
+export { sourceLimit as MAX_SOURCES } from '../../../../libs/contracts/src/index';
 
 export function normalize(text: string) {
   return text

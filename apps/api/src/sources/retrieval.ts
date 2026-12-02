@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
-import type { Evidence, Settings } from '../../../../libs/contracts/src/index.ts';
-import type { Chunk, SourceRow } from '../persistence/studio-store.ts';
-import { assessmentRequirements } from '../generation/assessment/assessment-requirements.ts';
+import type { Evidence, Settings } from '../../../../libs/contracts/src/index';
+import type { Chunk, SourceRow } from '../persistence/studio-store';
+import { assessmentRequirements } from '../generation/assessment/assessment-requirements';
 
 export interface Hit {
   id: string;

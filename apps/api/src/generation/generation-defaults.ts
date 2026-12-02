@@ -1,5 +1,5 @@
-import type { Generation } from '../../../../libs/contracts/src/index.ts';
-import { assessmentRequirements } from './assessment/assessment-requirements.ts';
+import type { Generation } from '../../../../libs/contracts/src/index';
+import { assessmentRequirements } from './assessment/assessment-requirements';
 
 export const PROMPT_VERSION = 'assessment-v9';
 export const defaultSampling = { temperature: 0.2, seed: 42, numPredict: 5500 };

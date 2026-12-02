@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { documentTypeSnapshotSchema, type DocumentTypeSnapshot } from './document-types.ts';
-export * from './document-types.ts';
-import type { DocumentContext } from './classrooms.ts';
+import { documentTypeSnapshotSchema, type DocumentTypeSnapshot } from './document-types';
+export * from './document-types';
+import type { DocumentContext } from './classrooms';
 
-export * from './classrooms.ts';
+export * from './classrooms';
 
 export const kinds = ['Exam', 'Quiz', 'Worksheet', 'Practice Test', 'Custom'] as const;
 export const modes = ['Off', 'Basic', 'Advanced', 'Graph'] as const;

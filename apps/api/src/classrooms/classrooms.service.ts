@@ -10,9 +10,9 @@ import type {
   Lesson,
   LessonInput,
   Settings,
-} from '../../../../libs/contracts/src/index.ts';
-import { uuid, documentKind } from '../../../../libs/contracts/src/index.ts';
-import { now, StudioStore } from '../persistence/studio-store.ts';
+} from '../../../../libs/contracts/src/index';
+import { uuid, documentKind } from '../../../../libs/contracts/src/index';
+import { now, StudioStore } from '../persistence/studio-store';
 
 interface ClassroomRow extends Omit<Classroom, 'archived' | 'schoolYear'> {
   archived: number;

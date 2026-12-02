@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { Hit, VectorIndex } from '../sources/retrieval.ts';
-import type { Chunk } from '../persistence/studio-store.ts';
-import { localRequest, ProviderError } from './provider-request.ts';
+import type { Hit, VectorIndex } from '../sources/retrieval';
+import type { Chunk } from '../persistence/studio-store';
+import { localRequest, ProviderError } from './provider-request';
 
 const embeddingResponse = z.object({ embeddings: z.array(z.array(z.number()).min(1).max(8192)) });
 const hitsResponse = z.object({

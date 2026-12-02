@@ -1,7 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { uuid, type DocumentType, type DocumentTypeInput } from '../../../../libs/contracts/src/index.ts';
-import { StudioStore, now } from '../persistence/studio-store.ts';
+import { uuid, type DocumentType, type DocumentTypeInput } from '../../../../libs/contracts/src/index';
+import { StudioStore, now } from '../persistence/studio-store';
 
 type Row = Omit<DocumentType, 'archived'> & { archived: number };
 const view = (row: Row): DocumentType => ({ ...row, archived: Boolean(row.archived) });

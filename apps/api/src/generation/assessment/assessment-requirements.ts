@@ -1,4 +1,4 @@
-import type { Brief } from '../../../../../libs/contracts/src/index.ts';
+import type { Brief } from '../../../../../libs/contracts/src/index';
 
 export const afbAreas = [
   { level: 'I', label: 'AFB I: Reproduktion', heading: /\bAFB\s*I\b|reproduktion|grundwissen|recall/i, operator: /./s },

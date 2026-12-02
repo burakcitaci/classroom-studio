@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { questionBodySchema } from '../../../../../libs/contracts/src/index.ts';
+import { questionBodySchema } from '../../../../../libs/contracts/src/index';
 
 const modelQuestion = questionBodySchema.extend({ citations: z.array(z.number().int().positive()).max(8) });
 export const modelAssessmentSchema = z.strictObject({

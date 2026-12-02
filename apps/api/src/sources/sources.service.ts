@@ -11,16 +11,16 @@ import {
   type ClassMaterial,
   type ClassMaterialInput,
   type LibraryMaterial,
-} from '../../../../libs/contracts/src/index.ts';
+} from '../../../../libs/contracts/src/index';
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { unlinkSync, writeFileSync } from 'node:fs';
 import { fork } from 'node:child_process';
-import { MAX_SOURCES, MAX_UPLOAD, normalize, splitText } from './extract-text.ts';
-import type { VectorIndex } from './retrieval.ts';
-import { encode, now, StudioStore, type SourceRow } from '../persistence/studio-store.ts';
-import { ProviderError } from '../providers/provider-request.ts';
-import { VECTOR_INDEX } from '../providers/providers.module.ts';
+import { MAX_SOURCES, MAX_UPLOAD, normalize, splitText } from './extract-text';
+import type { VectorIndex } from './retrieval';
+import { encode, now, StudioStore, type SourceRow } from '../persistence/studio-store';
+import { ProviderError } from '../providers/provider-request';
+import { VECTOR_INDEX } from '../providers/providers.module';
 
 type Extracted = { text: string; chunks: string[] };
 const extensions = new Set(['.pdf', '.docx', '.txt']);

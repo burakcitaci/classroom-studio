@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { StudioConfigModule } from '../config/studio-config.module.ts';
-import { StudioConfig } from '../config/studio-config.ts';
-import { DemoGenerator } from '../generation/assessment/demo-generator.ts';
-import { DemoIndex } from '../sources/retrieval.ts';
-import { OllamaGenerator } from './ollama-generator.ts';
-import { QdrantIndex } from './qdrant-index.ts';
+import { StudioConfigModule } from '../config/studio-config.module';
+import { StudioConfig } from '../config/studio-config';
+import { DemoGenerator } from '../generation/assessment/demo-generator';
+import { DemoIndex } from '../sources/retrieval';
+import { OllamaGenerator } from './ollama-generator';
+import { QdrantIndex } from './qdrant-index';
 
 export const VECTOR_INDEX = Symbol('VectorIndex');
 export const GENERATOR = Symbol('Generator');

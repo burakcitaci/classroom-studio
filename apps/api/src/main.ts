@@ -3,10 +3,10 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { AppModule } from './app.module.ts';
-import { StudioConfig } from './config/studio-config.ts';
-import { localOnly } from './http/local-only.middleware.ts';
-import { watchParentProcess } from './parent-process.ts';
+import { AppModule } from './app.module';
+import { StudioConfig } from './config/studio-config';
+import { localOnly } from './http/local-only.middleware';
+import { watchParentProcess } from './parent-process';
 
 async function bootstrap() {
   watchParentProcess();

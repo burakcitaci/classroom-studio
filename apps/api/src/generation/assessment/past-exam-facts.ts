@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import type { Evidence } from '../../../../../libs/contracts/src/index.ts';
-import type { FactPassage } from '../generation-provider.ts';
-import { comparable } from './exam-reference.ts';
+import type { Evidence } from '../../../../../libs/contracts/src/index';
+import type { FactPassage } from '../generation-provider';
+import { comparable } from './exam-reference';
 
 export const pastExamFactSchema = z.strictObject({
   facts: z

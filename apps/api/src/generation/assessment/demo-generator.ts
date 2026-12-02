@@ -1,5 +1,5 @@
-import type { GenerationContext, Generator } from '../generation-provider.ts';
-import type { ModelAssessment, ModelQuestion } from './assessment-output-schema.ts';
+import type { GenerationContext, Generator } from '../generation-provider';
+import type { ModelAssessment, ModelQuestion } from './assessment-output-schema';
 
 const ecosystem = {
   en: [

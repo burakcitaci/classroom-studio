@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { defaultSampling } from '../generation/generation-defaults.ts';
-import { localRequest, ProviderError, ProviderHttpError } from './provider-request.ts';
+import { defaultSampling } from '../generation/generation-defaults';
+import { localRequest, ProviderError, ProviderHttpError } from './provider-request';
 
 const installedModels = z.object({ models: z.array(z.object({ name: z.string().min(1).max(240) })) });
 const modelInfo = z.object({ capabilities: z.array(z.string()).default([]), remote_host: z.string().optional() });

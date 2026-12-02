@@ -1,13 +1,13 @@
 import { Module } from '@nestjs/common';
-import { DocumentTypesModule } from './document-types/document-types.module.ts';
-import { ClassroomsModule } from './classrooms/classrooms.module.ts';
-import { StudioConfigModule } from './config/studio-config.module.ts';
-import { DocumentsModule } from './documents/documents.module.ts';
-import { ExportsModule } from './exports/exports.module.ts';
-import { GenerationModule } from './generation/generation.module.ts';
-import { ProvidersModule } from './providers/providers.module.ts';
-import { SourcesModule } from './sources/sources.module.ts';
-import { StudioController } from './studio.controller.ts';
+import { DocumentTypesModule } from './document-types/document-types.module';
+import { ClassroomsModule } from './classrooms/classrooms.module';
+import { StudioConfigModule } from './config/studio-config.module';
+import { DocumentsModule } from './documents/documents.module';
+import { ExportsModule } from './exports/exports.module';
+import { GenerationModule } from './generation/generation.module';
+import { ProvidersModule } from './providers/providers.module';
+import { SourcesModule } from './sources/sources.module';
+import { StudioController } from './studio.controller';
 
 @Module({
   imports: [

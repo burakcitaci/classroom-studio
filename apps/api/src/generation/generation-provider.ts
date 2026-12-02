@@ -1,5 +1,5 @@
-import type { Evidence, Generation, Job, Question, ReviewFinding } from '../../../../libs/contracts/src/index.ts';
-import type { ModelAssessment } from './assessment/assessment-output-schema.ts';
+import type { Evidence, Generation, Job, Question, ReviewFinding } from '../../../../libs/contracts/src/index';
+import type { ModelAssessment } from './assessment/assessment-output-schema';
 
 export type FactPassage = Pick<Evidence, 'sourceId' | 'name' | 'ordinal' | 'text'>;
 export interface Generator {

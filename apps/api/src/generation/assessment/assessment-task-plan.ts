@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import type { Brief } from '../../../../../libs/contracts/src/index.ts';
-import { modelAssessmentSchema } from './assessment-output-schema.ts';
-import { afbAreas, assessmentRequirements, requestedTaskCount } from './assessment-requirements.ts';
+import type { Brief } from '../../../../../libs/contracts/src/index';
+import { modelAssessmentSchema } from './assessment-output-schema';
+import { afbAreas, assessmentRequirements, requestedTaskCount } from './assessment-requirements';
 
 const areas = afbAreas.map((area) => area.level);
 const section = modelAssessmentSchema.shape.sections.element;
