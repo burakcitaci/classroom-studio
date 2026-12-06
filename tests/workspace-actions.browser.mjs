@@ -70,6 +70,47 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   expect(latest.draft.title).toBe('My retained geography draft');
 });
 
+test('navigation waits for the latest edit while autosave is in flight', async ({ page }) => {
+  const doc = await (await page.request.post('/api/documents', { data: { kind: 'Worksheet' } })).json();
+  const path = '/api/documents/' + doc.id;
+  const draft = {
+    title: 'Working worksheet',
+    instructions: '',
+    teacherNotes: '',
+    warnings: [],
+    evidence: [],
+    sections: [{ id: crypto.randomUUID(), title: 'Questions', instructions: '', questions: [] }],
+  };
+  expect((await page.request.patch(path, { data: { edit: doc.edit, settings: doc.settings, draft } })).ok()).toBe(true);
+  await page.goto('/?document=' + doc.id + '&view=editor&lang=en');
+
+  const firstSave = Promise.withResolvers();
+  const releaseFirstSave = Promise.withResolvers();
+  const saves = [];
+  await page.route('**' + path, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.continue();
+    saves.push(route.request().postDataJSON().draft.title);
+    if (saves.length === 1) {
+      firstSave.resolve();
+      await releaseFirstSave.promise;
+    }
+    return route.continue();
+  });
+  try {
+    const title = page.getByLabel('Document title');
+    await title.fill('First edit');
+    await firstSave.promise;
+    await title.fill('Latest edit');
+    await page.getByRole('button', { name: 'Classes', exact: true }).first().click();
+  } finally {
+    releaseFirstSave.resolve();
+  }
+
+  await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
+  expect(saves).toEqual(['First edit', 'Latest edit']);
+  expect((await (await page.request.get(path)).json()).draft.title).toBe('Latest edit');
+});
+
 test('readiness links to the missing field and undo restore recovers unsnapshotted edits', async ({ page }) => {
   const doc = await (await page.request.post('/api/documents', { data: { kind: 'Worksheet' } })).json();
   const path = '/api/documents/' + doc.id;

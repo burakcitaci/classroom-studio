@@ -1,4 +1,5 @@
 import { DocumentTypesStore } from '../document-types/document-types.store';
+import { WorkspaceAutosave } from './workspace-autosave';
 import { designCopy } from '../../shared/studio-ui';
 import { Notifications } from '../../core/notifications';
 import { interfaceLocale } from '../../core/i18n/locale';
@@ -174,9 +175,11 @@ export class WorkspaceStore implements OnDestroy {
   compareRight = 'working';
   readonly showTeacher = signal(true);
   readonly noteDraft = { open: false, title: $localize`:@@ui_894779e6804f:Teaching notes`, text: '' };
-  private timer?: ReturnType<typeof setTimeout>;
+  private readonly autosave = new WorkspaceAutosave(
+    () => this.dirty && this.doc !== undefined,
+    () => this.saveWorkingCopy(),
+  );
   private poller?: ReturnType<typeof setInterval>;
-  private savePromise?: Promise<boolean>;
   private refreshing = false;
   private lastRefresh = 0;
   private generationEpoch = 0;
@@ -319,7 +322,7 @@ export class WorkspaceStore implements OnDestroy {
 
   ngOnDestroy() {
     this.notifications.dismiss('generation-progress');
-    clearTimeout(this.timer);
+    this.autosave.cancelScheduled();
     clearInterval(this.poller);
     window.removeEventListener('popstate', this.pop);
     window.removeEventListener('beforeunload', this.unload);
@@ -641,7 +644,7 @@ export class WorkspaceStore implements OnDestroy {
     if (!this.doc || this.busy || this.planEditing) return;
     const id = this.doc.id;
     if (!(await this.flush()) || this.doc?.id !== id || this.planEditing) return;
-    clearTimeout(this.timer);
+    this.autosave.cancelScheduled();
     this.planOriginal = structuredClone(this.settings.brief);
     this.publish();
   }
@@ -708,11 +711,8 @@ export class WorkspaceStore implements OnDestroy {
 
   change() {
     this.dirty = true;
-    clearTimeout(this.timer);
-    if (!this.planEditing)
-      this.timer = setTimeout(() => {
-        void this.flush();
-      }, 550);
+    if (this.planEditing) this.autosave.cancelScheduled();
+    else this.autosave.schedule(() => this.flush());
     this.publish();
   }
 
@@ -727,37 +727,28 @@ export class WorkspaceStore implements OnDestroy {
       this.fail($localize`:@@planSaveBeforeLeaving:Save or cancel your plan changes before leaving.`);
       return false;
     }
-    clearTimeout(this.timer);
-    if (this.savePromise) {
-      if (!(await this.savePromise)) return false;
-    }
-    if (!this.dirty || !this.doc) return true;
+    return this.autosave.flush();
+  }
+
+  private async saveWorkingCopy(): Promise<boolean> {
+    if (!this.doc) return true;
     if (this.conflict) return false;
     const id = this.doc.id;
     const payload = { edit: this.doc.edit, settings: this.settings, draft: this.draft };
     const sent = JSON.stringify(payload);
-    this.savePromise = (async () => {
-      try {
-        const next = await this.api.request<StudioDocument>('/documents/' + id, { method: 'PATCH', body: payload });
-        if (this.doc?.id !== id) return true;
-        this.doc = next;
-        this.dirty =
-          sent !== JSON.stringify(payload) ||
-          JSON.stringify(payload.settings) !== JSON.stringify(this.settings) ||
-          JSON.stringify(payload.draft) !== JSON.stringify(this.draft);
-        return true;
-      } catch (error) {
-        this.conflict = error instanceof ApiError && error.status === 409;
-        this.fail(error);
-        return false;
-      } finally {
-        this.savePromise = undefined;
-        this.publish();
-      }
-    })();
-    const saved = await this.savePromise;
-    if (saved && this.dirty) return this.flush();
-    return saved;
+    try {
+      const next = await this.api.request<StudioDocument>('/documents/' + id, { method: 'PATCH', body: payload });
+      if (this.doc?.id !== id) return true;
+      this.doc = next;
+      this.dirty = sent !== JSON.stringify({ edit: payload.edit, settings: this.settings, draft: this.draft });
+      return true;
+    } catch (error) {
+      this.conflict = error instanceof ApiError && error.status === 409;
+      this.fail(error);
+      return false;
+    } finally {
+      this.publish();
+    }
   }
 
   async resolveConflict(keep: boolean) {
@@ -802,7 +793,7 @@ export class WorkspaceStore implements OnDestroy {
           );
         });
       const newerDraft =
-        !this.dirty && !this.savePromise && !this.planEditing && activity.edit > (this.doc?.edit ?? -1);
+        !this.dirty && !this.autosave.saving && !this.planEditing && activity.edit > (this.doc?.edit ?? -1);
       const doc = differs || newerDraft ? await this.api.request<StudioDocument>(path) : undefined;
       const { jobs } = activity;
       // A poll started before the generation response may omit the new job.
@@ -816,7 +807,7 @@ export class WorkspaceStore implements OnDestroy {
             item.status === 'ready' && !this.doc?.sources.some((old) => old.id === item.id && old.status === 'ready'),
         );
         this.doc.sources = doc.sources;
-        if (!this.dirty && !this.savePromise && !this.planEditing && doc.edit > this.doc.edit) this.apply(doc);
+        if (!this.dirty && !this.autosave.saving && !this.planEditing && doc.edit > this.doc.edit) this.apply(doc);
         if (becameReady) this.syncMode();
       }
       if (

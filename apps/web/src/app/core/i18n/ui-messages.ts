@@ -169,7 +169,6 @@ const labels: Record<string, string> = {
   'No documents filed here yet.': $localize`:@@ui_d8077325a6ee:No documents filed here yet.`,
   'Opening classes…': $localize`:@@ui_ecc16576ff1b:Opening classes…`,
   'Try again': $localize`:@@ui_042c862e4467:Try again`,
-  'Plan lessons and keep your assessments with the class that uses them.': $localize`:@@ui_a12c4169fb5a:Plan lessons and keep your assessments with the class that uses them.`,
   'Create class': $localize`:@@ui_184f5c77d91d:Create class`,
   'No classes yet': $localize`:@@ui_4367c3c082b5:No classes yet`,
   'Create a class to keep its lessons, learning goals, and documents together.': $localize`:@@ui_98caa965f0e1:Create a class to keep its lessons, learning goals, and documents together.`,

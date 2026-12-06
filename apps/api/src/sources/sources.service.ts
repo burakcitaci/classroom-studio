@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
   type OnApplicationBootstrap,
+  type OnModuleDestroy,
 } from '@nestjs/common';
 import {
   uuid,
@@ -18,6 +19,7 @@ import { unlinkSync, writeFileSync } from 'node:fs';
 import { fork } from 'node:child_process';
 import { MAX_SOURCES, MAX_UPLOAD, normalize, splitText } from './extract-text';
 import type { VectorIndex } from './retrieval';
+import { BackgroundQueue } from '../persistence/background-queue';
 import { encode, now, StudioStore, type SourceRow } from '../persistence/studio-store';
 import { ProviderError } from '../providers/provider-request';
 import { VECTOR_INDEX } from '../providers/providers.module';
@@ -57,15 +59,19 @@ function extractFile(path: string, extension: string): Promise<Extracted> {
 }
 
 @Injectable()
-export class SourcesService implements OnApplicationBootstrap {
-  private busy = false;
+export class SourcesService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly queue = new BackgroundQueue('Source processing', () => this.processNext());
   constructor(
     private readonly store: StudioStore,
     @Inject(VECTOR_INDEX) private readonly index: VectorIndex,
   ) {}
 
   onApplicationBootstrap() {
-    void this.drain();
+    this.queue.wake();
+  }
+
+  onModuleDestroy() {
+    this.queue.stop();
   }
 
   async addFile(doc: string, file: Express.Multer.File | undefined) {
@@ -116,7 +122,7 @@ export class SourcesService implements OnApplicationBootstrap {
       if (written) unlinkSync(this.store.file(id));
       throw error;
     }
-    void this.drain();
+    this.queue.wake();
     return id;
   }
 
@@ -166,56 +172,57 @@ export class SourcesService implements OnApplicationBootstrap {
         'Only failed indexing can be retried. For extraction errors, upload a readable copy.',
       );
     }
-    void this.drain();
+    this.queue.wake();
     return this.get(doc, id);
   }
 
-  async drain() {
-    if (this.busy) return;
-    this.busy = true;
-    try {
-      for (let source = await this.next(); source; source = await this.next()) {
-        if (source.status === 'extracting') {
-          try {
-            const result = await extractFile(this.store.file(source.id), source.file_ext!);
-            await this.store.transaction(async () => {
-              await this.storeText(source!.id, result);
-              await this.store.run("UPDATE sources SET status = 'indexing' WHERE id = $1", source!.id);
-            });
-          } catch (error) {
-            const message = error instanceof Error ? error.message : 'Upload a fresh copy of this file.';
-            await this.store.run("UPDATE sources SET status = 'error', error = $1 WHERE id = $2", message, source.id);
-            continue;
-          }
-        }
-        try {
-          if (source.doc_id) await this.index.prepare(source.doc_id, source.id, await this.store.chunks(source.id));
-          await this.store.run(
-            "UPDATE sources SET status = 'ready', error = NULL, retryable = 0 WHERE id = $1",
-            source.id,
-          );
-        } catch (error) {
-          const message =
-            error instanceof ProviderError
-              ? error.message
-              : 'The index could not be built. Check Ollama and Qdrant, then retry.';
-          await this.store.run(
-            "UPDATE sources SET status = 'error', error = $1, retryable = 1 WHERE id = $2",
-            message,
-            source.id,
-          );
-        }
-      }
-    } finally {
-      this.busy = false;
-      if (await this.next()) void this.drain();
-    }
-  }
-
-  private async next() {
-    return this.store.one<SourceRow>(
+  private async processNext(): Promise<boolean> {
+    const source = await this.store.one<SourceRow>(
       "SELECT * FROM sources WHERE status IN ('extracting', 'indexing') ORDER BY position LIMIT 1",
     );
+    if (!source) return false;
+    if (source.status === 'extracting') {
+      await this.extract(source);
+      return true;
+    }
+    await this.indexSource(source);
+    return true;
+  }
+
+  private async extract(source: SourceRow) {
+    let result: Extracted;
+    try {
+      result = await extractFile(this.store.file(source.id), source.file_ext!);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Upload a fresh copy of this file.';
+      await this.store.run("UPDATE sources SET status = 'error', error = $1 WHERE id = $2", message, source.id);
+      return;
+    }
+    await this.store.transaction(async () => {
+      await this.storeText(source.id, result);
+      await this.store.run("UPDATE sources SET status = 'indexing' WHERE id = $1", source.id);
+    });
+  }
+
+  private async indexSource(source: SourceRow) {
+    if (source.doc_id) {
+      const chunks = await this.store.chunks(source.id);
+      try {
+        await this.index.prepare(source.doc_id, source.id, chunks);
+      } catch (error) {
+        const message =
+          error instanceof ProviderError
+            ? error.message
+            : 'The index could not be built. Check Ollama and Qdrant, then retry.';
+        await this.store.run(
+          "UPDATE sources SET status = 'error', error = $1, retryable = 1 WHERE id = $2",
+          message,
+          source.id,
+        );
+        return;
+      }
+    }
+    await this.store.run("UPDATE sources SET status = 'ready', error = NULL, retryable = 0 WHERE id = $1", source.id);
   }
 
   private async storeText(id: string, result: Extracted) {

@@ -1,36 +1,18 @@
 import { z } from 'zod';
-import { documentTypeSnapshotSchema, type DocumentTypeSnapshot } from './document-types';
-export * from './document-types';
-import type { DocumentContext } from './classrooms';
+import { briefSchema, type Brief } from './brief';
+import type { DocumentContext } from './document-summary';
+import { roles, sourceLimit, type Source } from './sources';
 
+export * from './brief';
 export * from './classrooms';
+export type { DocumentPage, DocumentSummary } from './document-summary';
+export * from './document-types';
+export * from './sources';
 
-export const kinds = ['Exam', 'Quiz', 'Worksheet', 'Practice Test', 'Custom'] as const;
 export const modes = ['Off', 'Basic', 'Advanced', 'Graph'] as const;
-export const sourceLimit = 16;
-export const topicTextLimit = 3500;
-export const roles = ['format', 'content', 'both'] as const;
-export const roleLabels = { format: 'Match this format', content: 'Use this content', both: 'Both' } as const;
 export type RagMode = (typeof modes)[number];
-export type SourceRole = (typeof roles)[number];
 export const uuid = z.uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
-const optionalText = (max: number) => z.string().trim().max(max).default('');
-
-export const briefSchema = z.strictObject({
-  kind: z.enum(kinds),
-  documentType: documentTypeSnapshotSchema.optional(),
-  brief: z.string().trim().max(3500),
-  subject: optionalText(120),
-  grade: optionalText(80),
-  topics: optionalText(topicTextLimit),
-  language: z.enum(['en', 'de']).default('en'),
-  duration: z.number().int().min(1).max(480).nullable().default(null),
-  difficulty: z.enum(['Mixed', 'Introductory', 'Standard', 'Challenging']).default('Mixed'),
-  mix: optionalText(350),
-  totalPoints: z.number().int().min(1).max(500).nullable().default(null),
-});
-export type Brief = z.infer<typeof briefSchema>;
 
 export const selectionSchema = z.strictObject({ id: uuid, role: z.enum(roles) });
 export const settingsSchema = z.strictObject({
@@ -119,42 +101,6 @@ export const updateSchema = z.strictObject({
   draft: assessmentSchema.nullable(),
 });
 export type Working = z.infer<typeof updateSchema>;
-export type SourceStatus = 'extracting' | 'indexing' | 'ready' | 'error';
-export interface Source {
-  id: string;
-  name: string;
-  type: 'file' | 'note';
-  status: SourceStatus;
-  preview: string;
-  chunks: number;
-  error?: string;
-  retryable: boolean;
-  archived?: boolean;
-  materialId?: string;
-}
-export interface ClassMaterial {
-  id: string;
-  name: string;
-  type: Source['type'];
-}
-
-export interface DocumentPage {
-  items: DocumentSummary[];
-  hasMore: boolean;
-}
-
-export interface DocumentSummary {
-  id: string;
-  title: string;
-  kind: Brief['kind'];
-  documentType?: DocumentTypeSnapshot;
-  subject: string;
-  grade: string;
-  language: Brief['language'];
-  status: 'Ready' | 'Draft' | 'Planning';
-  updated: string;
-  context: DocumentContext | null;
-}
 export interface StudioDocument extends Working {
   id: string;
   context: DocumentContext | null;

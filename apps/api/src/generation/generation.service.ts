@@ -4,24 +4,17 @@ import {
   Inject,
   Injectable,
   type OnApplicationBootstrap,
+  type OnModuleDestroy,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import {
-  reviewOutputSchema,
-  type Assessment,
-  type Brief,
-  type Generation,
-  type Job,
-  type Question,
-  type ReviewPass,
-} from '../../../../libs/contracts/src/index';
-import { modelAssessmentSchema } from './assessment/assessment-output-schema';
-import { validateAssessment } from './assessment/assessment-validation';
+import type { Brief, Generation, Job, Question } from '../../../../libs/contracts/src/index';
 import { generationParameters, PROMPT_VERSION } from './generation-defaults';
 import type { GenerationContext, Generator } from './generation-provider';
+import { addUsage, reviewDraft } from './generation-review';
 import { prepareGenerationSources } from './generation-sources';
 import { ProviderError } from '../providers/provider-request';
 import type { VectorIndex } from '../sources/retrieval';
+import { BackgroundQueue } from '../persistence/background-queue';
 import { decode, encode, now, StudioStore, type JobRow } from '../persistence/studio-store';
 import { StudioConfig } from '../config/studio-config';
 import { GENERATOR, VECTOR_INDEX } from '../providers/providers.module';
@@ -31,6 +24,8 @@ interface Input {
   settings: Generation;
   existing?: Question;
 }
+
+const activeStages = "('retrieving', 'generating', 'validating')";
 
 function briefLimits(brief: Brief): Brief {
   const points = Number(
@@ -49,8 +44,10 @@ function briefLimits(brief: Brief): Brief {
 }
 
 @Injectable()
-export class GenerationService implements OnApplicationBootstrap {
-  private busy = false;
+export class GenerationService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly queue = new BackgroundQueue('Generation', () => this.processNext());
+  private recoveredOnStartup = false;
+  private claimed?: { id: string; started: string };
   constructor(
     private readonly store: StudioStore,
     @Inject(VECTOR_INDEX) private readonly index: VectorIndex,
@@ -58,17 +55,12 @@ export class GenerationService implements OnApplicationBootstrap {
     private readonly config: StudioConfig,
   ) {}
 
-  async onApplicationBootstrap() {
-    for (const row of await this.store.all<JobRow>(
-      "SELECT * FROM jobs WHERE stage IN ('retrieving', 'generating', 'validating')",
-    )) {
-      if (row.stage === 'retrieving') {
-        await this.write(row.id, { ...decode<Job>(row.audit), stage: 'queued' });
-      } else {
-        await this.fail(row, decode(row.audit), 'Generation was interrupted. Start a new attempt to retry.');
-      }
-    }
-    void this.drain();
+  onApplicationBootstrap() {
+    this.queue.wake();
+  }
+
+  onModuleDestroy() {
+    this.queue.stop();
   }
 
   async list(id: string) {
@@ -141,48 +133,71 @@ export class GenerationService implements OnApplicationBootstrap {
       );
       return audit;
     });
-    void this.drain();
+    this.queue.wake();
     return job;
   }
 
-  async drain() {
-    if (this.busy) return;
-    this.busy = true;
-    try {
-      for (;;) {
-        const row = await this.store.one<JobRow>(
-          "SELECT * FROM jobs WHERE stage = 'queued' ORDER BY created, position LIMIT 1",
-        );
-        if (!row) break;
-        const audit = decode<Job>(row.audit);
-        audit.stage = 'retrieving';
-        row.started = now();
-        if (
-          !(
-            await this.store.run(
-              "UPDATE jobs SET started = $1, stage = 'retrieving', audit = $2 WHERE id = $3 AND stage = 'queued'",
-              row.started,
-              encode(audit),
-              row.id,
-            )
-          ).changes
-        )
-          continue;
-        try {
-          await this.process(row, audit);
-        } catch (error) {
-          await this.fail(
-            row,
-            audit,
-            error instanceof ProviderError
-              ? error.message
-              : 'Generation could not be completed. Review the selected sources and retry.',
-          );
-        }
+  private async processNext(): Promise<boolean> {
+    if (!this.recoveredOnStartup) {
+      for (const row of await this.store.all<JobRow>(`SELECT * FROM jobs WHERE stage IN ${activeStages}`)) {
+        await this.recover(row);
       }
-    } finally {
-      this.busy = false;
-      if (await this.store.one("SELECT id FROM jobs WHERE stage = 'queued' LIMIT 1")) void this.drain();
+      this.recoveredOnStartup = true;
+    }
+    if (this.claimed) {
+      const { id, started } = this.claimed;
+      const row = await this.store.one<JobRow>(
+        `SELECT * FROM jobs WHERE id = $1 AND started = $2 AND stage IN ${activeStages}`,
+        id,
+        started,
+      );
+      if (row) await this.recover(row);
+      this.claimed = undefined;
+    }
+
+    const row = await this.store.one<JobRow>(
+      "SELECT * FROM jobs WHERE stage = 'queued' ORDER BY created, position LIMIT 1",
+    );
+    if (!row) return false;
+    const audit = decode<Job>(row.audit);
+    audit.stage = 'retrieving';
+    row.started = now();
+    // The update may commit even if the connection drops before we receive its result.
+    this.claimed = { id: row.id, started: row.started };
+    const { changes } = await this.store.run(
+      "UPDATE jobs SET started = $1, stage = 'retrieving', audit = $2 WHERE id = $3 AND stage = 'queued'",
+      row.started,
+      encode(audit),
+      row.id,
+    );
+    if (changes) {
+      try {
+        await this.process(row, audit);
+      } catch (error) {
+        await this.fail(
+          row,
+          audit,
+          error instanceof ProviderError
+            ? error.message
+            : 'Generation could not be completed. Review the selected sources and retry.',
+        );
+      }
+    }
+    this.claimed = undefined;
+    return true;
+  }
+
+  private async recover(row: JobRow) {
+    const audit = decode<Job>(row.audit);
+    if (row.stage === 'retrieving') {
+      await this.store.run(
+        "UPDATE jobs SET stage = 'queued', audit = $1 WHERE id = $2 AND stage = 'retrieving' AND started IS NOT DISTINCT FROM $3::timestamptz",
+        encode({ ...audit, stage: 'queued' }),
+        row.id,
+        row.started,
+      );
+    } else {
+      await this.fail(row, audit, 'Generation was interrupted. Start a new attempt to retry.');
     }
   }
 
@@ -242,12 +257,21 @@ export class GenerationService implements OnApplicationBootstrap {
     };
     const response = await this.generator.generate(context);
     providerWarnings.push(...(response.warnings ?? []));
-    this.addUsage(audit, response.usage);
+    addUsage(audit, response.usage);
     const current = await this.store.document(row.doc_id);
-    const draft =
-      audit.review && settings.review
-        ? await this.reviewDraft(audit, settings.review, context, response.output, current.draft, providerWarnings)
-        : validateAssessment(response.output, context, current.draft);
+    const draft = await reviewDraft(
+      { audit, context, output: response.output, previous: current.draft, warnings: providerWarnings },
+      {
+        generator: this.generator,
+        reportProgress: () => this.write(audit.id, audit),
+        requestGemini: (model, raw) => {
+          if (!this.config.geminiKey || this.config.geminiModel !== model) {
+            throw new ProviderError('Gemini review is unavailable.');
+          }
+          return reviewWithGemini(this.config.geminiKey, model, context.settings.brief, raw);
+        },
+      },
+    );
     delete audit.reviewStep;
     audit.stage = 'validating';
     await this.write(row.id, audit);
@@ -277,96 +301,19 @@ export class GenerationService implements OnApplicationBootstrap {
     });
   }
 
-  private async reviewDraft(
-    audit: Job,
-    options: NonNullable<Generation['review']>,
-    context: GenerationContext,
-    output: unknown,
-    previous: Assessment | null,
-    warnings: string[],
-  ) {
-    const baseline = validateAssessment(output, context, previous);
-    const review = audit.review!;
-    const raw = modelAssessmentSchema.parse(output);
-    const count = raw.sections.reduce((sum, section) => sum + section.questions.length, 0);
-    if (context.evidence.length) {
-      audit.reviewStep = 'checkingSources';
-      await this.write(audit.id, audit);
-      review.passes.push(
-        await this.reviewPass('local', options.localModel, count, async () => {
-          const models = await this.generator.listModels?.();
-          if (!models?.includes(options.localModel)) throw new ProviderError('The source reviewer is unavailable.');
-          return this.generator.reviewSources!(options.localModel, context, raw);
-        }),
-      );
-    } else {
-      review.passes.push({ role: 'local', model: options.localModel, status: 'noEvidence', findings: [], duration: 0 });
-    }
-    if (options.gemini && review.geminiModel) {
-      const model = review.geminiModel;
-      audit.reviewStep = 'askingGemini';
-      await this.write(audit.id, audit);
-      review.passes.push(
-        await this.reviewPass('gemini', model, count, async () => {
-          if (!this.config.geminiKey || this.config.geminiModel !== model)
-            throw new ProviderError('Gemini review is unavailable.');
-          return reviewWithGemini(this.config.geminiKey, model, context.settings.brief, raw);
-        }),
-      );
-    }
-    for (const pass of review.passes) this.addUsage(audit, pass.usage);
-    const findings = review.passes.flatMap((pass) => pass.findings);
-    if (!findings.length) return baseline;
-    audit.reviewStep = 'revising';
-    await this.write(audit.id, audit);
-    review.revision = 'keptOriginal';
-    try {
-      const revised = await this.generator.revise!(context, raw, findings);
-      this.addUsage(audit, revised.usage);
-      warnings.push(...(revised.warnings ?? []));
-      const candidate = modelAssessmentSchema.parse(revised.output);
-      const draft = validateAssessment(candidate, context, previous);
-      if (encode(candidate) === encode(raw)) return baseline;
-      review.revision = 'applied';
-      return draft;
-    } catch {
-      return baseline;
-    }
-  }
-
-  private async reviewPass(
-    role: ReviewPass['role'],
-    model: string,
-    count: number,
-    run: () => Promise<{ output: unknown; usage?: Job['usage'] }>,
-  ): Promise<ReviewPass> {
-    const started = Date.now();
-    try {
-      const { output, usage } = await run();
-      const { findings } = reviewOutputSchema.parse(output);
-      if (findings.some((item) => item.question > count))
-        throw new ProviderError('Review referred to an unknown question.');
-      return { role, model, status: 'completed', findings, duration: Date.now() - started, usage };
-    } catch {
-      return { role, model, status: 'unavailable', findings: [], duration: Date.now() - started };
-    }
-  }
-
-  private addUsage(audit: Job, usage: Job['usage']) {
-    if (!usage) return;
-    audit.usage = {
-      input: (audit.usage?.input ?? 0) + (usage.input ?? 0),
-      output: (audit.usage?.output ?? 0) + (usage.output ?? 0),
-    };
-  }
-
   private async fail(row: JobRow, audit: Job, error: string) {
-    await this.write(row.id, {
+    const failed: Job = {
       ...audit,
       stage: 'failed',
       duration: Date.now() - Date.parse(row.started ?? row.created),
       error,
-    });
+    };
+    await this.store.run(
+      `UPDATE jobs SET stage = 'failed', audit = $1 WHERE id = $2 AND started IS NOT DISTINCT FROM $3::timestamptz AND stage IN ${activeStages}`,
+      encode(failed),
+      row.id,
+      row.started,
+    );
   }
 
   private async write(id: string, audit: Job) {

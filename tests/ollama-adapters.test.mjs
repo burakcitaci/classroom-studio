@@ -7,8 +7,9 @@ import {
 } from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
 import { examQuestionCheck } from '../dist/api/apps/api/src/generation/assessment/exam-reference.js';
 import { validateAssessment } from '../dist/api/apps/api/src/generation/assessment/assessment-validation.js';
+import { reviewDraft } from '../dist/api/apps/api/src/generation/generation-review.js';
+import { reviewWithGemini } from '../dist/api/apps/api/src/providers/gemini-client.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
-import { GenerationService } from '../dist/api/apps/api/src/generation/generation.service.js';
 import { StudioController } from '../dist/api/apps/api/src/studio.controller.js';
 import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
@@ -95,13 +96,6 @@ test('review isolates the cloud payload and falls back to the valid draft if rev
       return { output: { invalid: true } };
     },
   };
-  const writes = [];
-  const service = new GenerationService(
-    { run: async (_sql, _stage, audit) => writes.push(JSON.parse(audit).reviewStep) },
-    {},
-    generator,
-    { geminiKey: 'test-key', geminiModel: 'gemini-test' },
-  );
   const mock = t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test:generateContent');
     assert.equal(options.headers['x-goog-api-key'], 'test-key');
@@ -112,11 +106,21 @@ test('review isolates the cloud payload and falls back to the valid draft if rev
       usageMetadata: { promptTokenCount: 4, candidatesTokenCount: 3, thoughtsTokenCount: 1 },
     });
   });
-  const audit = { id: randomUUID(), stage: 'generating', review: { passes: [], geminiModel: 'gemini-test' } };
-  const result = await service.reviewDraft(audit, settings.review, context, draft, null, []);
+  const steps = [];
+  const audit = { review: { passes: [], geminiModel: 'gemini-test' } };
+  const review = (audit, context) =>
+    reviewDraft(
+      { audit, context, output: draft, previous: null, warnings: [] },
+      {
+        generator,
+        requestGemini: (model, raw) => reviewWithGemini('test-key', model, context.settings.brief, raw),
+        reportProgress: async () => steps.push(audit.reviewStep),
+      },
+    );
+  const result = await review(audit, context);
   assert.deepEqual(localCalls, ['review', 'revise']);
   assert.equal(mock.mock.callCount(), 1);
-  assert.deepEqual(writes, ['checkingSources', 'askingGemini', 'revising']);
+  assert.deepEqual(steps, ['checkingSources', 'askingGemini', 'revising']);
   assert.deepEqual(
     audit.review.passes.map((pass) => pass.status),
     ['completed', 'completed'],
@@ -126,10 +130,55 @@ test('review isolates the cloud payload and falls back to the valid draft if rev
   assert.equal(result.teacherNotes, 'PRIVATE_TEACHER_NOTE');
 
   generator.reviewSources = async () => ({ output: { findings: [] } });
-  const localAudit = { id: randomUUID(), stage: 'generating', review: { passes: [] } };
-  await service.reviewDraft(localAudit, { ...settings.review, gemini: false }, context, draft, null, []);
+  const localAudit = { review: { passes: [], geminiModel: 'gemini-test' } };
+  await review(localAudit, { ...context, settings: { ...settings, review: { ...settings.review, gemini: false } } });
   assert.equal(localAudit.review.revision, undefined);
   assert.equal(mock.mock.callCount(), 1);
+});
+
+test('local review applies a valid revision and skips review when there is no evidence', async (t) => {
+  const settings = initialSettings();
+  settings.brief.brief = 'Create a five-point assessment on directions.';
+  settings.review = { localModel: 'local-reviewer', gemini: false };
+  const context = {
+    settings,
+    format: [],
+    evidence: [
+      { id: randomUUID(), sourceId: randomUUID(), ordinal: 0, name: 'Notes', text: 'North.', use: 'notes' },
+    ],
+  };
+  const findings = [{ question: 1, issue: 'The answer is too brief.', suggestion: 'Identify the direction explicitly.' }];
+  const revised = structuredClone(transportOutput);
+  revised.sections[0].questions[0].answer = 'North is a cardinal direction.';
+  const generator = {
+    listModels: async () => ['local-reviewer'],
+    reviewSources: t.mock.fn(async () => ({ output: { findings } })),
+    revise: t.mock.fn(async () => ({ output: revised, warnings: ['Revision warning.'] })),
+  };
+  const steps = [];
+  const requestGemini = t.mock.fn(async () => ({ output: { findings: [] } }));
+  const review = (audit, context, warnings) =>
+    reviewDraft(
+      { audit, context, output: transportOutput, previous: null, warnings },
+      { generator, requestGemini, reportProgress: async () => steps.push(audit.reviewStep) },
+    );
+  const audit = { review: { passes: [] } };
+  const warnings = [];
+  const reviewed = await review(audit, context, warnings);
+  assert.equal(reviewed.sections[0].questions[0].answer, 'North is a cardinal direction.');
+  assert.equal(audit.review.revision, 'applied');
+  assert.deepEqual(steps, ['checkingSources', 'revising']);
+  assert.deepEqual(warnings, ['Revision warning.']);
+
+  const noEvidence = { review: { passes: [] } };
+  const original = await review(noEvidence, { ...context, evidence: [] }, []);
+  assert.equal(original.sections[0].questions[0].answer, 'North.');
+  assert.equal(noEvidence.review.passes[0].status, 'noEvidence');
+  assert.equal(noEvidence.review.revision, undefined);
+  assert.equal(requestGemini.mock.callCount(), 0);
+  assert.equal(generator.reviewSources.mock.callCount(), 1);
+  assert.equal(generator.revise.mock.callCount(), 1);
+  assert.deepEqual(steps, ['checkingSources', 'revising']);
 });
 
 test('Ollama sends structured output and validates citation scope, totals and fresh questions', async (t) => {

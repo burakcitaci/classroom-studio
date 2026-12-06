@@ -82,6 +82,7 @@ Stop the running Studio process and start it again with `yarn start` so it reads
 | Studio cannot start | Start the PostgreSQL service. If port 4300 is occupied, stop the other Studio process. |
 | The model picker is empty | Check that Ollama is running at `OLLAMA_URL`, run `ollama list`, and refresh the picker. |
 | A file fails to index | Check that Qdrant is running and that `OLLAMA_EMBED_MODEL` names a downloaded embedding model. Back in Studio, choose **Retry indexing** for the file. |
+| Work stalls after PostgreSQL disconnects | Reconnect PostgreSQL. Studio retries background processing up to five times after a failure. If retries run out, start another job in the affected workflow or restart Studio. For an interrupted model run, start a new generation attempt. |
 | The extracted text is empty | Open the source preview. For scanned PDFs, upload a copy with selectable text after OCR. |
 
 ## How the model and API work

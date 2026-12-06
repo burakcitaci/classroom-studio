@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import type { ClassMaterial, DocumentSummary, SourceRole, SourceStatus } from './index';
+import type { DocumentSummary } from './document-summary';
+import type { ClassMaterial, SourceRole, SourceStatus } from './sources';
+
+export type { DocumentContext } from './document-summary';
 
 export const classTopicSchema = z.strictObject({ title: z.string().trim().min(1, 'Enter a topic title.').max(100) });
 export const classMaterialSchema = z.strictObject({
@@ -52,13 +55,6 @@ export const documentContextInputSchema = z
   .strictObject({ classId: z.uuid().nullable(), lessonId: z.uuid().nullable() })
   .refine((value) => !value.lessonId || value.classId, 'Choose a class for the lesson.');
 export type DocumentContextInput = z.infer<typeof documentContextInputSchema>;
-
-export interface DocumentContext {
-  classId: string;
-  classTitle: string;
-  lessonId: string | null;
-  lessonTitle: string | null;
-}
 
 export interface Classroom extends ClassroomInput {
   id: string;
