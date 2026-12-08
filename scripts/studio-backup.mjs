@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, open, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { Pool } from 'pg';
 import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
-import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
+import { migrationFiles, StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
 
 const tables = [
   'classrooms',
@@ -103,48 +102,74 @@ async function restore(directory, schema, dataDirectory) {
   if (!schemaName.test(schema))
     throw new Error('Choose a new PostgreSQL schema using lowercase letters, digits and underscores.');
   const backup = await inspect(directory);
-  const admin = new Pool({ connectionString: config.databaseUrl, max: 1, connectionTimeoutMillis: 5000 });
-  try {
-    if ((await admin.query('SELECT 1 FROM pg_namespace WHERE nspname = $1', [schema])).rowCount) {
-      throw new Error('Choose a schema that does not already exist.');
-    }
-    await mkdir(dataDirectory);
-    await admin.query('CREATE SCHEMA "' + schema + '"');
-  } finally {
-    await admin.end();
+  if (JSON.stringify(migrationFiles()) !== JSON.stringify(backup.migrations)) {
+    throw new Error('Restore this backup with a build that uses the same database migrations.');
   }
 
-  const store = await StudioStore.connect(dataDirectory, config.databaseUrl, schema);
+  const cleanup = [];
+  let committing = false;
   try {
-    const migrations = (await store.all('SELECT name FROM migrations ORDER BY name')).map((row) => row.name);
-    if (JSON.stringify(migrations) !== JSON.stringify(backup.migrations)) {
-      throw new Error('Restore this backup with a build that uses the same database migrations.');
-    }
-    for (const [id, digest] of Object.entries(backup.uploads)) {
-      const upload = await readFile(join(directory, 'uploads', id));
-      if (sha256(upload) !== digest) throw new Error('An original upload changed after verification.');
-      await writeFile(store.file(id), upload, { flag: 'wx' });
-    }
-    await store.transaction(async () => {
-      for (const table of tables) {
-        await store.run(
-          'INSERT INTO ' + table + ' SELECT * FROM json_populate_recordset(NULL::' + table + ', $1::json)',
-          JSON.stringify(backup.records[table]),
-        );
-      }
-      for (const table of positioned) {
-        await store.run(
-          "SELECT setval(pg_get_serial_sequence($1, 'position'), GREATEST(1, COALESCE(max(position), 1)), count(*) > 0) FROM " +
-            table,
-          table,
-        );
-      }
+    await StudioStore.withNewSchema(dataDirectory, config.databaseUrl, schema, async (store) => {
+      await mkdir(dataDirectory);
+      cleanup.push(() => rmdir(dataDirectory));
+      const uploadDirectory = join(dataDirectory, 'uploads');
+      await mkdir(uploadDirectory);
+      cleanup.push(() => rmdir(uploadDirectory));
+      await restoreUploads(store, directory, backup.uploads, cleanup);
+      await restoreRecords(store, backup.records);
+      committing = true;
     });
-  } finally {
-    await store.close();
+  } catch (error) {
+    // A disconnected client may have missed a successful COMMIT. Preserve its uploads.
+    if (committing) {
+      throw new Error('Restore completion could not be confirmed. Verify the destination schema and uploads.', {
+        cause: error,
+      });
+    }
+    let cleanupFailed = false;
+    for (const undo of cleanup.reverse()) {
+      try {
+        await undo();
+      } catch (cleanupError) {
+        if (cleanupError.code !== 'ENOENT') cleanupFailed = true;
+      }
+    }
+    if (cleanupFailed) console.error('Restore could not clean up every newly created upload or directory.');
+    throw error;
   }
   console.log('Restored into PostgreSQL schema ' + schema + ' with uploads in ' + dataDirectory);
   console.log('Set STUDIO_DATABASE_SCHEMA and STUDIO_DATA to those destinations before starting Studio.');
+}
+
+async function restoreUploads(store, directory, uploads, cleanup) {
+  for (const [id, digest] of Object.entries(uploads)) {
+    const upload = await readFile(join(directory, 'uploads', id));
+    if (sha256(upload) !== digest) throw new Error('An original upload changed after verification.');
+    const path = store.file(id);
+    const file = await open(path, 'wx');
+    cleanup.push(() => rm(path, { force: true }));
+    try {
+      await file.writeFile(upload);
+    } finally {
+      await file.close();
+    }
+  }
+}
+
+async function restoreRecords(store, records) {
+  for (const table of tables) {
+    await store.run(
+      'INSERT INTO ' + table + ' SELECT * FROM json_populate_recordset(NULL::' + table + ', $1::json)',
+      JSON.stringify(records[table]),
+    );
+  }
+  for (const table of positioned) {
+    await store.run(
+      "SELECT setval(pg_get_serial_sequence($1, 'position'), GREATEST(1, COALESCE(max(position), 1)), count(*) > 0) FROM " +
+        table,
+      table,
+    );
+  }
 }
 
 try {

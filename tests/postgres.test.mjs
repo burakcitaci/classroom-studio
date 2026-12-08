@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, mkdtemp, readFile, realpath, rm, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { execFile as runFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
+import { DemoIndex } from '../dist/api/apps/api/src/sources/retrieval.js';
+import { SourcesService } from '../dist/api/apps/api/src/sources/sources.service.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 import { dropTestSchema, postgresFixture } from './postgres-fixture.mjs';
 
@@ -176,8 +178,8 @@ test('portable backup preserves database records and original files in a new wor
   const restoredData = join(folder, 'restored');
   const backup = join(folder, 'backup');
   const env = { ...process.env, ...database.env, STUDIO_DATA: data };
-  const backupCommand = (...args) =>
-    promisify(runFile)(process.execPath, ['scripts/studio-backup.mjs', ...args], { env });
+  const run = promisify(runFile);
+  const backupCommand = (...args) => run(process.execPath, ['scripts/studio-backup.mjs', ...args], { env });
   let store;
   try {
     store = await StudioStore.connect(data, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
@@ -211,8 +213,42 @@ test('portable backup preserves database records and original files in a new wor
     store = undefined;
     await backupCommand('create', backup);
     assert.match((await backupCommand('inspect', backup)).stdout, /original uploads/);
-    await backupCommand('restore', backup, restoredSchema, restoredData);
-    await assert.rejects(backupCommand('restore', backup, restoredSchema, restoredData), /does not already exist/);
+    const manifestPath = join(backup, 'classroom-studio-backup.json');
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    const restoreArgs = ['restore', backup, restoredSchema, restoredData];
+    const restore = () => backupCommand(...restoreArgs);
+
+    await writeFile(manifestPath, JSON.stringify({ ...manifest, migrations: ['000-incompatible.sql'] }));
+    await assert.rejects(restore(), /same database migrations/);
+    await assert.rejects(access(restoredData), { code: 'ENOENT' });
+
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    const interruptedCopy = 'data:text/javascript,' + encodeURIComponent(`
+      import fs from 'node:fs/promises';
+      import { syncBuiltinESMExports } from 'node:module';
+      const open = fs.open;
+      let uploadWrites = 0;
+      fs.open = (path, flags, ...args) => {
+        if (flags === 'wx' && ++uploadWrites === 2) throw new Error('Simulated upload copy failure');
+        return open(path, flags, ...args);
+      };
+      syncBuiltinESMExports();
+    `);
+    await assert.rejects(
+      run(process.execPath, ['--import', interruptedCopy, 'scripts/studio-backup.mjs', ...restoreArgs], { env }),
+      /Simulated upload copy failure/,
+    );
+    await assert.rejects(access(restoredData), { code: 'ENOENT' });
+
+    const invalidRecords = structuredClone(manifest);
+    invalidRecords.records.sources[0].status = 'invalid';
+    await writeFile(manifestPath, JSON.stringify(invalidRecords));
+    await assert.rejects(restore(), /sources_status_check/);
+    await assert.rejects(access(restoredData), { code: 'ENOENT' });
+
+    await writeFile(manifestPath, JSON.stringify(manifest));
+    await restore();
+    await assert.rejects(restore(), /does not already exist/);
     store = await StudioStore.connect(restoredData, database.env.DATABASE_URL, restoredSchema);
     assert.equal((await store.document(document.id)).sources[0].id, sourceId);
     assert.equal(await readFile(store.file(sourceId), 'utf8'), 'A map legend explains symbols.');
@@ -224,6 +260,44 @@ test('portable backup preserves database records and original files in a new wor
   } finally {
     await store?.close();
     await dropTestSchema(restoredSchema);
+    await database.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('removing an unreadable source tolerates a missing file and preserves the record after other file errors', async () => {
+  const database = await postgresFixture();
+  const temp = await realpath(tmpdir());
+  const folder = await realpath(await mkdtemp(join(temp, 'studio-source-removal-')));
+  assert.equal(dirname(folder), temp);
+  let store;
+  try {
+    store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
+    const service = new SourcesService(store, new DemoIndex());
+    const doc = await store.create(initialSettings());
+    const id = randomUUID();
+    const path = store.file(id);
+    const sentinel = join(path, 'keep.txt');
+    await store.run(
+      "INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Unreadable.txt', 'file', '.txt', 'error')",
+      id,
+      doc.id,
+    );
+
+    await mkdir(path);
+    await writeFile(sentinel, 'Preserve this file.');
+    await assert.rejects(service.remove(doc.id, id), {
+      message: 'Could not remove the file. Check the local data directory and try again.',
+    });
+    assert.equal((await store.document(doc.id)).sources[0].id, id);
+    assert.equal(await readFile(sentinel, 'utf8'), 'Preserve this file.');
+
+    await unlink(sentinel);
+    await rmdir(path);
+    assert.equal((await service.remove(doc.id, id)).id, id);
+    assert.deepEqual((await store.document(doc.id)).sources, []);
+  } finally {
+    await store?.close();
     await database.close();
     await rm(folder, { recursive: true, force: true });
   }

@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { unlinkSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { fork } from 'node:child_process';
 import { MAX_SOURCES, MAX_UPLOAD, normalize, splitText } from './extract-text';
 import type { VectorIndex } from './retrieval';
@@ -372,17 +374,24 @@ export class SourcesService implements OnApplicationBootstrap, OnModuleDestroy {
   async remove(doc: string, id: string) {
     // Keep authoritative excerpts while active jobs or historical snapshots may refer to them.
     // Removal is reserved for files that failed extraction before any excerpts existed.
-    const source = await this.get(doc, id);
-    if (source.status !== 'error' || source.retryable)
-      throw new BadRequestException('Only unreadable files can be removed.');
-    await this.store.transaction(async () => {
-      const current = await this.store.document(doc);
+    return this.store.transaction(async () => {
+      const current = await this.store.document(doc, true);
+      const source = current.sources.find((item) => item.id === id);
+      if (!source) throw new NotFoundException('Source was not found.');
+      if (source.type !== 'file' || source.status !== 'error' || source.retryable)
+        throw new BadRequestException('Only unreadable files can be removed.');
       if (current.settings.sources.some((item) => item.id === id)) {
         throw new BadRequestException('Unselect the file before removing it.');
       }
       await this.store.run('DELETE FROM sources WHERE id = $1 AND doc_id = $2', id, doc);
+      try {
+        await rm(this.store.file(id), { force: true });
+      } catch (error) {
+        throw new ServiceUnavailableException('Could not remove the file. Check the local data directory and try again.', {
+          cause: error,
+        });
+      }
+      return source;
     });
-    unlinkSync(this.store.file(id));
-    return source;
   }
 }

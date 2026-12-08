@@ -1,5 +1,72 @@
 <div class="work-grid">
-  <div class="stack">
+  <div class="panel plan-generate-panel">
+    @let materialStatus = selectedMaterialStatus;
+    <div class="generation-action-status">
+      <p class="generation-help" id="generation-material-status" role="status">
+        @switch (materialStatus) {
+          @case ('processing') {
+            <ng-container i18n="@@generationMaterialsProcessing">Selected materials are still processing.</ng-container>
+          }
+          @case ('attention') {
+            <ng-container i18n="@@generationMaterialsAttention">Selected materials need attention.</ng-container>
+          }
+          @case ('ready') {
+            <ng-container i18n="@@generationMaterialsReady">Selected materials are ready.</ng-container>
+          }
+        }
+      </p>
+      @if (materialStatus === 'processing' || materialStatus === 'attention') {
+        <a
+          class="link-button"
+          href="#sources-panel"
+          (click)="$event.preventDefault(); sourcesPanel.focus(); sourcesPanel.scrollIntoView({ block: 'start' })"
+          i18n="@@generationCheckMaterials"
+          >Check materials</a
+        >
+      }
+      <p class="generation-help" id="generation-help">
+        @if (vm.active) {
+          {{ ui('Progress is saved. You can leave or refresh this page.') }}
+        } @else if (vm.provider === 'demo') {
+          {{ ui('Demo mode generates sample questions.') }}
+        } @else if (vm.provider === 'ollama' && !vm.generationModel) {
+          {{ ui('Choose an Ollama model before generating.') }}
+        }
+      </p>
+    </div>
+    <button
+      studioButton
+      class="plan-generate-action"
+      variant="primary"
+      (click)="vm.planEditing ? vm.savePlanAndGenerate() : vm.generate()"
+      aria-describedby="generation-material-status generation-help"
+      [disabled]="
+        !vm.provider ||
+        vm.busy ||
+        !vm.settings.brief.brief.trim() ||
+        !!vm.active ||
+        vm.reviewBlocked ||
+        (vm.provider === 'ollama' && !vm.generationModel)
+      ">
+      @if (vm.active || vm.busy) {
+        <span class="spinner"></span>
+      } @else {
+        <studio-icon name="spark" />
+      }
+      @if (vm.active) {
+        {{ ui('Generating…') }}
+      } @else if (vm.planEditing && vm.reviewMode() !== 'standard') {
+        <ng-container i18n="@@savePlanAndReview">Save plan and generate with review</ng-container>
+      } @else if (vm.planEditing) {
+        <ng-container i18n="@@savePlanAndGenerate">Save plan and generate</ng-container>
+      } @else if (vm.reviewMode() !== 'standard') {
+        <ng-container i18n="@@generateReviewedDraft">Generate with review</ng-container>
+      } @else {
+        {{ vm.draft ? ui('Generate new draft') : ui('Generate draft') }}
+      }
+    </button>
+  </div>
+  <div class="stack plan-details">
     <section class="panel" aria-labelledby="plan-heading">
       <div class="section-head"
         ><div
@@ -142,9 +209,11 @@
         </div>
       }
     </section>
-    <div id="sources-panel"><studio-source-materials /></div>
+    <div #sourcesPanel id="sources-panel" role="region" aria-labelledby="source-materials-heading" tabindex="-1"
+      ><studio-source-materials /></div
+    >
   </div>
-  <div class="stack">
+  <div class="stack plan-options">
     <section class="panel retrieval">
       <div class="section-head"
         ><div
@@ -194,7 +263,9 @@
         ></div
       >
     </section>
-    <studio-generation-controls />
+    @if (vm.provider === 'ollama') {
+      <studio-generation-controls />
+    }
   </div>
 </div>
 

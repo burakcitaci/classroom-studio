@@ -36,6 +36,7 @@ const labels: Record<string, string> = {
   'These notes contain too many passages. Combine short paragraphs or paste a shorter extract.': $localize`:@@ui_a40553e3c451:These notes contain too many passages. Combine short paragraphs or paste a shorter extract.`,
   'Paste some readable notes first.': $localize`:@@ui_07ab85cdb7f5:Paste some readable notes first.`,
   'Only failed indexing can be retried. For extraction errors, upload a readable copy.': $localize`:@@ui_c89f3048be6d:Only failed indexing can be retried. For extraction errors, upload a readable copy.`,
+  'Could not remove the file. Check the local data directory and try again.': $localize`:@@sourceRemoveUnavailable:Could not remove the file. Check the local data directory and try again.`,
   'This document already has eight sources. Remove an unused source first.': $localize`:@@ui_9505b8bd0955:This document already has eight sources. Remove an unused source first.`,
   'Enter a topic title.': $localize`:@@topicTitleRequired:Enter a topic title.`,
   'Enter a material title.': $localize`:@@materialTitleRequired:Enter a material title.`,

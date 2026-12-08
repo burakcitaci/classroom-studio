@@ -199,6 +199,38 @@ test('mobile library and example workspace fit the viewport and automatically se
   await page.screenshot({ path: info.outputPath('desktop-library.png'), fullPage: true });
 });
 
+test('mobile Plan shows the generation action and links material issues from the first screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?lang=en');
+  await page.getByRole('button', { name: 'Try a sample exam' }).click();
+  await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
+  const action = page.getByRole('button', { name: 'Generate draft', exact: true });
+  await expect(action).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('Selected materials are ready.')).toBeVisible();
+
+  const id = new URL(page.url()).searchParams.get('document');
+  let sourceStatus = 'indexing';
+  await page.route('**/api/documents/' + id, async (route) => {
+    const response = await route.fetch();
+    const doc = await response.json();
+    const content = doc.settings.sources.find((source) => source.role === 'content');
+    doc.sources.find((source) => source.id === content.id).status = sourceStatus;
+    await route.fulfill({ response, json: doc });
+  });
+  await page.reload();
+  await expect(page.getByText('Selected materials are still processing.')).toBeInViewport();
+  const review = page.getByRole('link', { name: 'Check materials', exact: true });
+  await expect(review).toBeInViewport();
+  await review.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#sources-panel')).toBeFocused();
+
+  sourceStatus = 'error';
+  await page.reload();
+  await expect(page.getByText('Selected materials need attention.')).toBeInViewport();
+  await expect(review).toBeInViewport();
+});
+
 test('long exam title leaves room for Ollama and draft actions', async ({ page }, info) => {
   const title = 'Orientierung auf der Erde, Atlasarbeit und die Großlandschaften Deutschlands';
   const response = await page.request.post('/api/documents', { data: { kind: 'Exam' } });

@@ -26,6 +26,11 @@ import {
 export const now = () => new Date().toISOString();
 export const encode = (value: unknown) => JSON.stringify(value);
 export const decode = <T>(value: string): T => JSON.parse(value) as T;
+const migrationDirectory = resolve('apps/api/migrations');
+
+export function migrationFiles() {
+  return readdirSync(migrationDirectory).filter((file) => file.endsWith('.sql')).sort();
+}
 
 export interface Chunk {
   id: string;
@@ -99,7 +104,6 @@ export class StudioStore {
   private constructor(data: string, databaseUrl: string, schema: string) {
     if (!/^[a-z][a-z0-9_]{0,62}$/.test(schema)) throw new Error('Use a valid PostgreSQL schema name.');
     this.data = resolve(data);
-    mkdirSync(join(this.data, 'uploads'), { recursive: true });
     this.pool = new Pool({
       connectionString: databaseUrl,
       max: 10,
@@ -120,25 +124,44 @@ export class StudioStore {
   static async connect(data: string, databaseUrl: string, schema: string) {
     const store = new StudioStore(data, databaseUrl, schema);
     try {
+      mkdirSync(join(store.data, 'uploads'), { recursive: true });
       await store.run('CREATE SCHEMA IF NOT EXISTS "' + schema + '"');
-      await store.transaction(async () => {
-        await store.run(
-          "SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext('classroom-studio-migrations'))",
-        );
-        await store.run('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY)');
-        const path = resolve('apps/api/migrations');
-        for (const file of readdirSync(path)
-          .filter((name) => name.endsWith('.sql'))
-          .sort()) {
-          if (await store.one('SELECT name FROM migrations WHERE name = $1', file)) continue;
-          await store.query(readFileSync(join(path, file), 'utf8'));
-          await store.run('INSERT INTO migrations VALUES ($1)', file);
-        }
-      });
+      await store.transaction(() => store.migrate());
       return store;
     } catch (error) {
       await store.close();
       throw error;
+    }
+  }
+
+  static async withNewSchema(
+    data: string,
+    databaseUrl: string,
+    schema: string,
+    work: (store: StudioStore) => Promise<void>,
+  ) {
+    const store = new StudioStore(data, databaseUrl, schema);
+    try {
+      await store.transaction(async () => {
+        if (await store.one('SELECT 1 FROM pg_namespace WHERE nspname = $1', schema)) {
+          throw new Error('Choose a schema that does not already exist.');
+        }
+        await store.run('CREATE SCHEMA "' + schema + '"');
+        await store.migrate();
+        await work(store);
+      });
+    } finally {
+      await store.close();
+    }
+  }
+
+  private async migrate() {
+    await this.run("SELECT pg_advisory_xact_lock(hashtext(current_schema()), hashtext('classroom-studio-migrations'))");
+    await this.run('CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY)');
+    for (const file of migrationFiles()) {
+      if (await this.one('SELECT name FROM migrations WHERE name = $1', file)) continue;
+      await this.query(readFileSync(join(migrationDirectory, file), 'utf8'));
+      await this.run('INSERT INTO migrations VALUES ($1)', file);
     }
   }
 

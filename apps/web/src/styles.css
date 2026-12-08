@@ -2676,7 +2676,18 @@ studio-document-workspace {
 studio-assessment-brief {
   .work-grid {
     grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
+    grid-template-areas: 'details action' 'details options';
+    grid-template-rows: auto 1fr;
     gap: 24px;
+  }
+  .plan-details {
+    grid-area: details;
+  }
+  .plan-options {
+    grid-area: options;
+  }
+  .plan-generate-panel {
+    grid-area: action;
   }
   .modes {
     display: grid;
@@ -2712,7 +2723,7 @@ studio-assessment-brief {
 .generation-panel,
 .generation-model-field,
 .generation-review,
-.plan-generate-footer {
+.plan-generate-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
@@ -2753,9 +2764,29 @@ studio-assessment-brief {
 .generation-panel p {
   margin: 0;
 }
+.generation-action-status {
+  display: grid;
+  gap: 6px;
+}
+.generation-action-status > .link-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  justify-self: start;
+}
+.generation-action-status:not(:has(p:not(:empty), a)),
+.generation-help:empty {
+  display: none;
+}
 .generation-help {
+  margin: 0;
   font-size: 13px;
   color: var(--muted);
+}
+#sources-panel:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 .model-error {
   width: 100%;
@@ -2967,6 +2998,8 @@ studio-generation-audit .audit-card:has(.badge.red) {
   }
   studio-assessment-brief .work-grid {
     grid-template-columns: 1fr;
+    grid-template-areas: 'action' 'details' 'options';
+    grid-template-rows: auto;
   }
 }
 @media (max-width: 767px) {

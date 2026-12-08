@@ -5,13 +5,14 @@ import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
+import { StudioButton } from '../../shared/studio-ui';
 import { FormsModule } from '@angular/forms';
 import { modes, topicTextLimit, type RagMode } from '../../../../../../libs/contracts/src';
 import { SourceMaterials } from '../sources/source-materials';
 
 @Component({
   selector: 'studio-assessment-brief',
-  imports: [FormsModule, Icon, SourceMaterials, DocumentTypesManager, GenerationControls],
+  imports: [FormsModule, Icon, SourceMaterials, DocumentTypesManager, GenerationControls, StudioButton],
   templateUrl: './assessment-brief.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -22,6 +23,16 @@ export class AssessmentBrief {
   protected get vm() {
     return this.workspace.view;
   }
+
+  protected get selectedMaterialStatus() {
+    const { activeSources, settings } = this.vm;
+    const selected = new Set(settings.sources.map((source) => source.id));
+    const materials = activeSources.filter((source) => selected.has(source.id));
+    if (materials.some((source) => source.status === 'error')) return 'attention';
+    if (materials.some((source) => source.status !== 'ready')) return 'processing';
+    return materials.length ? 'ready' : undefined;
+  }
+
   protected showTypes = false;
   protected readonly hasSelectedType = (type: DocumentType) => type.id === this.vm.settings.brief.documentType?.id;
   protected readonly modes = modes;
