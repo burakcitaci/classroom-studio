@@ -1,17 +1,16 @@
 <ng-template #typeTable>
-  <section class="page-heading"
+  <header class="page-heading"
     ><div
-      ><h1 i18n="@@documentTypes">Document types</h1><p>{{ copy.typesHelp }}</p></div
-    ><button class="btn primary" (click)="edit()"
+      ><h1 id="types-table-heading" i18n="@@documentTypes">Document types</h1><p>{{ copy.typesHelp }}</p></div
+    ><button class="btn primary" type="button" (click)="edit()"
       ><studio-icon name="plus" /><span i18n="@@typeCreate">Create type</span></button
-    ></section
+    ></header
   >
   @if (error() && !form()) {
     <div class="message danger" role="alert">{{ error() }}</div>
   }
-  <section class="panel type-table-panel">
-    <div class="section-head"
-      ><span class="count">{{ types.items().length }}</span
+  <section class="studio-table-panel">
+    <div class="studio-table-toolbar"
       ><div class="button-row"
         ><button class="btn small" (click)="example()" i18n="@@typeExample">Start with Erwartungshorizont</button
         ><button class="btn small" (click)="types.load()" [disabled]="types.loading()" i18n="@@typesRefresh"
@@ -19,38 +18,50 @@
         ></div
       ></div
     >
-    <table class="types-table"
-      ><thead
-        ><tr
-          ><th i18n="@@typeName">Type name</th><th i18n="@@typeAudience">Output</th
-          ><th i18n="@@typeGuidance">Reusable guidance</th
-          ><th
-            ><span class="sr-only">{{ ui('More options') }}</span></th
-          ></tr
-        ></thead
-      ><tbody>
-        @for (type of types.items(); track type.id) {
-          <tr (click)="edit(type)"
-            ><td
-              ><button class="type-row-title" (click)="$event.stopPropagation(); edit(type)" aria-haspopup="dialog"
-                ><studio-icon name="docs" />{{ type.title }}</button
-              ></td
-            ><td>{{ type.audience === 'teacher' ? ui('Teacher copy') : ui('Student copy') }}</td
-            ><td class="type-guidance-preview">{{ type.guidance }}</td
-            ><td><studio-icon name="chevron" /></td
-          ></tr>
-        } @empty {
-          <tr
-            ><td colspan="4"
-              ><div class="empty-state"
-                ><studio-icon name="grid" /><p>{{ copy.noTypes }}</p
-                ><button class="btn" (click)="edit()" i18n="@@typeCreate">Create type</button></div
-              ></td
-            ></tr
-          >
+    @if (types.loading()) {
+      <p class="studio-table-status" role="status" i18n="@@typesLoading">Loading document types…</p>
+    }
+    @if (types.loadError()) {
+      <p class="message" [class.stale]="types.items().length" [class.unavailable]="!types.items().length" role="alert">
+        {{ types.loadError() }}
+        @if (types.items().length) {
+          <span i18n="@@typesStale">Showing the last loaded types.</span>
         }
-      </tbody></table
-    >
+      </p>
+    }
+    @if (types.items().length) {
+      <div class="studio-table-scroll" role="region" aria-labelledby="types-table-heading" tabindex="0">
+        <table class="studio-table"
+          ><thead
+            ><tr
+              ><th scope="col" i18n="@@typeName">Type name</th><th scope="col" i18n="@@typeAudience">Output</th
+              ><th scope="col" i18n="@@typeGuidance">Reusable guidance</th></tr
+            ></thead
+          ><tbody>
+            @for (type of types.items(); track type.id) {
+              <tr (click)="edit(type)"
+                ><td
+                  ><button
+                    class="type-row-title"
+                    type="button"
+                    (click)="$event.stopPropagation(); edit(type)"
+                    aria-haspopup="dialog"
+                    ><studio-icon name="docs" /><span>{{ type.title }}</span></button
+                  ></td
+                ><td>{{ type.audience === 'teacher' ? ui('Teacher copy') : ui('Student copy') }}</td
+                ><td
+                  ><span class="type-guidance-preview">{{ type.guidance }}</span></td
+                ></tr
+              >
+            }
+          </tbody></table
+        >
+      </div>
+    } @else if (!types.loading() && !types.loadError()) {
+      <div class="empty-state"
+        ><span class="empty-icon"><studio-icon name="grid" /></span><p>{{ copy.noTypes }}</p></div
+      >
+    }
   </section>
 </ng-template>
 @if (embedded()) {
@@ -118,8 +129,7 @@
     @if (current; as type) {
       <div class="type-delete-zone">
         @if (confirmDelete()) {
-          <p>{{ copy.deleteTypeHelp }}</p
-          ><div class="button-row"
+          <p>{{ copy.deleteTypeHelp }}</p><div class="button-row"
             ><button class="btn" [disabled]="busy()" (click)="confirmDelete.set(false)">{{ ui('Cancel') }}</button
             ><button class="btn destructive" [disabled]="busy()" (click)="archive(type)">{{
               copy.deleteType

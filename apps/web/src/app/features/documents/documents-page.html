@@ -1,11 +1,13 @@
 <studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')" />
 
-<section class="library" i18n-aria-label="@@ui_911b44bdfad4" aria-label="Document library">
-  <div class="library-toolbar">
-    <h2
+<section class="studio-table-panel" i18n-aria-label="@@ui_911b44bdfad4" aria-label="Document library">
+  <div class="studio-table-toolbar">
+    <h2 id="documents-table-heading"
       ><ng-container i18n="@@ui_5eb6fe96256e">All documents</ng-container>
-      <span class="count">{{ filtered.length }}</span></h2
-    >
+      @if (!loading() && !searchError()) {
+        <span class="count">{{ filtered.length }}</span>
+      }
+    </h2>
     <div class="filters">
       <label class="search"
         ><studio-icon name="search" />
@@ -49,7 +51,7 @@
       </label>
       <label class="select-filter"
         ><select [attr.aria-label]="copy.status" [(ngModel)]="statusFilter" (ngModelChange)="filterChanged()"
-          ><option value="all">{{ ui('Status') }}: {{ ui('All documents') }}</option>
+          ><option value="all" i18n="@@allDocumentStatuses">All statuses</option>
           @for (status of ['Planning', 'Draft', 'Ready']; track status) {
             <option [value]="status">{{ ui(status) }}</option>
           }
@@ -68,40 +70,44 @@
       >{{ searchError() }} <button type="button" class="btn small" (click)="loadPage(1)">{{ ui('Retry') }}</button></div
     >
   } @else if (filtered.length) {
-    <table>
-      <thead
-        ><tr
-          ><th scope="col" i18n="@@ui_e214b8a29923">Document</th><th scope="col" i18n="@@ui_3deb74565196">Type</th
-          ><th scope="col" i18n="@@ui_bae7d5be7082">Status</th><th scope="col" i18n="@@ui_f2f8570ddd7b">Updated</th></tr
-        ></thead
-      >
-      <tbody>
-        @for (item of filtered; track item.id) {
-          <tr (click)="vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)">
-            <td>
-              <button
-                class="document-title"
-                type="button"
-                (click)="
-                  $event.stopPropagation(); vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)
-                ">
-                <span class="doc-icon"><studio-icon name="docs" /></span>
-                <span class="document-label"
-                  ><strong>{{ item.title }}</strong
-                  ><small>{{ summaryLabel(item) }}</small></span
-                >
-                <studio-icon class="row-arrow" name="chevron" />
-              </button>
-            </td>
-            <td>{{ item.documentType?.title ?? ui(item.kind) }}</td>
-            <td><studio-status-badge [status]="item.status" /></td>
-            <td>{{ shortDate(item.updated) }}</td>
-          </tr>
-        }
-      </tbody>
-    </table>
+    <div class="studio-table-scroll" role="region" aria-labelledby="documents-table-heading" tabindex="0">
+      <table class="studio-table">
+        <thead
+          ><tr
+            ><th scope="col" i18n="@@ui_e214b8a29923">Document</th><th scope="col" i18n="@@ui_3deb74565196">Type</th
+            ><th scope="col" i18n="@@ui_bae7d5be7082">Status</th
+            ><th scope="col" i18n="@@ui_f2f8570ddd7b">Updated</th></tr
+          ></thead
+        >
+        <tbody>
+          @for (item of filtered; track item.id) {
+            <tr (click)="vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)">
+              <td>
+                <button
+                  class="document-title"
+                  type="button"
+                  (click)="
+                    $event.stopPropagation(); vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)
+                  ">
+                  <span class="doc-icon"><studio-icon name="docs" /></span>
+                  <span class="document-label"
+                    ><strong>{{ item.title }}</strong
+                    ><small>{{ summaryLabel(item) }}</small></span
+                  >
+                </button>
+              </td>
+              <td>{{ item.documentType?.title ?? ui(item.kind) }}</td>
+              <td><studio-status-badge [status]="item.status" /></td>
+              <td
+                ><time [attr.datetime]="item.updated">{{ shortDate(item.updated) }}</time></td
+              >
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
     @if (pageNumber > 1 || page().hasMore) {
-      <nav class="button-row justify-end p-3" aria-label="Document pages" i18n-aria-label="@@documentPages">
+      <nav class="button-row studio-table-footer" aria-label="Document pages" i18n-aria-label="@@documentPages">
         <button
           type="button"
           class="btn small"

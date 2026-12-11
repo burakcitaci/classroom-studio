@@ -98,6 +98,8 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
   const clear = page.getByRole('button', { name: 'Clear filters', exact: true });
   await clear.click();
   await expect(clear).toHaveCount(0);
+  await expect(page.getByRole('table')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   await page.screenshot({
     path: info.outputPath('redesigned-documents-mobile.png'),
     fullPage: true,
@@ -116,6 +118,69 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
+});
+
+test('both libraries share table metrics and keep their columns at narrow widths', async ({ page }, info) => {
+  await draftDocument(page, 'Ecosystems and the flow of energy through a food web');
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto('/?view=documents&lang=de');
+  const table = page.getByRole('table');
+  await expect(table.getByRole('columnheader')).toHaveCount(4);
+  const cell = table.getByRole('cell').first();
+  await expect(cell).toHaveCSS('font-size', '14px');
+  await expect(table.getByRole('columnheader').first()).toHaveCSS('font-size', '12px');
+  await expect(table.getByRole('columnheader').first()).toHaveCSS('text-align', 'start');
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: info.outputPath('documents-de-tablet.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 320, height: 850 });
+  const scrollRegion = page.locator('.studio-table-scroll');
+  await scrollRegion.focus();
+  await expect(scrollRegion).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => scrollRegion.evaluate((region) => region.scrollLeft)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto('/?view=types&lang=en');
+  await expect(table.getByRole('columnheader')).toHaveCount(3);
+  await expect(cell).toHaveCSS('font-size', '14px');
+  await expect(table.getByRole('columnheader').first()).toHaveCSS('font-size', '12px');
+  const heading = await page.getByRole('heading', { name: 'Document types', exact: true }).boundingBox();
+  const action = await page.getByRole('button', { name: 'Create type', exact: true }).boundingBox();
+  expect(action.y).toBeLessThan(heading.y + heading.height);
+  await page.evaluate(() => document.fonts.ready);
+  await page.screenshot({ path: info.outputPath('document-types-tablet.png'), animations: 'disabled' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const type = cell.getByRole('button');
+  await type.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(type).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test('document type refresh distinguishes unavailable data from a stale list', async ({ page }) => {
+  const staleNotice = 'Showing the last loaded types.';
+  let fail = true;
+  await page.route('**/api/document-types', (route) =>
+    fail ? route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } }) : route.continue(),
+  );
+  await page.goto('/?view=types&lang=en');
+  const alert = page.locator('.studio-table-panel').getByRole('alert');
+  await expect(alert).toContainText('Could not load document types.');
+  await expect(alert).not.toContainText(staleNotice);
+  await expect(page.getByText(/^No document types yet/)).toHaveCount(0);
+  const refresh = page.getByRole('button', { name: 'Refresh types' });
+  fail = false;
+  await refresh.click();
+  const table = page.getByRole('table');
+  await expect(table).toBeVisible();
+  await expect(alert).toHaveCount(0);
+  fail = true;
+  await refresh.click();
+  await expect(alert).toContainText(staleNotice);
+  await expect(table).toBeVisible();
 });
 
 test('generation explains the locked plan and model errors provide retry', async ({ page }) => {

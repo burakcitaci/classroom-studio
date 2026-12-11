@@ -60,7 +60,8 @@ test('an empty managed type list offers creation instead of hardcoded types', as
   await expect(dialog.getByText(/No document types yet/)).toBeVisible();
   await dialog.getByRole('button', { name: 'Manage document types', exact: true }).click();
   await expect(page).toHaveURL(/view=types/);
-  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByText(/^No document types yet/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create type', exact: true })).toHaveCount(1);
 });
 
 test('saving a reusable type does not create a document; creation selects it from a dropdown', async ({ page }) => {

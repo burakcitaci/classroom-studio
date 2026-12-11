@@ -23,6 +23,7 @@
 - Both apps may import `libs/contracts`. Within contracts, import definitions from their owning modules and expose them through `index.ts`. Keep application, framework, filesystem, database, and network dependencies out of contracts. Keep the web app independent of API implementation modules and communicate through HTTP and shared contracts.
 - Keep dependencies pointing toward the policy they serve. Put framework and I/O concerns at the edges. Use existing Nest injection tokens for provider substitution, and keep HTTP handlers, SQL, and provider-specific requests out of generation policy. Keep new dependencies acyclic. Use types and small interfaces at real boundaries.
 - In Angular, follow the surrounding standalone, `OnPush`, and signal conventions. Keep request code in API clients and feature state in the owning feature. Preserve document navigation, save, and locale-change behavior. Give each custom translation ID one source string. When changing UI copy, update both locale catalogs and verify message IDs and placeholders.
+- Follow the [Classroom Studio design system](docs/design-system.md) when changing frontend layouts, controls, tables, or status treatments.
 - Keep relative TypeScript source imports extensionless. The API build rewrites them to Node ESM paths. JavaScript scripts and tests importing compiled code use explicit `.js` paths.
 
 ## Code and refactoring

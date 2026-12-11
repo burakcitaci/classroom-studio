@@ -9,17 +9,21 @@ export class DocumentTypesStore {
   private readonly notifications = inject(Notifications);
   readonly items = signal<DocumentType[]>([]);
   readonly loading = signal(false);
+  readonly loadError = signal('');
   private pending?: Promise<void>;
   load(): Promise<void> {
     if (this.pending) return this.pending;
     this.loading.set(true);
+    this.loadError.set('');
     this.pending = this.api
       .request<DocumentType[]>('/document-types')
       .then((items) => {
         this.items.set(items);
       })
       .catch(() => {
-        this.notifications.error($localize`:@@typesLoadError:Could not load document types. Try again.`);
+        const message = $localize`:@@typesLoadError:Could not load document types. Try again.`;
+        this.loadError.set(message);
+        this.notifications.error(message);
       })
       .finally(() => {
         this.pending = undefined;
