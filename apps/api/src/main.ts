@@ -8,6 +8,9 @@ import { StudioConfig } from './config/studio-config';
 import { localOnly } from './http/local-only.middleware';
 import { watchParentProcess } from './parent-process';
 import { StudioTelemetry } from './telemetry/studio-telemetry';
+import { createLogger } from './telemetry/logger';
+
+const logger = createLogger('classroom-studio.api');
 
 async function bootstrap() {
   watchParentProcess();
@@ -28,8 +31,7 @@ async function bootstrap() {
   const web = resolve('dist/web/browser');
   if (existsSync(web)) app.useStaticAssets(web);
   await app.listen(port, '127.0.0.1');
-  if (telemetryEnabled) telemetry.recordStartup();
-  console.log('Classroom Studio (' + provider + ') at http://127.0.0.1:' + port);
+  logger.info('Classroom Studio (' + provider + ') at http://127.0.0.1:' + port);
 }
 
 void bootstrap().catch((error: unknown) => {
@@ -38,7 +40,7 @@ void bootstrap().catch((error: unknown) => {
     code === 'EADDRINUSE'
       ? 'The API port is already in use. Stop the existing API process, then retry.'
       : 'Check PostgreSQL, DATABASE_URL, the port and local data directory.';
-  console.error('Classroom Studio could not start' + (code ? ' (' + code + ')' : '') + '. ' + hint);
+  logger.error('Classroom Studio could not start' + (code ? ' (' + code + ')' : '') + '. ' + hint);
   // A failed listen can leave the database pool open, so exit after reporting the failure.
   process.exit(1);
 });

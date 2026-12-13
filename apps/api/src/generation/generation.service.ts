@@ -7,6 +7,7 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { ROOT_CONTEXT, SpanStatusCode } from '@opentelemetry/api';
 import type { Brief, Generation, Job, Question } from '../../../../libs/contracts/src/index';
 import { generationParameters, PROMPT_VERSION } from './generation-defaults';
 import type { GenerationContext, Generator } from './generation-provider';
@@ -19,7 +20,7 @@ import { decode, encode, now, StudioStore, type JobRow } from '../persistence/st
 import { StudioConfig } from '../config/studio-config';
 import { GENERATOR, VECTOR_INDEX } from '../providers/providers.module';
 import { reviewWithGemini } from '../providers/gemini-client';
-import { recordGenerationOutcome } from '../telemetry/studio-telemetry';
+import { generationTracer, recordGenerationOutcome } from './generation-telemetry';
 
 interface Input {
   settings: Generation;
@@ -172,17 +173,25 @@ export class GenerationService implements OnApplicationBootstrap, OnModuleDestro
       row.id,
     );
     if (changes) {
-      try {
-        await this.process(row, audit);
-      } catch (error) {
-        await this.fail(
-          row,
-          audit,
-          error instanceof ProviderError
-            ? error.message
-            : 'Generation could not be completed. Review the selected sources and retry.',
-        );
-      }
+      await generationTracer.run(
+        'studio.generation.process',
+        async (span) => {
+          try {
+            await this.process(row, audit);
+          } catch (error) {
+            span.setStatus({ code: SpanStatusCode.ERROR });
+            await this.fail(
+              row,
+              audit,
+              error instanceof ProviderError
+                ? error.message
+                : 'Generation could not be completed. Review the selected sources and retry.',
+            );
+          }
+        },
+        {},
+        ROOT_CONTEXT,
+      );
     }
     this.claimed = undefined;
     return true;

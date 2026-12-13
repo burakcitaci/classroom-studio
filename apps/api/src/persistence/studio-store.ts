@@ -22,7 +22,9 @@ import {
   type StudioDocument,
   type Working,
 } from '../../../../libs/contracts/src/index';
+import { createLogger } from '../telemetry/logger';
 
+const logger = createLogger('classroom-studio.postgres');
 export const now = () => new Date().toISOString();
 export const encode = (value: unknown) => JSON.stringify(value);
 export const decode = <T>(value: string): T => JSON.parse(value) as T;
@@ -118,7 +120,7 @@ export class StudioStore {
         },
       },
     });
-    this.pool.on('error', () => console.error('PostgreSQL connection interrupted. Check the local database service.'));
+    this.pool.on('error', () => logger.error('PostgreSQL connection interrupted. Check the local database service.'));
   }
 
   static async connect(data: string, databaseUrl: string, schema: string) {

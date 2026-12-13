@@ -17,7 +17,7 @@
 | `apps/api/src/generation/assessment` | Assessment requirements, planning, and validation live here. Keep new policy functions independent of NestJS and external services. |
 | `apps/api/src/persistence` and `apps/api/migrations` | `StudioStore` owns PostgreSQL access and transaction boundaries. Ordered SQL migrations run at startup. Original uploads live under the configured data directory. |
 | `apps/api/src/providers` | The provider module selects demo or live adapters. Ollama handles local model calls, Qdrant stores a rebuildable retrieval index, and Gemini handles optional cloud review. |
-| `apps/api/src/telemetry` | The optional OpenTelemetry SDK exports API timing, status, and generation outcomes over OTLP. Instrumentation uses registered route templates and fixed messages. |
+| `apps/api/src/telemetry` | Framework-independent logger and tracer factories share OpenTelemetry context. The NestJS adapter owns SDK startup, HTTP instrumentation, and shutdown. Use fixed log messages and registered route templates. |
 | `libs/contracts/src` | Shared Zod schemas and inferred TypeScript types define the HTTP data contract. |
 | `tests`, `fixtures`, and `scripts` | Node test suites, Playwright workflows, teaching fixtures, and operational commands. |
 

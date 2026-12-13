@@ -1,11 +1,15 @@
 import { Injectable, type OnApplicationShutdown } from '@nestjs/common';
-import { metrics, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
-import { logs, SeverityNumber } from '@opentelemetry/api-logs';
+import { context, metrics, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import { detectResources, envDetector, resourceFromAttributes } from '@opentelemetry/resources';
 import { NodeSDK } from '@opentelemetry/sdk-node';
 import type { RequestHandler } from 'express';
+import { createLogger } from './logger';
+import { createTracer } from './tracing';
 
 const scope = 'classroom-studio';
+const sdkLogger = createLogger(scope + '.telemetry');
+const requestLogger = createLogger(scope + '.http', { consoleOutput: false });
+const requestTracer = createTracer(scope + '.http');
 
 @Injectable()
 export class StudioTelemetry implements OnApplicationShutdown {
@@ -28,82 +32,63 @@ export class StudioTelemetry implements OnApplicationShutdown {
       this.sdk.start();
       return true;
     } catch {
-      console.warn('Classroom Studio could not initialize OpenTelemetry. Check the OTEL configuration.');
+      sdkLogger.warn('Classroom Studio could not initialize OpenTelemetry. Check the OTEL configuration.');
       return false;
     }
   }
 
   requestMiddleware(): RequestHandler {
-    const tracer = trace.getTracer(scope);
-    const logger = logs.getLogger(scope);
     const duration = metrics.getMeter(scope).createHistogram('http.server.request.duration', {
       unit: 's',
       description: 'Duration of completed API requests.',
     });
 
     return (request, response, next) => {
-      const start = Date.now();
-      response.once('finish', () => {
+      if (!request.path.startsWith('/api/')) return next();
+
+      const start = performance.now();
+      const method = request.method;
+      const span = requestTracer.start(
+        method,
+        { kind: SpanKind.SERVER, attributes: { 'http.request.method': method } },
+        ROOT_CONTEXT,
+      );
+      const spanContext = trace.setSpan(ROOT_CONTEXT, span);
+      const abort = () => {
+        response.removeListener('finish', finish);
+        span.setStatus({ code: SpanStatusCode.ERROR });
+        span.end();
+      };
+      const finish = () => {
+        response.removeListener('close', abort);
         // Express supplies the registered route template after routing. Never use the request URL.
         const route: unknown = request.route?.path;
-        if (typeof route !== 'string' || !route.startsWith('/api/')) return;
-
         const status = response.statusCode;
-        const end = Date.now();
         const attributes = {
-          'http.request.method': request.method,
-          'http.route': route,
+          'http.request.method': method,
           'http.response.status_code': status,
+          ...(typeof route === 'string' && route.startsWith('/api/') ? { 'http.route': route } : {}),
         };
-        const span = tracer.startSpan(
-          request.method + ' ' + route,
-          { kind: SpanKind.SERVER, startTime: start, attributes },
-          ROOT_CONTEXT,
-        );
-        const spanContext = trace.setSpan(ROOT_CONTEXT, span);
-        duration.record((end - start) / 1000, attributes, spanContext);
+        if (attributes['http.route']) span.updateName(method + ' ' + attributes['http.route']);
+        span.setAttributes(attributes);
+        duration.record((performance.now() - start) / 1000, attributes, spanContext);
         if (status >= 500) {
           span.setStatus({ code: SpanStatusCode.ERROR });
-          logger.emit({
-            body: 'API request failed',
-            severityNumber: SeverityNumber.ERROR,
-            severityText: 'ERROR',
-            attributes,
-            context: spanContext,
-          });
+          context.with(spanContext, () => requestLogger.error('API request failed', attributes));
         }
-        span.end(end);
-      });
-      next();
+        span.end();
+      };
+      response.once('finish', finish);
+      response.once('close', abort);
+      context.with(spanContext, next);
     };
-  }
-
-  recordStartup() {
-    logs.getLogger(scope).emit({
-      body: 'Classroom Studio API started',
-      severityNumber: SeverityNumber.INFO,
-      severityText: 'INFO',
-    });
   }
 
   async onApplicationShutdown() {
     try {
       await this.sdk?.shutdown();
     } catch {
-      console.warn('Classroom Studio could not flush all OpenTelemetry data before shutdown.');
+      sdkLogger.warn('Classroom Studio could not flush all OpenTelemetry data before shutdown.');
     }
   }
-}
-
-export function recordGenerationOutcome(outcome: 'succeeded' | 'failed', durationMillis: number) {
-  const attributes = { 'studio.generation.outcome': outcome };
-  metrics.getMeter(scope)
-    .createHistogram('studio.generation.duration', { unit: 's' })
-    .record(Math.max(0, durationMillis) / 1000, attributes);
-  logs.getLogger(scope).emit({
-    body: outcome === 'succeeded' ? 'Assessment generation succeeded' : 'Assessment generation failed',
-    severityNumber: outcome === 'succeeded' ? SeverityNumber.INFO : SeverityNumber.WARN,
-    severityText: outcome === 'succeeded' ? 'INFO' : 'WARN',
-    attributes,
-  });
 }

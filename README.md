@@ -155,6 +155,22 @@ Classroom Studio can export API traces, metrics, and operational logs to Telemet
 
 HTTP telemetry contains request methods, registered route templates, status codes, and durations. Generation telemetry records the outcome and duration. Operational logs use fixed messages. Keep the ingestion key in the server’s local `.env`. Remove the endpoint or set `OTEL_SDK_DISABLED=true` to disable export.
 
+### Reuse the logger and tracer
+
+Use the framework-independent factories in [`logger.ts`](apps/api/src/telemetry/logger.ts) and [`tracing.ts`](apps/api/src/telemetry/tracing.ts) from server-side code. Create one logger and tracer per feature using a stable scope name. The logger writes to the console by default and includes the active trace and span IDs in exported records. Use `{ consoleOutput: false }` for events intended only for the telemetry backend.
+
+```ts
+const logger = createLogger('classroom-studio.example');
+const tracer = createTracer('classroom-studio.example');
+
+await tracer.run('example.refresh', async () => {
+  await refresh();
+  logger.info('Refresh completed', { 'refresh.outcome': 'ok' });
+});
+```
+
+`run` inherits the current trace, closes the span when the operation settles, and marks thrown failures without recording exception text. Pass OpenTelemetry’s `ROOT_CONTEXT` as the fourth argument to start a separate trace for background work. For event-driven boundaries such as HTTP responses, use `start` and end the span at the boundary. [`StudioTelemetry`](apps/api/src/telemetry/studio-telemetry.ts) owns the NestJS SDK lifecycle and can be adapted to a different Node application bootstrap. Keep log messages, span names, and attributes free of document content, identifiers, and credentials.
+
 ## Where your work is stored
 
 - **PostgreSQL** stores classes, topics, documents, extracted text, versions, and generation jobs. The bundled database listens on `127.0.0.1:5433` and persists in a Docker volume. Use `DATABASE_URL` to configure the connection.
