@@ -9,6 +9,7 @@ import {
   type DocumentTypeInput,
 } from '../../../../../../libs/contracts/src';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
+import { HlmSheet } from '../../shared/helm/hlm-sheet';
 import { Icon } from '../../shared/icon/icon';
 import { Notifications } from '../../core/notifications';
 import { DocumentTypesStore } from './document-types.store';
@@ -27,6 +28,7 @@ import { designCopy } from '../../shared/studio-ui';
     HlmTextarea,
     FormsModule,
     TeacherDialog,
+    HlmSheet,
     Icon,
     NgTemplateOutlet,
   ],

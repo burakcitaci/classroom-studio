@@ -629,6 +629,7 @@
     "planSaved": "Plan saved.",
     "planSaveBeforeLeaving": "Save or cancel your plan changes before leaving.",
     "sourceSlotsExceeded": "Choose fewer files or archive an unused source first.",
-    "undoRestore": "Undo restore"
+    "undoRestore": "Undo restore",
+    "printPreviewFailed": "Could not load the preview. Try again."
   }
 }

@@ -80,10 +80,9 @@
   <ng-container [ngTemplateOutlet]="typeTable" />
 }
 @if (form(); as entry) {
-  <studio-teacher-dialog
+  <hlm-sheet
     [title]="current ? current.title : copy.createType"
     [busy]="busy()"
-    placement="drawer"
     (closed)="closeSheet()">
     @if (error()) {
       <div class="message danger" role="alert">{{ error() }}</div>
@@ -161,5 +160,5 @@
         }
       </div>
     }
-  </studio-teacher-dialog>
+  </hlm-sheet>
 }

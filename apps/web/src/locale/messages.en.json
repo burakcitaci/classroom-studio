@@ -478,6 +478,7 @@
     "planSaved": "Plan saved.",
     "planInvalid": "Check the plan fields, including duration and total points.",
     "planSaveBeforeLeaving": "Save or cancel your plan changes before leaving.",
+    "printPreviewFailed": "Could not load the preview. Try again.",
     "documentTypes": "Document types",
     "manageDocumentTypes": "Manage document types",
     "typesHelp": "Save the instructions you reuse. Choose a type, then add only the topic and what is different for this document.",

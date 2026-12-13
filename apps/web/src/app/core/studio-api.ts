@@ -22,6 +22,10 @@ interface RequestOptions {
 export class StudioApi {
   private readonly http = inject(HttpClient);
 
+  printHtml(path: string): Promise<string> {
+    return firstValueFrom(this.http.get('/api' + path, { responseType: 'text' }));
+  }
+
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     try {
       return await firstValueFrom(

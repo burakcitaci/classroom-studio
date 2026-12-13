@@ -171,8 +171,8 @@
     </div>
   }
   @if (vm.tab === 'audit') {
-    <studio-teacher-dialog [title]="copy.why" placement="drawer" (closed)="vm.selectTab('editor')"
+    <hlm-sheet [title]="copy.why" (closed)="vm.selectTab('editor')"
       ><studio-generation-audit
-    /></studio-teacher-dialog>
+    /></hlm-sheet>
   }
 }

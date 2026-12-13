@@ -37,12 +37,20 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   expect(await navigation.getByRole('tab').allTextContents()).toEqual(['Plan', 'Editor', 'History']);
   await expect(page.locator('.document-header').getByRole('button', { name: 'Export', exact: true })).toBeVisible();
   await page.getByLabel('Student instructions').fill('LATEST_PREVIEW_INSTRUCTIONS');
-  const popup = page.waitForEvent('popup');
-  await page.getByRole('button', { name: 'Preview', exact: true }).click();
-  const preview = await popup;
+  const previewButton = page.getByRole('button', { name: 'Preview', exact: true });
+  const editorUrl = page.url();
+  await previewButton.click();
+  const sheet = page.getByRole('dialog', { name: 'Preview the student copy' });
+  const preview = sheet.frameLocator('iframe');
   await expect(preview.getByText('LATEST_PREVIEW_INSTRUCTIONS', { exact: false })).toBeVisible();
-  expect(await preview.content()).not.toContain('PRIVATE_TEACHER');
-  await preview.close();
+  await expect(preview.locator('body')).not.toContainText('PRIVATE_TEACHER');
+  await expect(page).toHaveURL(editorUrl);
+  expect(page.context().pages()).toHaveLength(1);
+  await expect
+    .poll(() => sheet.locator('.drawer-panel').evaluate((panel) => Math.round(panel.getBoundingClientRect().right)))
+    .toBe(page.viewportSize().width);
+  await sheet.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(previewButton).toBeFocused();
   expect(await (await page.request.get('/api/documents/' + created.id + '/versions')).json()).toEqual([]);
 
   let conflict = true;

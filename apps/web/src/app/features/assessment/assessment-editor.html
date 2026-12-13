@@ -101,8 +101,10 @@
             variant="outline"
             size="sm"
             type="button"
-            (click)="vm.export(vm.settings.brief.documentType?.audience === 'teacher' ? 'teacher' : 'student', 'print')"
+            (click)="openPrintPreview()"
             [disabled]="vm.busy"
+            [attr.aria-busy]="loadingPrintPreview()"
+            aria-haspopup="dialog"
             [title]="vm.previewTitle">
             <studio-icon name="preview" /><ng-container i18n="@@previewDocument">Preview</ng-container>
           </button>
@@ -374,4 +376,13 @@
     <p i18n="@@ui_05d56162ab5d">Generate from your brief, or start writing questions yourself.</p>
     <button hlmBtn variant="outline" (click)="editBlank()" i18n="@@ui_c97e2d082cef">Start an empty draft</button></div
   >
+}
+@if (printPreview(); as preview) {
+  <hlm-sheet [title]="vm.previewTitle" (closed)="printPreview.set(undefined)">
+    <iframe
+      class="document-print-preview"
+      [title]="vm.previewTitle"
+      sandbox="allow-scripts allow-modals"
+      [srcdoc]="preview"></iframe>
+  </hlm-sheet>
 }

@@ -100,12 +100,12 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(headerActions.getByText('Document actions', { exact: true })).toBeVisible();
   await expect(headerActions.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
   const previewButton = page.getByRole('button', { name: 'Preview', exact: true });
-  const studentPreview = page.waitForEvent('popup');
   await previewButton.click();
-  const preview = await studentPreview;
+  const previewSheet = page.getByRole('dialog', { name: 'Preview the student copy' });
+  const preview = previewSheet.frameLocator('iframe');
   await expect(preview.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
-  expect(await preview.content()).not.toMatch(/PRIVATE_.*_BROWSER/);
-  await preview.close();
+  await expect(preview.locator('body')).not.toContainText(/PRIVATE_.*_BROWSER/);
+  await previewSheet.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByLabel('I reviewed the notes').check();
   await page.getByRole('button', { name: 'Mark as ready' }).click();
   await expect(page.getByText('Version 3 is ready.')).toBeVisible();

@@ -19,6 +19,8 @@ import {
 import { evidenceFor } from './assessment-evidence';
 import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { designCopy } from '../../shared/studio-ui';
+import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
+import { HlmSheet } from '../../shared/helm/hlm-sheet';
 
 type Section = Assessment['sections'][number];
 
@@ -35,6 +37,7 @@ type Section = Assessment['sections'][number];
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
+    HlmSheet,
   ],
   templateUrl: './assessment-editor.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -42,6 +45,25 @@ type Section = Assessment['sections'][number];
 export class AssessmentEditor {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
+  private readonly sanitizer = inject(DomSanitizer);
+  protected readonly printPreview = signal<SafeHtml | undefined>(undefined);
+  protected readonly loadingPrintPreview = signal(false);
+
+  protected async openPrintPreview() {
+    if (this.loadingPrintPreview()) return;
+    this.loadingPrintPreview.set(true);
+    try {
+      const html = await this.workspace.loadPrintPreview();
+      if (!html) return;
+      // The print renderer runs in an opaque sandbox with its own resource policy.
+      const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">`;
+      this.printPreview.set(
+        this.sanitizer.bypassSecurityTrustHtml('<!doctype html>' + policy + html.replace(/^<!doctype html>/i, '')),
+      );
+    } finally {
+      this.loadingPrintPreview.set(false);
+    }
+  }
 
   protected get vm() {
     return this.workspace.view;

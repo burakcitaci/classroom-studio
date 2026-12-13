@@ -478,6 +478,7 @@
     "planSaved": "Plan gespeichert.",
     "planInvalid": "Prüfe die Planfelder, einschließlich Dauer und Gesamtpunktzahl.",
     "planSaveBeforeLeaving": "Speichere deine Planänderungen oder brich die Bearbeitung ab, bevor du die Ansicht verlässt.",
+    "printPreviewFailed": "Die Vorschau konnte nicht geladen werden. Versuche es erneut.",
     "documentTypes": "Dokumenttypen",
     "manageDocumentTypes": "Dokumenttypen verwalten",
     "typesHelp": "Speichere Anweisungen, die du wiederverwendest. Wähle einen Typ und ergänze nur das Thema und die Besonderheiten dieses Dokuments.",

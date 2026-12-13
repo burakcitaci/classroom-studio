@@ -6,12 +6,15 @@ Classroom Studio uses a CRM-style workspace with a navy navigation rail, a cool 
 
 Classroom Studio follows Spartan’s Helm approach. The repository owns the Angular styling layer in [`shared/helm`](../apps/web/src/app/shared/helm), and Spartan Brain supplies behavior for buttons and form controls. The shared teacher dialog and toaster also use Brain. Adapt new Helm components to the existing theme and verify their rendered states before using them in feature templates. [Spartan documentation](https://spartan.ng/documentation/introduction)
 
+Put reusable presentation components in `shared/helm` and compose them in feature templates. For example, a shared card can own its surface, spacing, and content slots while its callers provide the title, content, and actions.
+
 | Control | Usage                                                                                                                                                                                                                                                                    |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Button  | Use `hlmBtn` on native buttons. Choose `default` for the main action, `outline` for supporting actions, `ghost` for quiet actions, and `destructive` for deletion. Use `size="sm"` for compact controls and `size="icon"` with an accessible name for icon-only buttons. |
 | Field   | Use `hlmField` around a label and its control. Use `hlmInput` on inputs, `hlmTextarea` on multiline controls, and `hlmNativeSelect` on native selects with Angular Forms bindings. Connect errors to the field and show a readable message.                              |
 | Badge   | Use `hlmBadge` for neutral, success, warning, destructive, and information variants. Use `studio-status-badge` to translate document workflow states and pick their variants.                                                                                            |
 | Table   | Import Spartan’s `HlmTableImports`. Use the Table directives for the scroll region, table, header, body, rows, and cells. Keep filtering, pagination, and row actions in the feature.                                                                                    |
+| Sheet   | Use `hlm-sheet` for right-side detail, preview, or edit panels. Provide a title, project the feature content, and handle `closed` in the feature. Use `busy` when closing would interrupt a submission. |
 
 ## Foundation
 

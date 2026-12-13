@@ -1180,6 +1180,21 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
+  async loadPrintPreview() {
+    const id = this.doc?.id;
+    const navigation = this.navigation;
+    if (!id || !(await this.flush()) || navigation !== this.navigation) return;
+    const copy = this.settings.brief.documentType?.audience === 'teacher' ? 'teacher' : 'student';
+    try {
+      const html = await this.api.printHtml('/documents/' + id + '/export?copy=' + copy + '&format=print');
+      if (navigation === this.navigation) return html;
+    } catch {
+      if (navigation === this.navigation) {
+        this.notifications.error($localize`:@@printPreviewFailed:Could not load the preview. Try again.`);
+      }
+    }
+  }
+
   async export(copy: Copy, format: 'docx' | 'print', version?: Revision) {
     if (!this.doc) return;
     const target =

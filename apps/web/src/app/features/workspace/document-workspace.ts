@@ -5,6 +5,7 @@ import { StatusBadge, designCopy } from '../../shared/studio-ui';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
+import { HlmSheet } from '../../shared/helm/hlm-sheet';
 import { totalPoints } from '../../../../../../libs/contracts/src';
 import { DocumentFiling } from '../classrooms/document-filing';
 import { AssessmentBrief } from '../assessment/assessment-brief';
@@ -26,6 +27,7 @@ import { workspaceTabs } from './workspace-tabs';
     GenerationAudit,
     DocumentFiling,
     TeacherDialog,
+    HlmSheet,
     StatusBadge,
   ],
   templateUrl: './document-workspace.html',
