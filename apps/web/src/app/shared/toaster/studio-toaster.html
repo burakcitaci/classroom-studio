@@ -18,14 +18,20 @@
   <button
     *brnToastAction="let action; let item = toast"
     type="button"
-    class="btn small toast-action"
+    hlmBtn
+    variant="outline"
+    size="sm"
+    class="toast-action"
     (click)="activate(action, item, $event)"
     >{{ action.label }}</button
   >
   <button
     *brnToastCancelAction="let action; let item = toast"
     type="button"
-    class="btn small toast-cancel"
+    hlmBtn
+    variant="outline"
+    size="sm"
+    class="toast-cancel"
     (click)="activate(action, item, $event)"
     >{{ action.label }}</button
   >

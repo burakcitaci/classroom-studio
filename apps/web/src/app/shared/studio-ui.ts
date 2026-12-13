@@ -1,7 +1,8 @@
-import { ChangeDetectionStrategy, Component, Directive, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { ui } from '../core/i18n/ui-messages';
 import { interfaceLocale } from '../core/i18n/locale';
 import { Icon, type IconName } from './icon/icon';
+import { HlmBadge } from './helm/hlm-badge';
 
 // Presentation-only copy; the existing translation catalogs remain untouched.
 export const designCopy =
@@ -75,30 +76,14 @@ export const designCopy =
         deleteTypeHelp: 'Remove this type from the selection? Existing documents keep their saved guidance.',
       };
 
-@Directive({
-  selector: 'button[studioButton]',
-  host: {
-    class: 'btn',
-    '[class.primary]': 'variant() === "primary"',
-    '[class.ghost]': 'variant() === "ghost"',
-    '[class.destructive]': 'variant() === "destructive"',
-    '[class.small]': 'size() === "sm"',
-    '[class.large]': 'size() === "lg"',
-  },
-})
-export class StudioButton {
-  readonly variant = input<'primary' | 'secondary' | 'ghost' | 'destructive'>('secondary');
-  readonly size = input<'sm' | 'md' | 'lg'>('md');
-}
-
 @Component({
   selector: 'studio-status-badge',
+  imports: [HlmBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `<span
+    hlmBadge
     class="status-badge"
-    [class.planning]="status() === 'Planning'"
-    [class.draft]="status() === 'Draft'"
-    [class.ready]="status() === 'Ready'"
+    [variant]="status() === 'Planning' ? 'warning' : status() === 'Draft' ? 'info' : 'success'"
     ><span class="status-dot" aria-hidden="true"></span>{{ ui(status()) }}</span
   >`,
 })

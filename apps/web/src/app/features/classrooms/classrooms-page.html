@@ -4,7 +4,9 @@
   @if (error()) {
     <div class="message danger" role="alert">
       <studio-icon name="warning" /><div>{{ error() }}</div>
-      <button class="btn small" type="button" (click)="retry()" i18n="@@ui_042c862e4467">Try again</button>
+      <button hlmBtn variant="outline" size="sm" type="button" (click)="retry()" i18n="@@ui_042c862e4467"
+        >Try again</button
+      >
     </div>
   }
 
@@ -15,10 +17,10 @@
         <p i18n="@@ui_a12c4169fb5a">Organize topics, teaching materials and documents by class.</p>
       </div>
       <div class="button-row">
-        <button brnButton class="btn primary" type="button" (click)="newClass()"
+        <button hlmBtn variant="default" type="button" (click)="newClass()"
           ><studio-icon name="plus" /> <ng-container i18n="@@ui_184f5c77d91d">Create class</ng-container></button
         >
-        <button class="btn" type="button" (click)="newDocument()"
+        <button hlmBtn variant="outline" type="button" (click)="newDocument()"
           ><studio-icon name="docs" />{{ ui('Create document') }}</button
         >
         <button class="link-button" type="button" (click)="sample()">{{ ui('Try a sample exam') }}</button>
@@ -116,11 +118,11 @@
           >
         </div>
         <div class="button-row">
-          <button class="btn" type="button" (click)="editLesson(data.classroom.id, activeLesson)"
+          <button hlmBtn variant="outline" type="button" (click)="editLesson(data.classroom.id, activeLesson)"
             ><studio-icon name="edit" /> <ng-container i18n="@@ui_ef9cbd15526e">Edit lesson</ng-container></button
           >
           @if (!data.classroom.archived) {
-            <button brnButton class="btn primary" type="button" (click)="newDocument(data.classroom, activeLesson)"
+            <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom, activeLesson)"
               ><studio-icon name="plus" /> <ng-container i18n="@@ui_fc51cb7ddc24">Create document</ng-container></button
             >
           }
@@ -167,7 +169,7 @@
         </div>
         <div class="button-row">
           @if (!data.classroom.archived) {
-            <button brnButton class="btn primary" type="button" (click)="newDocument(data.classroom)"
+            <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom)"
               ><studio-icon name="docs" />{{ ui('Create document') }}</button
             >
           }
@@ -246,7 +248,7 @@
                 <p class="long-text">{{ data.classroom.description }}</p>
               }
               <div class="class-details-footer">
-                <span class="badge"
+                <span hlmBadge
                   >{{ data.classroom.language === 'de' ? ui('German') : ui('English') }}
                   <ng-container i18n="@@ui_ec96667ac8c5">documents</ng-container></span
                 >
@@ -270,7 +272,9 @@
       }
     }
   } @else {
-    <button type="button" class="btn" (click)="openClass()" i18n="@@ui_0a2ab86a229d">Back to classes</button>
+    <button type="button" hlmBtn variant="outline" (click)="openClass()" i18n="@@ui_0a2ab86a229d"
+      >Back to classes</button
+    >
   }
 }
 
@@ -287,9 +291,10 @@
           @if (formError()) {
             <div class="message danger" role="alert">{{ formError() }}</div>
           }
-          <label class="field"
+          <label hlmField
             ><ng-container i18n="@@ui_069ae159597f">Class title</ng-container>
             <input
+              hlmInput
               name="title"
               [(ngModel)]="entry.value.title"
               required
@@ -298,9 +303,10 @@
               placeholder="e.g. Biology · Grade 5" />
           </label>
           <div class="field-grid">
-            <label class="field"
+            <label hlmField
               ><ng-container i18n="@@ui_8d183dbdcea3">Subject</ng-container
               ><input
+                hlmInput
                 name="subject"
                 [(ngModel)]="entry.value.subject"
                 required
@@ -308,9 +314,10 @@
                 i18n-placeholder="@@ui_ffa48e0bbc31"
                 placeholder="Biology"
             /></label>
-            <label class="field"
+            <label hlmField
               ><ng-container i18n="@@ui_1cf55c989eac">Grade / year group</ng-container
               ><input
+                hlmInput
                 name="grade"
                 [(ngModel)]="entry.value.grade"
                 required
@@ -322,23 +329,29 @@
           <details class="more" [open]="!!entry.id || !!entry.value.description || !!entry.value.schoolYear">
             <summary i18n="@@ui_86c0a35ec883">More options</summary>
             <div class="field-grid">
-              <label class="field"
+              <label hlmField
                 ><ng-container i18n="@@ui_c7d05ac0b94d">School year</ng-container>
                 <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span
-                ><input name="schoolYear" [(ngModel)]="entry.value.schoolYear" maxlength="32" placeholder="2026–27"
+                ><input
+                  hlmInput
+                  name="schoolYear"
+                  [(ngModel)]="entry.value.schoolYear"
+                  maxlength="32"
+                  placeholder="2026–27"
               /></label>
-              <label class="field"
+              <label hlmField
                 ><ng-container i18n="@@ui_63c5b6c1a617">Default document language</ng-container
-                ><select name="language" [(ngModel)]="entry.value.language">
+                ><select hlmNativeSelect name="language" [(ngModel)]="entry.value.language">
                   <option value="en" i18n="@@ui_649df08a448e">English</option
                   ><option value="de" i18n="@@ui_da91388c72d3">German</option>
                 </select></label
               >
             </div>
-            <label class="field mt-3"
+            <label hlmField class="mt-3"
               ><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container>
               <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
               <textarea
+                hlmTextarea
                 name="description"
                 [(ngModel)]="entry.value.description"
                 rows="3"
@@ -348,12 +361,18 @@
             </label>
           </details>
           <div class="button-row dialog-actions">
-            <button class="btn" type="button" [disabled]="saving()" (click)="close()" i18n="@@ui_77dfd2135f4d"
+            <button
+              hlmBtn
+              variant="outline"
+              type="button"
+              [disabled]="saving()"
+              (click)="close()"
+              i18n="@@ui_77dfd2135f4d"
               >Cancel</button
             >
             <button
-              brnButton
-              class="btn primary"
+              hlmBtn
+              variant="default"
               type="submit"
               [disabled]="
                 saving() || !entry.value.title.trim() || !entry.value.subject.trim() || !entry.value.grade.trim()
@@ -375,9 +394,10 @@
           @if (formError()) {
             <div class="message danger" role="alert">{{ formError() }}</div>
           }
-          <label class="field"
+          <label hlmField
             ><ng-container i18n="@@ui_8bcf8d731acd">Lesson title</ng-container>
             <input
+              hlmInput
               name="title"
               [(ngModel)]="entry.value.title"
               required
@@ -385,15 +405,16 @@
               i18n-placeholder="@@ui_81381f298c86"
               placeholder="e.g. Cells and living things" />
           </label>
-          <label class="field"
+          <label hlmField
             ><ng-container i18n="@@ui_dbb233a5eb58">Lesson date</ng-container>
             <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span
-            ><input type="date" name="date" [(ngModel)]="entry.value.date"
+            ><input hlmInput type="date" name="date" [(ngModel)]="entry.value.date"
           /></label>
-          <label class="field"
+          <label hlmField
             ><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container>
             <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
             <textarea
+              hlmTextarea
               name="description"
               [(ngModel)]="entry.value.description"
               rows="3"
@@ -401,10 +422,11 @@
               i18n-placeholder="@@ui_b761bafa05b8"
               placeholder="Key ideas, activities, or materials."></textarea>
           </label>
-          <label class="field"
+          <label hlmField
             ><ng-container i18n="@@ui_c46ae5ce4cee">Learning goals</ng-container>
             <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
             <textarea
+              hlmTextarea
               name="goals"
               [(ngModel)]="entry.value.goals"
               rows="3"
@@ -413,10 +435,16 @@
               placeholder="Students can identify and describe the parts of a plant cell."></textarea>
           </label>
           <div class="button-row dialog-actions">
-            <button class="btn" type="button" [disabled]="saving()" (click)="close()" i18n="@@ui_77dfd2135f4d"
+            <button
+              hlmBtn
+              variant="outline"
+              type="button"
+              [disabled]="saving()"
+              (click)="close()"
+              i18n="@@ui_77dfd2135f4d"
               >Cancel</button
             >
-            <button brnButton class="btn primary" type="submit" [disabled]="saving() || !entry.value.title.trim()">{{
+            <button hlmBtn variant="default" type="submit" [disabled]="saving() || !entry.value.title.trim()">{{
               ui('Save lesson')
             }}</button>
           </div>

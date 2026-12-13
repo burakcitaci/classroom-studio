@@ -1,3 +1,6 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmInput, HlmTextarea } from '../../shared/helm/hlm-field';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { Notifications } from '../../core/notifications';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
@@ -21,7 +24,18 @@ type Section = Assessment['sections'][number];
 
 @Component({
   selector: 'studio-assessment-editor',
-  imports: [FormsModule, Icon, CdkDrag, CdkDragHandle, CdkDropList],
+  imports: [
+    HlmButton,
+    HlmField,
+    HlmInput,
+    HlmTextarea,
+    HlmBadge,
+    FormsModule,
+    Icon,
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
+  ],
   templateUrl: './assessment-editor.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

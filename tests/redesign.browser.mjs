@@ -118,22 +118,39 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
     await page.setViewportSize({ width, height: 900 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
+  await expect(page.getByRole('button', { name: 'Open menu', exact: true })).toHaveCount(0);
 });
 
-test('both libraries share table metrics and keep their columns at narrow widths', async ({ page }, info) => {
+test('both libraries render Spartan’s table components and preserve keyboard scrolling', async ({ page }, info) => {
   await draftDocument(page, 'Ecosystems and the flow of energy through a food web');
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto('/?view=documents&lang=de');
   const table = page.getByRole('table');
   await expect(table.getByRole('columnheader')).toHaveCount(4);
   const cell = table.getByRole('cell').first();
-  await expect(cell).toHaveCSS('font-size', '14px');
-  await expect(table.getByRole('columnheader').first()).toHaveCSS('font-size', '12px');
+  await expect(table).toHaveClass(/\bspartan-table\b/);
+  await expect(table).toHaveCSS('caption-side', 'bottom');
+  await expect(table.locator('thead')).toHaveClass(/\bspartan-table-header\b/);
+  await expect(table.locator('tbody')).toHaveClass(/\bspartan-table-body\b/);
+  await expect(table.getByRole('row').last()).toHaveClass(/\bspartan-table-row\b/);
+  await expect(cell).toHaveClass(/\bspartan-table-cell\b/);
+  await expect(cell).toHaveCSS('white-space', 'nowrap');
+  await expect(table.getByRole('columnheader').first()).toHaveClass(/\bspartan-table-head\b/);
   await expect(table.getByRole('columnheader').first()).toHaveCSS('text-align', 'start');
+  await expect(table.getByRole('columnheader').last()).toHaveCSS('text-align', 'end');
+  const search = page.getByRole('searchbox');
+  const tableRegion = page.getByRole('region', { name: /^Alle Dokumente/ });
+  await expect(tableRegion).toHaveClass(/\bspartan-table-container\b/);
+  await expect(tableRegion).toHaveCSS('border-bottom-width', '1px');
+  await expect(tableRegion.getByRole('searchbox')).toHaveCount(0);
+  const searchBounds = await search.boundingBox();
+  const regionBounds = await tableRegion.boundingBox();
+  expect(searchBounds.y + searchBounds.height).toBeLessThan(regionBounds.y);
+  await expect(page.getByText(/^\d+ auf dieser Seite$/)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: info.outputPath('documents-de-tablet.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 320, height: 850 });
-  const scrollRegion = page.locator('.studio-table-scroll');
+  const scrollRegion = page.getByRole('region', { name: /^Alle Dokumente/ });
   await scrollRegion.focus();
   await expect(scrollRegion).toHaveCSS('outline-style', 'solid');
   await page.keyboard.press('ArrowRight');
@@ -143,8 +160,10 @@ test('both libraries share table metrics and keep their columns at narrow widths
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto('/?view=types&lang=en');
   await expect(table.getByRole('columnheader')).toHaveCount(3);
-  await expect(cell).toHaveCSS('font-size', '14px');
-  await expect(table.getByRole('columnheader').first()).toHaveCSS('font-size', '12px');
+  await expect(table).toHaveClass(/\bspartan-table\b/);
+  await expect(table).toHaveCSS('caption-side', 'bottom');
+  await expect(table.getByRole('columnheader').first()).toHaveClass(/\bspartan-table-head\b/);
+  await expect(cell).toHaveClass(/\bspartan-table-cell\b/);
   const heading = await page.getByRole('heading', { name: 'Document types', exact: true }).boundingBox();
   const action = await page.getByRole('button', { name: 'Create type', exact: true }).boundingBox();
   expect(action.y).toBeLessThan(heading.y + heading.height);
@@ -181,6 +200,30 @@ test('document type refresh distinguishes unavailable data from a stale list', a
   await refresh.click();
   await expect(alert).toContainText(staleNotice);
   await expect(table).toBeVisible();
+});
+
+test('Helm actions and fields share the theme across Classes and Document Types', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?lang=en');
+  const createClass = page.getByRole('button', { name: 'Create class', exact: true });
+  await expect(createClass).toHaveAttribute('data-slot', 'button');
+  await expect(createClass).toHaveAttribute('data-variant', 'default');
+  const primaryColor = await createClass.evaluate((button) => getComputedStyle(button).backgroundColor);
+
+  await page.goto('/?view=types&lang=en');
+  const createType = page.getByRole('button', { name: 'Create type', exact: true });
+  await expect(createType).toHaveCSS('background-color', primaryColor);
+  await page.keyboard.press('Tab');
+  await createType.focus();
+  await expect(createType).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByLabel('Type name')).toHaveAttribute('data-slot', 'input');
+  await expect(dialog.getByLabel('Output')).toHaveAttribute('data-slot', 'native-select');
+  await expect(dialog.getByLabel('Reusable guidance')).toHaveAttribute('data-slot', 'textarea');
+  await expect(dialog.getByRole('button', { name: 'Save type', exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(createType).toBeFocused();
 });
 
 test('generation explains the locked plan and model errors provide retry', async ({ page }) => {

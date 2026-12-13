@@ -1,64 +1,60 @@
 <studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')" />
 
 <section class="studio-table-panel" i18n-aria-label="@@ui_911b44bdfad4" aria-label="Document library">
+  <h2 class="sr-only" id="documents-table-heading" i18n="@@ui_5eb6fe96256e">All documents</h2>
   <div class="studio-table-toolbar">
-    <h2 id="documents-table-heading"
-      ><ng-container i18n="@@ui_5eb6fe96256e">All documents</ng-container>
-      @if (!loading() && !searchError()) {
-        <span class="count">{{ filtered.length }}</span>
-      }
-    </h2>
-    <div class="filters">
-      <label class="search"
-        ><studio-icon name="search" />
-        <input
-          type="search"
-          i18n-aria-label="@@ui_ef37afa17c14"
-          aria-label="Search documents"
-          i18n-placeholder="@@ui_ef37afa17c14"
-          placeholder="Search documents"
-          [(ngModel)]="search"
-          (ngModelChange)="filterChanged()"
-          maxlength="240" />
-      </label>
-      <label class="select-filter"
-        ><studio-icon name="book" />
-        <select
-          i18n-aria-label="@@ui_a5a9088b9155"
-          aria-label="Filter by class"
-          [(ngModel)]="classFilter"
-          (ngModelChange)="filterChanged()">
-          <option value="all" i18n="@@ui_341576bd8bc9">All classes</option>
-          <option value="unfiled" i18n="@@ui_c1aca7367373">Unfiled</option>
-          @for (option of classOptions(); track option.id) {
-            <option [value]="option.id">{{ option.title }}</option>
-          }
-        </select>
-      </label>
-      <label class="select-filter"
-        ><studio-icon name="filter" />
-        <select
-          i18n-aria-label="@@ui_53d21450d63a"
-          aria-label="Filter document type"
-          [(ngModel)]="filter"
-          (ngModelChange)="filterChanged()">
-          <option value="All types" i18n="@@ui_30c8a0fc9c1a">All types</option>
+    <label class="studio-table-search"
+      ><studio-icon name="search" />
+      <input
+        hlmInput
+        type="search"
+        i18n-aria-label="@@ui_ef37afa17c14"
+        aria-label="Search documents"
+        i18n-placeholder="@@ui_ef37afa17c14"
+        placeholder="Search documents"
+        [(ngModel)]="search"
+        (ngModelChange)="filterChanged()"
+        maxlength="240" />
+    </label>
+    <div class="studio-table-filters">
+      <select
+        hlmNativeSelect
+        i18n-aria-label="@@ui_a5a9088b9155"
+        aria-label="Filter by class"
+        [(ngModel)]="classFilter"
+        (ngModelChange)="filterChanged()">
+        <option value="all" i18n="@@ui_341576bd8bc9">All classes</option>
+        <option value="unfiled" i18n="@@ui_c1aca7367373">Unfiled</option>
+        @for (option of classOptions(); track option.id) {
+          <option [value]="option.id">{{ option.title }}</option>
+        }
+      </select>
+      <select
+        hlmNativeSelect
+        i18n-aria-label="@@ui_53d21450d63a"
+        aria-label="Filter document type"
+        [(ngModel)]="filter"
+        (ngModelChange)="filterChanged()">
+        <option value="All types" i18n="@@ui_30c8a0fc9c1a">All types</option>
 
-          @for (type of vm.documentTypes.items(); track type.id) {
-            <option [value]="type.id">{{ type.title }}</option>
-          }
-        </select>
-      </label>
-      <label class="select-filter"
-        ><select [attr.aria-label]="copy.status" [(ngModel)]="statusFilter" (ngModelChange)="filterChanged()"
-          ><option value="all" i18n="@@allDocumentStatuses">All statuses</option>
-          @for (status of ['Planning', 'Draft', 'Ready']; track status) {
-            <option [value]="status">{{ ui(status) }}</option>
-          }
-        </select></label
-      >
+        @for (type of vm.documentTypes.items(); track type.id) {
+          <option [value]="type.id">{{ type.title }}</option>
+        }
+      </select>
+      <select
+        hlmNativeSelect
+        [attr.aria-label]="copy.status"
+        [(ngModel)]="statusFilter"
+        (ngModelChange)="filterChanged()"
+        ><option value="all" i18n="@@allDocumentStatuses">All statuses</option>
+        @for (status of ['Planning', 'Draft', 'Ready']; track status) {
+          <option [value]="status">{{ ui(status) }}</option>
+        }
+      </select>
       @if (hasFilters) {
-        <button class="link-button" type="button" (click)="clearFilters()">{{ ui('Clear filters') }}</button>
+        <button hlmBtn variant="ghost" size="sm" type="button" (click)="clearFilters()">{{
+          ui('Clear filters')
+        }}</button>
       }
     </div>
   </div>
@@ -67,66 +63,80 @@
     <p class="empty-library" role="status" i18n="@@loadingDocuments">Loading documents…</p>
   } @else if (searchError()) {
     <div class="message danger" role="alert"
-      >{{ searchError() }} <button type="button" class="btn small" (click)="loadPage(1)">{{ ui('Retry') }}</button></div
+      >{{ searchError() }}
+      <button type="button" hlmBtn variant="outline" size="sm" (click)="loadPage(1)">{{ ui('Retry') }}</button></div
     >
   } @else if (filtered.length) {
-    <div class="studio-table-scroll" role="region" aria-labelledby="documents-table-heading" tabindex="0">
-      <table class="studio-table">
-        <thead
-          ><tr
-            ><th scope="col" i18n="@@ui_e214b8a29923">Document</th><th scope="col" i18n="@@ui_3deb74565196">Type</th
-            ><th scope="col" i18n="@@ui_bae7d5be7082">Status</th
-            ><th scope="col" i18n="@@ui_f2f8570ddd7b">Updated</th></tr
+    <div
+      hlmTableContainer
+      class="studio-table-viewport"
+      role="region"
+      tabindex="0"
+      aria-labelledby="documents-table-heading">
+      <table hlmTable>
+        <thead hlmTHead
+          ><tr hlmTr
+            ><th hlmTh scope="col" i18n="@@ui_e214b8a29923">Document</th
+            ><th hlmTh scope="col" i18n="@@ui_3deb74565196">Type</th
+            ><th hlmTh scope="col" i18n="@@ui_bae7d5be7082">Status</th
+            ><th hlmTh class="text-end" scope="col" i18n="@@ui_f2f8570ddd7b">Updated</th></tr
           ></thead
         >
-        <tbody>
+        <tbody hlmTBody>
           @for (item of filtered; track item.id) {
-            <tr (click)="vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)">
-              <td>
+            <tr hlmTr (click)="vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)">
+              <td hlmTd>
                 <button
-                  class="document-title"
+                  class="document-title studio-table-record"
                   type="button"
                   (click)="
                     $event.stopPropagation(); vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)
                   ">
-                  <span class="doc-icon"><studio-icon name="docs" /></span>
-                  <span class="document-label"
-                    ><strong>{{ item.title }}</strong
+                  <span class="studio-table-record-icon"><studio-icon name="docs" /></span>
+                  <span class="studio-table-record-label"
+                    ><span>{{ item.title }}</span
                     ><small>{{ summaryLabel(item) }}</small></span
                   >
                 </button>
               </td>
-              <td>{{ item.documentType?.title ?? ui(item.kind) }}</td>
-              <td><studio-status-badge [status]="item.status" /></td>
-              <td
-                ><time [attr.datetime]="item.updated">{{ shortDate(item.updated) }}</time></td
+              <td hlmTd>{{ item.documentType?.title ?? ui(item.kind) }}</td>
+              <td hlmTd><studio-status-badge [status]="item.status" /></td>
+              <td hlmTd class="text-end"
+                ><time class="tabular-nums" [attr.datetime]="item.updated">{{ shortDate(item.updated) }}</time></td
               >
             </tr>
           }
         </tbody>
       </table>
     </div>
-    @if (pageNumber > 1 || page().hasMore) {
-      <nav class="button-row studio-table-footer" aria-label="Document pages" i18n-aria-label="@@documentPages">
-        <button
-          type="button"
-          class="btn small"
-          [disabled]="pageNumber === 1"
-          (click)="loadPage(pageNumber - 1)"
-          i18n="@@previousDocumentsPage"
-          >Previous page</button
-        >
-        <span i18n="@@documentPageNumber">Page {{ pageNumber }}</span>
-        <button
-          type="button"
-          class="btn small"
-          [disabled]="!page().hasMore"
-          (click)="loadPage(pageNumber + 1)"
-          i18n="@@nextDocumentsPage"
-          >Next page</button
-        >
-      </nav>
-    }
+    <div class="studio-table-footer">
+      <span i18n="@@documentRowsOnPage">{{ filtered.length }} on this page</span>
+      @if (pageNumber > 1 || page().hasMore) {
+        <nav class="button-row" aria-label="Document pages" i18n-aria-label="@@documentPages">
+          <button
+            type="button"
+            hlmBtn
+            variant="outline"
+            size="sm"
+            [disabled]="pageNumber === 1"
+            (click)="loadPage(pageNumber - 1)"
+            i18n="@@previousDocumentsPage"
+            >Previous page</button
+          >
+          <span i18n="@@documentPageNumber">Page {{ pageNumber }}</span>
+          <button
+            type="button"
+            hlmBtn
+            variant="outline"
+            size="sm"
+            [disabled]="!page().hasMore"
+            (click)="loadPage(pageNumber + 1)"
+            i18n="@@nextDocumentsPage"
+            >Next page</button
+          >
+        </nav>
+      }
+    </div>
   } @else {
     <div class="empty-library">
       <span class="empty-icon"><studio-icon [name]="hasFilters ? 'search' : 'docs'" /></span>
@@ -135,7 +145,9 @@
         hasFilters ? ui('Try a different search or clear the filters.') : ui('Open Classes to create a document.')
       }}</p>
       @if (hasFilters) {
-        <button type="button" class="btn small" (click)="clearFilters()" i18n="@@ui_412226715c56">Clear filters</button>
+        <button type="button" hlmBtn variant="outline" size="sm" (click)="clearFilters()" i18n="@@ui_412226715c56"
+          >Clear filters</button
+        >
       }
     </div>
   }

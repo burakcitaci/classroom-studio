@@ -1,3 +1,4 @@
+import { HlmButton } from './shared/helm/hlm-button';
 import { StudioToaster } from './shared/toaster/studio-toaster';
 import { interfaceLocale, rememberLocale, type InterfaceLocale } from './core/i18n/locale';
 import { ui } from './core/i18n/ui-messages';
@@ -15,6 +16,7 @@ import { NgTemplateOutlet } from '@angular/common';
 @Component({
   selector: 'studio-root',
   imports: [
+    HlmButton,
     ClassroomsPage,
     DocumentsPage,
     DocumentWorkspace,

@@ -1,3 +1,6 @@
+import { HlmTableImports } from '../../shared/helm/spartan/table';
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmInput, HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { PageHeader, StatusBadge, designCopy } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
@@ -12,7 +15,7 @@ import { ClassroomsApi } from '../classrooms/classrooms-api';
 
 @Component({
   selector: 'studio-documents-page',
-  imports: [FormsModule, Icon, PageHeader, StatusBadge],
+  imports: [HlmTableImports, HlmButton, HlmInput, HlmNativeSelect, FormsModule, Icon, PageHeader, StatusBadge],
   templateUrl: './documents-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

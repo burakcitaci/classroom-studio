@@ -1,3 +1,6 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmInput } from '../../shared/helm/hlm-field';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { DocumentFiling } from '../classrooms/document-filing';
 import { FormsModule } from '@angular/forms';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
@@ -13,7 +16,7 @@ import { formatTimestamp } from '../../shared/format-timestamp';
 
 @Component({
   selector: 'studio-version-history',
-  imports: [DocumentFiling, Icon, EmptyState, FormsModule, TeacherDialog],
+  imports: [HlmButton, HlmField, HlmInput, HlmBadge, DocumentFiling, Icon, EmptyState, FormsModule, TeacherDialog],
   templateUrl: './version-history.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

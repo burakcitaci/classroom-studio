@@ -1,3 +1,6 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { GenerationControls } from '../workspace/generation-controls';
 import { DocumentTypesManager } from '../document-types/document-types-manager';
 import type { DocumentType } from '../../../../../../libs/contracts/src';
@@ -5,14 +8,25 @@ import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
-import { StudioButton } from '../../shared/studio-ui';
 import { FormsModule } from '@angular/forms';
 import { modes, topicTextLimit, type RagMode } from '../../../../../../libs/contracts/src';
 import { SourceMaterials } from '../sources/source-materials';
 
 @Component({
   selector: 'studio-assessment-brief',
-  imports: [FormsModule, Icon, SourceMaterials, DocumentTypesManager, GenerationControls, StudioButton],
+  imports: [
+    HlmButton,
+    HlmField,
+    HlmInput,
+    HlmNativeSelect,
+    HlmTextarea,
+    HlmBadge,
+    FormsModule,
+    Icon,
+    SourceMaterials,
+    DocumentTypesManager,
+    GenerationControls,
+  ],
   templateUrl: './assessment-brief.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

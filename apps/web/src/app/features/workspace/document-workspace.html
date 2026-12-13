@@ -18,12 +18,13 @@
     </div>
     <div class="document-header-actions">
       <details class="overflow-menu">
-        <summary class="btn"
+        <summary data-slot="button"
           ><ng-container i18n="@@documentActions">Document actions</ng-container> <studio-icon name="down"
         /></summary>
         <div class="menu-popover">
           <button
-            class="btn ghost"
+            hlmBtn
+            variant="ghost"
             type="button"
             aria-haspopup="dialog"
             [disabled]="vm.savingPlan"
@@ -31,7 +32,8 @@
             >{{ ui('Organize') }}</button
           >
           <button
-            class="btn ghost"
+            hlmBtn
+            variant="ghost"
             type="button"
             aria-haspopup="dialog"
             [disabled]="vm.busy || vm.planEditing"
@@ -42,18 +44,23 @@
         </div>
       </details>
       @if (vm.draft) {
-        <button class="btn" type="button" aria-haspopup="dialog" (click)="vm.toggleExports()"
+        <button hlmBtn variant="outline" type="button" aria-haspopup="dialog" (click)="vm.toggleExports()"
           ><studio-icon name="download" />{{ ui('Export') }}</button
         >
         @if (selectedTab === 'editor') {
-          <button class="btn primary ready-action" [disabled]="vm.busy || doc.ready" (click)="editor()?.markReady()"
+          <button
+            hlmBtn
+            variant="default"
+            class="ready-action"
+            [disabled]="vm.busy || doc.ready"
+            (click)="editor()?.markReady()"
             ><studio-icon name="check" />{{ doc.ready ? ui('Ready') : ui('Mark as ready') }}</button
           >
         } @else {
-          <button class="btn primary" (click)="vm.selectTab('editor')">{{ ui('Open editor') }}</button>
+          <button hlmBtn variant="default" (click)="vm.selectTab('editor')">{{ ui('Open editor') }}</button>
         }
       } @else if (selectedTab !== 'brief') {
-        <button class="btn primary" (click)="vm.selectTab('brief')"
+        <button hlmBtn variant="default" (click)="vm.selectTab('brief')"
           ><studio-icon name="spark" />{{ ui('Generate draft') }}</button
         >
       }
@@ -90,15 +97,18 @@
             <div class="button-row">
               <button
                 type="button"
-                class="btn small"
-                [class.primary]="preferred"
+                hlmBtn
+                size="sm"
+                [variant]="preferred ? 'default' : 'outline'"
                 (click)="vm.export(copy, 'docx', vm.exportVersion)"
                 i18n="@@ui_f98e5ce3b490"
                 >Download Word</button
               >
               <button
                 type="button"
-                class="btn small"
+                hlmBtn
+                variant="outline"
+                size="sm"
                 (click)="vm.export(copy, 'print', vm.exportVersion)"
                 i18n="@@ui_9e7c0f331d31"
                 >Print preview</button
@@ -130,7 +140,7 @@
       }
     </div>
     @if (selectedTab === 'editor') {
-      <button class="btn ghost small" type="button" aria-haspopup="dialog" (click)="vm.selectTab('audit')"
+      <button hlmBtn variant="ghost" size="sm" type="button" aria-haspopup="dialog" (click)="vm.selectTab('audit')"
         ><studio-icon name="audit" />{{ copy.why }}</button
       >
     }

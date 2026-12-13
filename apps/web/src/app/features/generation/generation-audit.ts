@@ -1,3 +1,5 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { EmptyState, designCopy } from '../../shared/studio-ui';
 import { ui } from '../../core/i18n/ui-messages';
@@ -9,7 +11,7 @@ import { formatTimestamp } from '../../shared/format-timestamp';
 
 @Component({
   selector: 'studio-generation-audit',
-  imports: [Icon, EmptyState],
+  imports: [HlmButton, HlmBadge, Icon, EmptyState],
   templateUrl: './generation-audit.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

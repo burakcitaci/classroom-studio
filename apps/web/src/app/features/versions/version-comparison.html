@@ -4,14 +4,20 @@
       ><div class="eyebrow muted" i18n="@@ui_0238c7b34879">SIDE BY SIDE</div
       ><h2 i18n="@@ui_a7c849e6eaaa">Compare versions</h2>
       <p i18n="@@ui_4121d503d4a6">See how questions, instructions and generation settings changed.</p></div
-    ><button class="btn small" (click)="vm.compareDraft()" [disabled]="!vm.revisions.length" i18n="@@ui_02d549c621e2"
+    ><button
+      hlmBtn
+      variant="outline"
+      size="sm"
+      (click)="vm.compareDraft()"
+      [disabled]="!vm.revisions.length"
+      i18n="@@ui_02d549c621e2"
       >Draft vs previous</button
     ></div
   >
   <div class="field-grid compare-grid">
-    <label class="field"
+    <label hlmField
       ><ng-container i18n="@@ui_743697cd2437">Earlier version</ng-container
-      ><select [(ngModel)]="vm.compareLeft"
+      ><select hlmNativeSelect [(ngModel)]="vm.compareLeft"
         ><option value="" i18n="@@ui_bd007d33c5e8">Choose a version</option>
         @if (vm.draft) {
           <option value="working" i18n="@@ui_9b4b98750504">Working draft</option>
@@ -24,9 +30,9 @@
         }
       </select></label
     >
-    <label class="field"
+    <label hlmField
       ><ng-container i18n="@@ui_3a04b1f074cb">Later version</ng-container
-      ><select [(ngModel)]="vm.compareRight"
+      ><select hlmNativeSelect [(ngModel)]="vm.compareRight"
         ><option value="" i18n="@@ui_bd007d33c5e8">Choose a version</option>
         @if (vm.draft) {
           <option value="working" i18n="@@ui_9b4b98750504">Working draft</option>
@@ -47,7 +53,7 @@
         @if (row.left !== row.right) {
           <div class="diff-block"
             ><div class="diff-label"
-              >{{ ui(row.key) }} <span class="badge amber" i18n="@@ui_978e8c33224d">Edited</span></div
+              >{{ ui(row.key) }} <span hlmBadge variant="warning" i18n="@@ui_978e8c33224d">Edited</span></div
             >
             <div class="compare-grid"
               ><div class="diff-side before">{{ row.left || '—' }}</div
@@ -61,7 +67,7 @@
           <div class="diff-block"
             ><div class="diff-label"
               ><ng-container i18n="@@ui_6d3a3f9c5f8b">Selected sources</ng-container>
-              <span class="badge amber" i18n="@@ui_978e8c33224d">Edited</span></div
+              <span hlmBadge variant="warning" i18n="@@ui_978e8c33224d">Edited</span></div
             >
             <div class="compare-grid"
               ><div class="diff-side before">{{ sources.left }}</div
@@ -76,14 +82,20 @@
           ><div class="diff-label">
             @for (label of row.labels; track label) {
               <span
-                class="badge"
-                [class.green]="label === 'Added'"
-                [class.red]="label === 'Removed'"
-                [class.amber]="label === 'Edited' || label === 'Reordered'"
+                hlmBadge
+                [variant]="
+                  label === 'Added'
+                    ? 'success'
+                    : label === 'Removed'
+                      ? 'destructive'
+                      : label === 'Edited' || label === 'Reordered'
+                        ? 'warning'
+                        : 'neutral'
+                "
                 >{{ ui(label) }}</span
               >
             } @empty {
-              <span class="badge" i18n="@@ui_51ed65113221">Unchanged</span>
+              <span hlmBadge i18n="@@ui_51ed65113221">Unchanged</span>
             }
             @if (row.edited.length) {
               {{ row.edited.map(ui).join(' · ') }}

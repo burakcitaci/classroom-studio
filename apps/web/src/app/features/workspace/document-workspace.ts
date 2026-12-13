@@ -1,3 +1,4 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
 import { StatusBadge, designCopy } from '../../shared/studio-ui';
@@ -16,6 +17,7 @@ import { workspaceTabs } from './workspace-tabs';
 @Component({
   selector: 'studio-document-workspace',
   imports: [
+    HlmButton,
     Icon,
     AssessmentBrief,
     AssessmentEditor,

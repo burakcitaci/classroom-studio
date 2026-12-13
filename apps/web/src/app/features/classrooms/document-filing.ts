@@ -1,3 +1,5 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, input, OnInit, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -8,7 +10,7 @@ import { ClassroomsApi } from './classrooms-api';
 
 @Component({
   selector: 'studio-document-filing',
-  imports: [FormsModule, TeacherDialog],
+  imports: [HlmButton, HlmField, HlmNativeSelect, FormsModule, TeacherDialog],
   templateUrl: './document-filing.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1,3 +1,4 @@
+import { HlmButton } from '../helm/hlm-button';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import {
@@ -11,7 +12,7 @@ import { Icon } from '../icon/icon';
 
 @Component({
   selector: 'studio-teacher-dialog',
-  imports: [BrnDialog, BrnDialogClose, BrnDialogContent, BrnDialogDescription, BrnDialogTitle, Icon],
+  imports: [HlmButton, BrnDialog, BrnDialogClose, BrnDialogContent, BrnDialogDescription, BrnDialogTitle, Icon],
   templateUrl: './teacher-dialog.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

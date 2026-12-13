@@ -1,3 +1,6 @@
+import { HlmTableImports } from '../../shared/helm/spartan/table';
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal, type OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -15,7 +18,18 @@ import { designCopy } from '../../shared/studio-ui';
 
 @Component({
   selector: 'studio-document-types-manager',
-  imports: [FormsModule, TeacherDialog, Icon, NgTemplateOutlet],
+  imports: [
+    HlmTableImports,
+    HlmButton,
+    HlmField,
+    HlmInput,
+    HlmNativeSelect,
+    HlmTextarea,
+    FormsModule,
+    TeacherDialog,
+    Icon,
+    NgTemplateOutlet,
+  ],
   templateUrl: './document-types-manager.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

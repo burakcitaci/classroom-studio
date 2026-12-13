@@ -4,9 +4,9 @@
       @if (error()) {
         <p class="message danger" role="alert">{{ error() }}</p>
       }
-      <label class="field"
+      <label hlmField
         ><span i18n="@@ui_300b6ef0cdd8">Document type</span>
-        <select name="kind" [ngModel]="kind()" (ngModelChange)="kind.set($event)" [disabled]="vm.busy">
+        <select hlmNativeSelect name="kind" [ngModel]="kind()" (ngModelChange)="kind.set($event)" [disabled]="vm.busy">
           @for (type of vm.documentTypes.items(); track type.id) {
             <option [value]="type.id">{{ type.title }}</option>
           }
@@ -23,9 +23,10 @@
           @if (locationError()) {
             <p class="message danger" role="alert">{{ locationError() }}</p>
           }
-          <label class="field"
+          <label hlmField
             ><span i18n="@@ui_41ff354b2b33">Class</span>
             <select
+              hlmNativeSelect
               name="class"
               [ngModel]="classId()"
               (ngModelChange)="chooseClass($event)"
@@ -37,9 +38,9 @@
             </select>
           </label>
           @if (lessons().length && !loading()) {
-            <label class="field"
+            <label hlmField
               ><span i18n="@@ui_188ecdea21f3">Lesson</span>
-              <select name="lesson" [(ngModel)]="lessonId" [disabled]="vm.busy">
+              <select hlmNativeSelect name="lesson" [(ngModel)]="lessonId" [disabled]="vm.busy">
                 <option value="" i18n="@@ui_adda9d3c2b48">Class only</option>
                 @for (lesson of lessons(); track lesson.id) {
                   <option [value]="lesson.id">{{ lesson.title }}</option>
@@ -57,7 +58,9 @@
           <div class="message danger" role="alert" i18n="@@libraryLoadError"
             >Could not load topics and class materials.</div
           >
-          <button type="button" class="btn small" (click)="library.reload()" i18n="@@ui_042c862e4467">Try again</button>
+          <button type="button" hlmBtn variant="outline" size="sm" (click)="library.reload()" i18n="@@ui_042c862e4467"
+            >Try again</button
+          >
         } @else if (!library.hasValue() && library.isLoading()) {
           <p class="form-help" role="status" i18n="@@libraryLoading">Loading class materials and topics…</p>
         } @else if (library.hasValue() && (topics().length || library.value()!.materials.length)) {
@@ -117,9 +120,14 @@
             </div>
           </fieldset>
           @if (formats().length) {
-            <label class="field creation-section"
+            <label hlmField class="creation-section"
               ><span i18n="@@documentFormatFile">Format reference (optional)</span>
-              <select name="format" [ngModel]="formatId()" (ngModelChange)="formatId.set($event)" [disabled]="vm.busy">
+              <select
+                hlmNativeSelect
+                name="format"
+                [ngModel]="formatId()"
+                (ngModelChange)="formatId.set($event)"
+                [disabled]="vm.busy">
                 <option value="" i18n="@@documentNoFormatFile">No format reference</option>
                 @for (material of formats(); track material.id) {
                   <option
@@ -145,11 +153,18 @@
         }
       }
       <div class="button-row dialog-actions">
-        <button class="btn" type="button" [disabled]="vm.busy" (click)="closed.emit()" i18n="@@ui_77dfd2135f4d"
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          [disabled]="vm.busy"
+          (click)="closed.emit()"
+          i18n="@@ui_77dfd2135f4d"
           >Cancel</button
         >
         <button
-          class="btn primary"
+          hlmBtn
+          variant="default"
           type="submit"
           [disabled]="vm.busy || loading() || !kind() || selectedCount() > sourceLimit"
           i18n="@@ui_fc51cb7ddc24"
@@ -159,6 +174,6 @@
     </form>
   } @else {
     <p>{{ copy.noTypes }}</p>
-    <button class="btn primary mt-3" type="button" (click)="manageTypes()">{{ copy.manageTypes }}</button>
+    <button hlmBtn variant="default" class="mt-3" type="button" (click)="manageTypes()">{{ copy.manageTypes }}</button>
   }
 </studio-teacher-dialog>

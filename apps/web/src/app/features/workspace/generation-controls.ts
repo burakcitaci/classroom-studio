@@ -1,16 +1,20 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmInput, HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { WorkspaceStore } from './workspace-store';
 import { ui } from '../../core/i18n/ui-messages';
 
 @Component({
+  imports: [HlmButton, HlmField, HlmInput, HlmNativeSelect],
   selector: 'studio-generation-controls',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <section class="panel generation-panel" aria-labelledby="generation-settings-heading">
     <h2 id="generation-settings-heading" i18n="@@generationSettings">Generation settings</h2>
     <div class="generation-model-field">
-      <label class="field" for="document-ollama-model">
+      <label hlmField for="document-ollama-model">
         <span>{{ ui('Ollama model') }}</span>
         <select
+          hlmNativeSelect
           id="document-ollama-model"
           #modelChoice
           (change)="vm.chooseGenerationModel(modelChoice.value)"
@@ -34,7 +38,7 @@ import { ui } from '../../core/i18n/ui-messages';
       } @else {
         <div class="message danger model-error" role="alert"
           ><div>{{ vm.modelListError }}</div
-          ><button class="btn small" (click)="vm.loadModels()" [disabled]="vm.loadingModels">{{
+          ><button hlmBtn variant="outline" size="sm" (click)="vm.loadModels()" [disabled]="vm.loadingModels">{{
             ui('Retry')
           }}</button></div
         >
@@ -63,9 +67,10 @@ import { ui } from '../../core/i18n/ui-messages';
           >Use Gemini for a second opinion on drafts. The API server keeps this connection until it restarts.</p
         >
         <form class="generation-model-field" (submit)="$event.preventDefault(); connectGemini(model, key, external)">
-          <label class="field"
+          <label hlmField
             ><span i18n="@@geminiModelId">Gemini model ID</span>
             <input
+              hlmInput
               #model
               name="gemini-model"
               [value]="vm.geminiModel()"
@@ -74,9 +79,10 @@ import { ui } from '../../core/i18n/ui-messages';
               placeholder="gemini-…"
               [disabled]="connecting()" />
           </label>
-          <label class="field"
+          <label hlmField
             ><span i18n="@@geminiApiKey">Gemini API key</span>
             <input
+              hlmInput
               #key
               name="gemini-key"
               type="password"
@@ -90,7 +96,7 @@ import { ui } from '../../core/i18n/ui-messages';
               >Could not connect to Gemini. Check the API key and model ID.</p
             >
           }
-          <button class="btn small" type="submit" [disabled]="connecting() || vm.busy || !!vm.active">
+          <button hlmBtn variant="outline" size="sm" type="submit" [disabled]="connecting() || vm.busy || !!vm.active">
             @if (connecting()) {
               <ng-container i18n="@@geminiConnecting">Connecting to Gemini…</ng-container>
             } @else {
@@ -102,9 +108,10 @@ import { ui } from '../../core/i18n/ui-messages';
     </div>
     <div class="generation-review">
       <h3 i18n="@@draftReviewOptions">Draft review</h3>
-      <label class="field">
+      <label hlmField>
         <span i18n="@@draftReviewMode">Review mode</span>
         <select
+          hlmNativeSelect
           #reviewChoice
           [value]="vm.reviewMode()"
           (change)="vm.chooseReview(reviewChoice.value)"
@@ -123,9 +130,10 @@ import { ui } from '../../core/i18n/ui-messages';
         </select>
       </label>
       @if (vm.reviewMode() !== 'standard' && vm.reviewerModels.length) {
-        <label class="field">
+        <label hlmField>
           <span i18n="@@draftReviewModel">Ollama source reviewer</span>
           <select
+            hlmNativeSelect
             #reviewer
             [value]="vm.reviewerModel"
             (change)="vm.preferredReviewer.set(reviewer.value)"
@@ -150,9 +158,9 @@ import { ui } from '../../core/i18n/ui-messages';
       }
       @if (vm.reviewMode() === 'gemini') {
         <p id="gemini-review-data" i18n="@@draftReviewCloudHelp"
-          >Google receives the plan, grade, point target, and the draft’s questions, instructions, answers and
-          scoring. Original uploads, retrieved excerpts and private notes stay in Studio. Draft text can contain
-          material drawn from your sources.</p
+          >Google receives the plan, grade, point target, and the draft’s questions, instructions, answers and scoring.
+          Original uploads, retrieved excerpts and private notes stay in Studio. Draft text can contain material drawn
+          from your sources.</p
         >
         <label class="check-label"
           ><input

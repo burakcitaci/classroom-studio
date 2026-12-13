@@ -14,10 +14,10 @@
           ><strong>{{ summary.settings.questionId ? ui('Question regeneration') : ui('Draft generation') }}</strong
           ><small>{{ time(summary.created) }} · {{ ui(summary.settings.rag) }} · {{ summary.model }}</small></span
         >
-        <span class="badge" [class.green]="summary.stage === 'succeeded'" [class.red]="summary.stage === 'failed'">{{
-          ui(summary.stage)
-        }}</span
-        ><studio-icon name="down" />
+        <span
+          hlmBadge
+          [variant]="summary.stage === 'succeeded' ? 'success' : summary.stage === 'failed' ? 'destructive' : 'neutral'"
+          >{{ ui(summary.stage) }}</span><studio-icon name="down" />
       </button>
       @if (currentAudit() === summary.id) {
         @if (detail(); as job) {
@@ -145,7 +145,7 @@
             <ul class="audit-sources">
               @for (source of job.sources; track source.id) {
                 <li
-                  >{{ source.name }} <span class="badge">{{ ui(jobRole(job, source.id)) }}</span></li
+                  >{{ source.name }} <span hlmBadge>{{ ui(jobRole(job, source.id)) }}</span></li
                 >
               } @empty {
                 <li i18n="@@ui_c459b49a2a7e">Brief only</li>
@@ -179,7 +179,7 @@
               </ul>
             }
             @if (revisionFor(job); as version) {
-              <button class="btn small mt-4" (click)="vm.viewVersion(version)"
+              <button hlmBtn variant="outline" size="sm" class="mt-4" (click)="vm.viewVersion(version)"
                 ><ng-container i18n="@@ui_7d2549e6e274">Open resulting version</ng-container>
                 {{ version.number }}</button
               >

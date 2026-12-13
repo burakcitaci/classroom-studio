@@ -22,21 +22,23 @@
             <ng-container i18n="@@ui_819f41f05837">points</ng-container></small
           ></div
         >
-        <span class="badge" [class.green]="version.kind === 'Ready'">{{ ui(version.kind) }}</span>
-        <button class="btn small" (click)="vm.viewVersion(version)"
+        <span hlmBadge [variant]="version.kind === 'Ready' ? 'success' : 'neutral'">{{ ui(version.kind) }}</span>
+        <button hlmBtn variant="outline" size="sm" (click)="vm.viewVersion(version)"
           ><ng-container i18n="@@ui_933d4419bb90">Preview version</ng-container> {{ version.number }}</button
         >
         <div class="history-actions button-row"
           ><button
-            class="btn ghost small"
+            hlmBtn
+            variant="ghost"
+            size="sm"
             (click)="editName(version)"
             [attr.aria-label]="copy.renameVersion + ' ' + version.number"
             ><studio-icon name="edit" />{{ copy.renameVersion }}</button
-          ><button class="btn ghost small" [disabled]="vm.busy" (click)="vm.restore(version)">{{
+          ><button hlmBtn variant="ghost" size="sm" [disabled]="vm.busy" (click)="vm.restore(version)">{{
             ui('Restore as working draft')
           }}</button
-          ><button class="btn ghost small" (click)="vm.toggleExports(version)">{{ ui('Export') }}</button
-          ><button class="btn ghost small" [disabled]="!vm.draft" (click)="compare(version)"
+          ><button hlmBtn variant="ghost" size="sm" (click)="vm.toggleExports(version)">{{ ui('Export') }}</button
+          ><button hlmBtn variant="ghost" size="sm" [disabled]="!vm.draft" (click)="compare(version)"
             ><studio-icon name="compare" />{{ copy.compare }}</button
           ></div
         >
@@ -46,7 +48,9 @@
         icon="history"
         [title]="copy.noVersions"
         [description]="ui('Saved versions will appear after your first generation or explicit save.')"
-        ><button class="btn" (click)="vm.selectTab('editor')">{{ ui('Open editor') }}</button></studio-empty-state
+        ><button hlmBtn variant="outline" (click)="vm.selectTab('editor')">{{
+          ui('Open editor')
+        }}</button></studio-empty-state
       >
     }
   </section>
@@ -58,22 +62,29 @@
             ><ng-container i18n="@@ui_b33892fbddef">VERSION</ng-container> {{ version.number }} ·
             {{ ui(version.kind).toUpperCase() }}</div
           >
-          <h2>{{ version.name || version.draft.title }}</h2
-          ><p>{{ version.draft.instructions }}</p></div
+          <h2>{{ version.name || version.draft.title }}</h2><p>{{ version.draft.instructions }}</p></div
         >
         <button
-          class="icon-button"
+          hlmBtn
+          variant="ghost"
+          size="icon"
           i18n-aria-label="@@ui_5ea4651e0596"
           aria-label="Close version preview"
           (click)="vm.preview = undefined"
           ><studio-icon name="x" /></button
       ></div>
       <div class="button-row">
-        <button class="btn small primary" [disabled]="vm.busy" (click)="vm.restore(version)" i18n="@@ui_111b3068e276"
+        <button
+          hlmBtn
+          variant="default"
+          size="sm"
+          [disabled]="vm.busy"
+          (click)="vm.restore(version)"
+          i18n="@@ui_111b3068e276"
           >Restore as working draft</button
         >
-        <button class="btn small" (click)="vm.toggleExports(version)">{{ ui('Export') }}</button>
-        <button class="btn small" (click)="duplicateVersion = version" i18n="@@duplicateVersion"
+        <button hlmBtn variant="outline" size="sm" (click)="vm.toggleExports(version)">{{ ui('Export') }}</button>
+        <button hlmBtn variant="outline" size="sm" (click)="duplicateVersion = version" i18n="@@duplicateVersion"
           >Duplicate version</button
         >
       </div>
@@ -85,11 +96,8 @@
             @for (question of section.questions; track question.id) {
               <li
                 ><strong>{{ question.prompt }}</strong>
-                <span class="badge"
-                  >{{ question.points }} <ng-container i18n="@@ui_4abdfc6d463e">pts</ng-container></span
-                >
-                <p>{{ question.answer }}</p
-                ><p>{{ question.rubric }}</p>
+                <span hlmBadge>{{ question.points }} <ng-container i18n="@@ui_4abdfc6d463e">pts</ng-container></span>
+                <p>{{ question.answer }}</p><p>{{ question.rubric }}</p>
                 @for (source of evidenceFor(version.draft, question); track source.id) {
                   <details class="evidence"
                     ><summary
@@ -127,9 +135,10 @@
     [busy]="savingName"
     (closed)="renaming = undefined">
     <form (ngSubmit)="saveName()"
-      ><label class="field"
+      ><label hlmField
         >{{ copy.versionName
         }}<input
+          hlmInput
           name="version-name"
           [(ngModel)]="nameDraft"
           maxlength="120"
@@ -137,10 +146,10 @@
           [placeholder]="ui('Version') + ' ' + version.number"
       /></label>
       <div class="button-row dialog-actions"
-        ><button class="btn" type="button" [disabled]="savingName" (click)="renaming = undefined">{{
+        ><button hlmBtn variant="outline" type="button" [disabled]="savingName" (click)="renaming = undefined">{{
           ui('Cancel')
         }}</button
-        ><button class="btn primary" type="submit" [disabled]="savingName">{{ copy.saveName }}</button></div
+        ><button hlmBtn variant="default" type="submit" [disabled]="savingName">{{ copy.saveName }}</button></div
       >
     </form>
   </studio-teacher-dialog>

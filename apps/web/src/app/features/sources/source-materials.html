@@ -2,7 +2,7 @@
   <section class="panel">
     <div class="section-head"
       ><div
-          ><h2 id="source-materials-heading" i18n="@@ui_adb65323c1e6">Add your materials</h2
+        ><h2 id="source-materials-heading" i18n="@@ui_adb65323c1e6">Add your materials</h2
         ><p i18n="@@ui_735415cffadf"
           >Add facts and teaching materials for the draft. Studio extracts facts from old exams used as content and uses
           format references to guide the structure.</p
@@ -31,28 +31,32 @@
         aria-label="Upload source files"
         (change)="vm.upload(picker.files); picker.value = ''" />
       <button
-        class="btn small"
+        hlmBtn
+        variant="outline"
+        size="sm"
         (click)="picker.click()"
         [disabled]="vm.uploading || vm.busy || vm.activeSourceCount >= vm.sourceLimit"
         i18n="@@ui_524932e050e3"
         >Browse files</button
       >
     </div>
-    <button class="btn small mt-3" (click)="vm.noteDraft.open = !vm.noteDraft.open"
+    <button hlmBtn variant="outline" size="sm" class="mt-3" (click)="vm.noteDraft.open = !vm.noteDraft.open"
       ><studio-icon name="plus" /> <ng-container i18n="@@ui_662579651e8d">Paste notes</ng-container></button
     >
     @if (vm.noteDraft.open) {
       <div class="note-form">
-        <label class="field"
+        <label hlmField
           ><ng-container i18n="@@ui_8d1cf99c8e88">Notes title</ng-container
-          ><input maxlength="120" [(ngModel)]="vm.noteDraft.title"
+          ><input hlmInput maxlength="120" [(ngModel)]="vm.noteDraft.title"
         /></label>
-        <label class="field"
+        <label hlmField
           ><ng-container i18n="@@ui_894779e6804f">Teaching notes</ng-container
-          ><textarea rows="4" maxlength="9000" [(ngModel)]="vm.noteDraft.text"></textarea>
+          ><textarea hlmTextarea rows="4" maxlength="9000" [(ngModel)]="vm.noteDraft.text"></textarea>
         </label>
         <button
-          class="btn small primary"
+          hlmBtn
+          variant="default"
+          size="sm"
           [disabled]="!vm.noteDraft.text.trim()"
           (click)="vm.addNote()"
           i18n="@@ui_35d75867a2aa"
@@ -68,7 +72,9 @@
             <span>{{ material.name }}</span>
             <button
               type="button"
-              class="btn small"
+              hlmBtn
+              variant="outline"
+              size="sm"
               [disabled]="
                 materialsBusy() ||
                 vm.uploading ||
@@ -110,15 +116,21 @@
             <div class="grow min-w-0"
               ><strong>{{ source.name }}</strong
               ><small>
-                <span class="badge" [class.green]="source.status === 'ready'" [class.red]="source.status === 'error'">{{
-                  source.status === 'error'
-                    ? ui('Needs attention')
-                    : source.type === 'note'
-                      ? ui('Pasted notes')
-                      : source.status === 'ready'
-                        ? ui('Indexed')
-                        : ui(source.status)
-                }}</span>
+                <span
+                  hlmBadge
+                  [variant]="
+                    source.status === 'ready' ? 'success' : source.status === 'error' ? 'destructive' : 'neutral'
+                  "
+                  >{{
+                    source.status === 'error'
+                      ? ui('Needs attention')
+                      : source.type === 'note'
+                        ? ui('Pasted notes')
+                        : source.status === 'ready'
+                          ? ui('Indexed')
+                          : ui(source.status)
+                  }}</span
+                >
                 @if (source.chunks) {
                   {{ source.chunks }} <ng-container i18n="@@ui_193e547f4e80">passages</ng-container>
                 }
@@ -126,11 +138,11 @@
             >
           </div>
           @if (vm.role(source.id); as selectedRole) {
-            <label class="field source-role"
+            <label hlmField class="source-role"
               ><span class="sr-only"
                 ><ng-container i18n="@@ui_58d3223584b2">Role for</ng-container> {{ source.name }}</span
               >
-              <select [ngModel]="selectedRole" (ngModelChange)="vm.changeRole(source.id, $event)">
+              <select hlmNativeSelect [ngModel]="selectedRole" (ngModelChange)="vm.changeRole(source.id, $event)">
                 @for (choice of roles; track choice) {
                   <option [value]="choice">{{ ui(roleLabels[choice]) }}</option>
                 }

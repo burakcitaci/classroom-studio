@@ -524,6 +524,7 @@
     "documentPages": "Dokumentseiten",
     "previousDocumentsPage": "Vorherige Seite",
     "documentPageNumber": "Seite {$INTERPOLATION}",
+    "documentRowsOnPage": "{$INTERPOLATION} auf dieser Seite",
     "nextDocumentsPage": "Nächste Seite",
     "loadingAudit": "Versuch wird geladen…",
     "sourceSlots": "Aktive Quellen {$INTERPOLATION} von {$INTERPOLATION_1}",

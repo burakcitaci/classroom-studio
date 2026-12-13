@@ -1,10 +1,11 @@
+import { HlmButton } from '../helm/hlm-button';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { BrnSonnerImports, toast, type ToastAction, type ToastT } from '@spartan-ng/brain/sonner';
 import { Icon } from '../icon/icon';
 
 @Component({
   selector: 'studio-toaster',
-  imports: [BrnSonnerImports, Icon],
+  imports: [HlmButton, BrnSonnerImports, Icon],
   templateUrl: './studio-toaster.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

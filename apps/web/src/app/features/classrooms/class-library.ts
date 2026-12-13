@@ -1,3 +1,6 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmInput, HlmNativeSelect } from '../../shared/helm/hlm-field';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,7 +17,17 @@ interface PendingFile extends ClassMaterialInput {
 
 @Component({
   selector: 'studio-class-library',
-  imports: [FormsModule, Icon, NgTemplateOutlet, TeacherDialog],
+  imports: [
+    HlmButton,
+    HlmField,
+    HlmInput,
+    HlmNativeSelect,
+    HlmBadge,
+    FormsModule,
+    Icon,
+    NgTemplateOutlet,
+    TeacherDialog,
+  ],
   templateUrl: './class-library.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

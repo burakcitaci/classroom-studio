@@ -78,7 +78,10 @@
 <div class="shell">
   <header class="topbar">
     <button
-      class="icon-button mobile-menu-trigger"
+      hlmBtn
+      variant="ghost"
+      size="icon"
+      class="mobile-menu-trigger"
       type="button"
       [attr.aria-label]="copy.menu"
       [attr.aria-expanded]="mobileMenu()"
@@ -163,8 +166,10 @@
     [busy]="switchingLanguage()"
     (closed)="pendingLocale.set(null)">
     <div dialog-footer class="button-row"
-      ><button class="btn" [disabled]="switchingLanguage()" (click)="pendingLocale.set(null)">{{ ui('Cancel') }}</button
-      ><button class="btn primary" [disabled]="switchingLanguage()" (click)="confirmLanguage()"
+      ><button hlmBtn variant="outline" [disabled]="switchingLanguage()" (click)="pendingLocale.set(null)">{{
+        ui('Cancel')
+      }}</button
+      ><button hlmBtn variant="default" [disabled]="switchingLanguage()" (click)="confirmLanguage()"
         >{{ ui('Interface language') }}: {{ pendingLocale() === 'de' ? 'Deutsch' : 'English' }}</button
       ></div
     >

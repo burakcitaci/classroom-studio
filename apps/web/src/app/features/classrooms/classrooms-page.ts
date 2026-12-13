@@ -1,3 +1,6 @@
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { Skeleton } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
@@ -25,7 +28,6 @@ import {
   type Lesson,
   type LessonInput,
 } from '../../../../../../libs/contracts/src';
-import { BrnButton } from '@spartan-ng/brain/button';
 import { Icon } from '../../shared/icon/icon';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
 import { WorkspaceStore } from '../workspace/workspace-store';
@@ -56,7 +58,21 @@ const example: ClassroomInput = {
 
 @Component({
   selector: 'studio-classrooms-page',
-  imports: [BrnButton, FormsModule, Icon, TeacherDialog, ClassDocuments, ClassLibraryPanel, CreateDocument, Skeleton],
+  imports: [
+    HlmButton,
+    HlmField,
+    HlmInput,
+    HlmNativeSelect,
+    HlmTextarea,
+    HlmBadge,
+    FormsModule,
+    Icon,
+    TeacherDialog,
+    ClassDocuments,
+    ClassLibraryPanel,
+    CreateDocument,
+    Skeleton,
+  ],
   templateUrl: './classrooms-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

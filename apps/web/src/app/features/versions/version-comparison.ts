@@ -1,3 +1,6 @@
+import { HlmField, HlmNativeSelect } from '../../shared/helm/hlm-field';
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { EmptyState } from '../../shared/studio-ui';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
@@ -9,7 +12,7 @@ import { compare, type Side } from './compare-versions';
 
 @Component({
   selector: 'studio-version-comparison',
-  imports: [FormsModule, EmptyState],
+  imports: [HlmField, HlmNativeSelect, HlmButton, HlmBadge, FormsModule, EmptyState],
   templateUrl: './version-comparison.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
