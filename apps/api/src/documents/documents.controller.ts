@@ -12,6 +12,7 @@ import {
 import { check, editSchema } from '../http/validation';
 import { StudioStore } from '../persistence/studio-store';
 import { DocumentsService } from './documents.service';
+import { createLogger } from '../telemetry/logger';
 
 const createSchema = z.strictObject({
   kind: z.enum(kinds),
@@ -46,7 +47,7 @@ const searchSchema = z.strictObject({
 });
 const restoreSchema = z.strictObject({ edit: editSchema });
 const renameSchema = z.strictObject({ name: z.string().trim().max(120), nameEdit: editSchema });
-
+const logger = createLogger('classroom-studio.api');
 @Controller('documents')
 export class DocumentsController {
   constructor(
@@ -71,6 +72,7 @@ export class DocumentsController {
 
   @Get(':id')
   document(@Param('id') id: string) {
+    logger.info('DocumentsController.document opened', { id });
     return this.store.document(id);
   }
 

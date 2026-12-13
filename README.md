@@ -9,7 +9,7 @@ You can try the workflow in **Demo mode** with the built-in sample exam. Switch 
 - [Run Studio with Ollama](#run-studio-with-ollama)
 - [How the model and API work](#how-the-model-and-api-work)
 - [Optional draft review](#optional-draft-review)
-- [Connect Telemetry Hub](#connect-telemetry-hub)
+- [Optional Telemetry Hub integration](#connect-telemetry-hub)
 - [Where your work is stored](#where-your-work-is-stored)
 - [Developer guide](#developer-guide)
 
@@ -136,9 +136,19 @@ Standard drafting uses one Ollama text model. You can also choose these options 
 
 For Gemini review, Studio sends Google the plan text, language, grade, total points, and draft content including questions, answers, and rubrics. Original files, retrieved excerpts, citations, and private teacher notes stay out of that request. The draft itself can contain details from the source material. Gemini returns feedback. If findings call for a revision, the drafting model can revise once, and Studio keeps the original valid draft if the revision fails validation. [Gemini review client](apps/api/src/providers/gemini-client.ts) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
 
-## Connect Telemetry Hub
+<a id="connect-telemetry-hub"></a>
 
-Classroom Studio can export API traces, metrics, and operational logs to Telemetry Hub over OTLP. Export is enabled when the API has an OpenTelemetry endpoint configured.
+## Optional Telemetry Hub integration
+
+Classroom Studio runs independently of Telemetry Hub. Setting an OpenTelemetry endpoint on the API enables export of operational logs, traces, and metrics.
+
+### How logs reach Telemetry Hub
+
+1. The server-side logger creates a record with a message, severity, and any supplied attributes. When a span is active, the logger includes its trace and span IDs. Logs can then be matched to the request or generation run that produced them.
+2. The OpenTelemetry SDK batches log records and sends them as OTLP HTTP/protobuf to `/api/ingest/v1/logs`. Set `OTEL_EXPORTER_OTLP_ENDPOINT` to the base URL ending in `/api/ingest`. The SDK appends `/v1/logs`, `/v1/traces`, or `/v1/metrics` for each signal.
+3. Telemetry Hub validates the `x-api-key` header and forwards the batch to its OpenTelemetry Collector. The Collector assigns ownership from the verified key and writes the records to ClickHouse. The dashboard reads those records in **Logs**. This happens automatically as batches arrive.
+
+### Enable and verify
 
 1. In Telemetry Hub, open **Administration → Ingestion keys**, select the team that should receive Studio telemetry, and generate an application key. Use the Hub backend on port 3001. For a Kind deployment, keep Telemetry Hub’s `yarn ports:backend` port-forward running.
 2. Set these values in Classroom Studio’s local `.env` and replace the example key. Restart the API with `yarn dev` or `yarn start`.
@@ -151,9 +161,11 @@ Classroom Studio can export API traces, metrics, and operational logs to Telemet
    OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local
    ```
 
-3. Open a document or generate a demo draft. In Telemetry Hub, look for **classroom-studio** in **Services**, or use **Connect an application** to verify receipt of traces, metrics, and logs. Select the key’s team and environment and allow up to a minute for metrics export. Hub assigns team ownership and can override the environment when the key is environment-bound.
+3. Generate a demo draft, then open **Logs** in Telemetry Hub and filter for service **classroom-studio**, the key’s team, and the matching environment. Look for **Assessment generation succeeded** and use its trace ID to find the corresponding span in **Traces**. Use **Connect an application** to check arrival of all three signals. Allow up to a minute for metrics export. An environment-bound key takes precedence over the environment in the API settings.
 
-HTTP telemetry contains request methods, registered route templates, status codes, and durations. Generation telemetry records the outcome and duration. Operational logs use fixed messages. Keep the ingestion key in the server’s local `.env`. Remove the endpoint or set `OTEL_SDK_DISABLED=true` to disable export.
+HTTP telemetry contains request methods, registered route templates, status codes, and durations. Generation telemetry records the outcome and duration. Operational logs use fixed messages. Keep the ingestion key in the server’s local `.env`.
+
+To disable export, remove the endpoint or set `OTEL_SDK_DISABLED=true` and restart the API. Local console logging remains available.
 
 ### Reuse the logger and tracer
 
