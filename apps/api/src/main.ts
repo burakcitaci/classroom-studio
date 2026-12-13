@@ -7,6 +7,7 @@ import { AppModule } from './app.module';
 import { StudioConfig } from './config/studio-config';
 import { localOnly } from './http/local-only.middleware';
 import { watchParentProcess } from './parent-process';
+import { StudioTelemetry } from './telemetry/studio-telemetry';
 
 async function bootstrap() {
   watchParentProcess();
@@ -16,14 +17,18 @@ async function bootstrap() {
     abortOnError: false,
   });
   const { port, provider } = app.get(StudioConfig);
+  const telemetry = app.get(StudioTelemetry);
+  const telemetryEnabled = telemetry.start();
   app.enableShutdownHooks();
   app.setGlobalPrefix('api');
   app.use(localOnly);
+  if (telemetryEnabled) app.use(telemetry.requestMiddleware());
   app.useBodyParser('json', { limit: '2mb' });
 
   const web = resolve('dist/web/browser');
   if (existsSync(web)) app.useStaticAssets(web);
   await app.listen(port, '127.0.0.1');
+  if (telemetryEnabled) telemetry.recordStartup();
   console.log('Classroom Studio (' + provider + ') at http://127.0.0.1:' + port);
 }
 

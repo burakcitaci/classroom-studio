@@ -9,6 +9,7 @@ You can try the workflow in **Demo mode** with the built-in sample exam. Switch 
 - [Run Studio with Ollama](#run-studio-with-ollama)
 - [How the model and API work](#how-the-model-and-api-work)
 - [Optional draft review](#optional-draft-review)
+- [Connect Telemetry Hub](#connect-telemetry-hub)
 - [Where your work is stored](#where-your-work-is-stored)
 - [Developer guide](#developer-guide)
 
@@ -134,6 +135,25 @@ Standard drafting uses one Ollama text model. You can also choose these options 
 - **Local + Gemini** adds a cloud review for alignment with the plan, clarity, and scoring. Connect through **External models → Connect Gemini** for the current server session, or set both `GEMINI_API_KEY` and `GEMINI_MODEL` in the backend environment. Studio asks you to confirm before sending the review for that generation.
 
 For Gemini review, Studio sends Google the plan text, language, grade, total points, and draft content including questions, answers, and rubrics. Original files, retrieved excerpts, citations, and private teacher notes stay out of that request. The draft itself can contain details from the source material. Gemini returns feedback. If findings call for a revision, the drafting model can revise once, and Studio keeps the original valid draft if the revision fails validation. [Gemini review client](apps/api/src/providers/gemini-client.ts) · [Gemini API terms](https://ai.google.dev/gemini-api/terms)
+
+## Connect Telemetry Hub
+
+Classroom Studio can export API traces, metrics, and operational logs to Telemetry Hub over OTLP. Export is enabled when the API has an OpenTelemetry endpoint configured.
+
+1. In Telemetry Hub, open **Administration → Ingestion keys**, select the team that should receive Studio telemetry, and generate an application key. Use the Hub backend on port 3001. For a Kind deployment, keep Telemetry Hub’s `yarn ports:backend` port-forward running.
+2. Set these values in Classroom Studio’s local `.env` and replace the example key. Restart the API with `yarn dev` or `yarn start`.
+
+   ```dotenv
+   OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:3001/api/ingest
+   OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+   OTEL_EXPORTER_OTLP_HEADERS=x-api-key=replace-with-your-telemetry-hub-ingestion-key
+   OTEL_SERVICE_NAME=classroom-studio
+   OTEL_RESOURCE_ATTRIBUTES=deployment.environment.name=local
+   ```
+
+3. Open a document or generate a demo draft. In Telemetry Hub, look for **classroom-studio** in **Services**, or use **Connect an application** to verify receipt of traces, metrics, and logs. Select the key’s team and environment and allow up to a minute for metrics export. Hub assigns team ownership and can override the environment when the key is environment-bound.
+
+HTTP telemetry contains request methods, registered route templates, status codes, and durations. Generation telemetry records the outcome and duration. Operational logs use fixed messages. Keep the ingestion key in the server’s local `.env`. Remove the endpoint or set `OTEL_SDK_DISABLED=true` to disable export.
 
 ## Where your work is stored
 

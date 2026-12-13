@@ -8,6 +8,7 @@ import { GenerationModule } from './generation/generation.module';
 import { ProvidersModule } from './providers/providers.module';
 import { SourcesModule } from './sources/sources.module';
 import { StudioController } from './studio.controller';
+import { StudioTelemetry } from './telemetry/studio-telemetry';
 
 @Module({
   imports: [
@@ -21,5 +22,6 @@ import { StudioController } from './studio.controller';
     ExportsModule,
   ],
   controllers: [StudioController],
+  providers: [StudioTelemetry],
 })
 export class AppModule {}

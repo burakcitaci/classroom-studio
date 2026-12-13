@@ -19,6 +19,7 @@ import { decode, encode, now, StudioStore, type JobRow } from '../persistence/st
 import { StudioConfig } from '../config/studio-config';
 import { GENERATOR, VECTOR_INDEX } from '../providers/providers.module';
 import { reviewWithGemini } from '../providers/gemini-client';
+import { recordGenerationOutcome } from '../telemetry/studio-telemetry';
 
 interface Input {
   settings: Generation;
@@ -299,21 +300,24 @@ export class GenerationService implements OnApplicationBootstrap, OnModuleDestro
       audit.duration = Date.now() - Date.parse(row.started ?? row.created);
       await this.write(row.id, audit);
     });
+    if (audit.duration !== undefined) recordGenerationOutcome('succeeded', audit.duration);
   }
 
   private async fail(row: JobRow, audit: Job, error: string) {
+    const duration = Date.now() - Date.parse(row.started ?? row.created);
     const failed: Job = {
       ...audit,
       stage: 'failed',
-      duration: Date.now() - Date.parse(row.started ?? row.created),
+      duration,
       error,
     };
-    await this.store.run(
+    const { changes } = await this.store.run(
       `UPDATE jobs SET stage = 'failed', audit = $1 WHERE id = $2 AND started IS NOT DISTINCT FROM $3::timestamptz AND stage IN ${activeStages}`,
       encode(failed),
       row.id,
       row.started,
     );
+    if (changes) recordGenerationOutcome('failed', duration);
   }
 
   private async write(id: string, audit: Job) {
