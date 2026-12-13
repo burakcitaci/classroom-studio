@@ -72,7 +72,7 @@ export class DocumentsController {
 
   @Get(':id')
   document(@Param('id') id: string) {
-    logger.info('DocumentsController.document opened', { id });
+    logger.debug('DocumentsController.document opened', { id });
     return this.store.document(id);
   }
 
