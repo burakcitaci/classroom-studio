@@ -23,9 +23,9 @@
       <p class="studio-table-status" role="status" i18n="@@typesLoading">Loading document types…</p>
     }
     @if (types.loadError()) {
-      <p class="message" [class.stale]="types.items().length" [class.unavailable]="!types.items().length" role="alert">
+      <p class="message" [class.stale]="types.hasLoaded()" [class.unavailable]="!types.hasLoaded()" role="alert">
         {{ types.loadError() }}
-        @if (types.items().length) {
+        @if (types.hasLoaded()) {
           <span i18n="@@typesStale">Showing the last loaded types.</span>
         }
       </p>
@@ -65,7 +65,7 @@
           </tbody></table
         >
       </div>
-    } @else if (!types.loading() && !types.loadError()) {
+    } @else if (!types.loading() && types.hasLoaded()) {
       <div class="empty-state"
         ><span class="empty-icon"><studio-icon name="grid" /></span><p>{{ copy.noTypes }}</p></div
       >

@@ -8,6 +8,7 @@ export class DocumentTypesStore {
   private readonly api = inject(StudioApi);
   private readonly notifications = inject(Notifications);
   readonly items = signal<DocumentType[]>([]);
+  readonly hasLoaded = signal(false);
   readonly loading = signal(false);
   readonly loadError = signal('');
   private pending?: Promise<void>;
@@ -19,6 +20,7 @@ export class DocumentTypesStore {
       .request<DocumentType[]>('/document-types')
       .then((items) => {
         this.items.set(items);
+        this.hasLoaded.set(true);
       })
       .catch(() => {
         const message = $localize`:@@typesLoadError:Could not load document types. Try again.`;

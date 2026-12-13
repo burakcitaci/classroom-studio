@@ -179,6 +179,26 @@ test('both libraries render Spartan’s table components and preserve keyboard s
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('document search retries the requested page and recovers when that page disappears', async ({ page }) => {
+  const id = await draftDocument(page, 'Pagination recovery fixture');
+  const result = await (await page.request.get('/api/documents/search?query=Pagination+recovery+fixture&page=1')).json();
+  const item = result.items.find((row) => row.id === id);
+  let pageTwoRequests = 0;
+  await page.route('**/api/documents/search?*', (route) => {
+    const number = new URL(route.request().url()).searchParams.get('page');
+    if (number === '1') return route.fulfill({ json: { items: [item], hasMore: pageTwoRequests < 2 } });
+    pageTwoRequests++;
+    if (pageTwoRequests === 1) return route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } });
+    return route.fulfill({ json: { items: [], hasMore: false } });
+  });
+  await page.goto('/?view=documents&lang=en');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.getByRole('button', { name: 'Retry' }).click();
+  await expect(page.getByRole('button', { name: /Pagination recovery fixture/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Next page' })).toHaveCount(0);
+  expect(pageTwoRequests).toBe(2);
+});
+
 test('document type refresh distinguishes unavailable data from a stale list', async ({ page }) => {
   const staleNotice = 'Showing the last loaded types.';
   let fail = true;
@@ -200,6 +220,26 @@ test('document type refresh distinguishes unavailable data from a stale list', a
   await refresh.click();
   await expect(alert).toContainText(staleNotice);
   await expect(table).toBeVisible();
+});
+
+test('document type refresh preserves a previously loaded empty result', async ({ page }) => {
+  let fail = false;
+  await page.route('**/api/document-types', (route) =>
+    fail ? route.fulfill({ status: 503, json: { message: 'Fixture unavailable' } }) : route.fulfill({ json: [] }),
+  );
+  await page.goto('/?view=types&lang=en');
+  const empty = page.getByText(/^No document types yet/);
+  await expect(empty).toBeVisible();
+  const refresh = page.getByRole('button', { name: 'Refresh types' });
+  fail = true;
+  await refresh.click();
+  const alert = page.locator('.studio-table-panel').getByRole('alert');
+  await expect(alert).toContainText('Showing the last loaded types.');
+  await expect(empty).toBeVisible();
+  fail = false;
+  await refresh.click();
+  await expect(alert).toHaveCount(0);
+  await expect(empty).toBeVisible();
 });
 
 test('Helm actions and fields share the theme across Classes and Document Types', async ({ page }) => {

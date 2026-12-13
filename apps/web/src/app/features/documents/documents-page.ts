@@ -33,6 +33,7 @@ export class DocumentsPage implements OnInit, OnDestroy {
   protected readonly loading = signal(true);
   protected readonly searchError = signal('');
   protected pageNumber = 1;
+  private requestedPage = 1;
   private searchToken = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
   protected search = '';
@@ -68,6 +69,7 @@ export class DocumentsPage implements OnInit, OnDestroy {
 
   protected async loadPage(number: number) {
     const token = ++this.searchToken;
+    this.requestedPage = number;
     this.loading.set(true);
     this.searchError.set('');
     const query = new URLSearchParams({ query: this.search.trim(), page: String(number) });
@@ -75,7 +77,12 @@ export class DocumentsPage implements OnInit, OnDestroy {
     if (this.statusFilter !== 'all') query.set('status', this.statusFilter);
     if (this.classFilter !== 'all') query.set('classId', this.classFilter);
     try {
-      const page = await this.api.request<DocumentPage>('/documents/search?' + query);
+      let page = await this.api.request<DocumentPage>('/documents/search?' + query);
+      while (token === this.searchToken && number > 1 && page.items.length === 0) {
+        number--;
+        query.set('page', String(number));
+        page = await this.api.request<DocumentPage>('/documents/search?' + query);
+      }
       if (token !== this.searchToken) return;
       this.pageNumber = number;
       this.page.set(page);
@@ -84,6 +91,10 @@ export class DocumentsPage implements OnInit, OnDestroy {
     } finally {
       if (token === this.searchToken) this.loading.set(false);
     }
+  }
+
+  protected retryPage() {
+    return this.loadPage(this.requestedPage);
   }
 
   protected clearFilters() {
