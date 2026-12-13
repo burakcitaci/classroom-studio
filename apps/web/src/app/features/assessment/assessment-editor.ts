@@ -1,5 +1,6 @@
+import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmTextarea } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmTextarea, HlmCheckbox } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { Notifications } from '../../core/notifications';
 import { ui } from '../../core/i18n/ui-messages';
@@ -27,6 +28,8 @@ type Section = Assessment['sections'][number];
 @Component({
   selector: 'studio-assessment-editor',
   imports: [
+    HlmCard,
+    HlmCheckbox,
     HlmButton,
     HlmField,
     HlmInput,

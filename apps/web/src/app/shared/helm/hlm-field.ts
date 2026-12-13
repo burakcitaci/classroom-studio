@@ -22,3 +22,9 @@ export class HlmTextarea {}
 
 @Directive({ selector: 'select[hlmNativeSelect]', host: { 'data-slot': 'native-select' } })
 export class HlmNativeSelect {}
+
+@Directive({ selector: 'input[hlmCheckbox]', host: { 'data-slot': 'checkbox' } })
+export class HlmCheckbox {}
+
+@Directive({ selector: 'input[hlmRadio]', host: { 'data-slot': 'radio' } })
+export class HlmRadio {}

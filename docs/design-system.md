@@ -1,12 +1,12 @@
 # Classroom Studio design system
 
-Classroom Studio uses a CRM-style workspace with a navy navigation rail, a cool light canvas, and white work surfaces. The interface supports English and German. The theme lives in [`theme.css`](../apps/web/src/styles/theme.css) and exposes semantic colors to Tailwind. [`helm.css`](../apps/web/src/styles/helm.css) owns the shared component styles. Keep feature data, labels, and actions in the feature that owns them.
+Classroom Studio uses a CRM-style workspace with a navy navigation rail, a cool light canvas, and white work surfaces. The interface supports English and German. [`styles.css`](../apps/web/src/styles.css) loads the frontend stylesheets. [`theme.css`](../apps/web/src/styles/theme.css) exposes semantic tokens to Tailwind, and [`helm.css`](../apps/web/src/styles/helm.css) styles the shared primitives. Use Tailwind utilities for simple layout and keep custom rules in the stylesheet for the surface they serve. Keep feature data, labels, and actions in the feature that owns them.
 
 ## Shared Angular components
 
 Classroom Studio follows Spartan’s Helm approach. The repository owns the Angular styling layer in [`shared/helm`](../apps/web/src/app/shared/helm), and Spartan Brain supplies behavior for buttons and form controls. The shared teacher dialog and toaster also use Brain. Adapt new Helm components to the existing theme and verify their rendered states before using them in feature templates. [Spartan documentation](https://spartan.ng/documentation/introduction)
 
-Put reusable presentation components in `shared/helm` and compose them in feature templates. For example, a shared card can own its surface, spacing, and content slots while its callers provide the title, content, and actions.
+Put reusable presentation components in `shared/helm` and compose them in feature templates. Feature callers provide titles, content, and actions, and choose native elements that match the content’s semantics.
 
 | Control | Usage                                                                                                                                                                                                                                                                    |
 | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -15,6 +15,9 @@ Put reusable presentation components in `shared/helm` and compose them in featur
 | Badge   | Use `hlmBadge` for neutral, success, warning, destructive, and information variants. Use `studio-status-badge` to translate document workflow states and pick their variants.                                                                                            |
 | Table   | Import Spartan’s `HlmTableImports`. Use the Table directives for the scroll region, table, header, body, rows, and cells. Keep filtering, pagination, and row actions in the feature.                                                                                    |
 | Sheet   | Use `hlm-sheet` for right-side detail, preview, or edit panels. Provide a title, project the feature content, and handle `closed` in the feature. Use `busy` when closing would interrupt a submission. |
+| Card    | Add `hlmCard` to a native section, aside, or div that needs the shared panel surface. Put headings and actions in the feature template. |
+| Checkbox and radio | Use `hlmCheckbox` on native checkbox inputs and `hlmRadio` on native radio inputs. Keep their labels, group names, and form bindings. |
+| Inline action | Use `hlmBtn variant="link"` for quiet inline actions. Use a native link for navigation to a URL. |
 
 ## Foundation
 

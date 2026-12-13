@@ -1,3 +1,4 @@
+import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
@@ -59,6 +60,7 @@ const example: ClassroomInput = {
 @Component({
   selector: 'studio-classrooms-page',
   imports: [
+    HlmCard,
     HlmButton,
     HlmField,
     HlmInput,

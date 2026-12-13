@@ -1,3 +1,4 @@
+import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmField, HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
@@ -12,7 +13,7 @@ import { compare, type Side } from './compare-versions';
 
 @Component({
   selector: 'studio-version-comparison',
-  imports: [HlmField, HlmNativeSelect, HlmButton, HlmBadge, FormsModule, EmptyState],
+  imports: [HlmCard, HlmField, HlmNativeSelect, HlmButton, HlmBadge, FormsModule, EmptyState],
   templateUrl: './version-comparison.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

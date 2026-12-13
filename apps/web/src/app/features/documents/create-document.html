@@ -68,13 +68,13 @@
             <fieldset class="library-topic-choices creation-section" [disabled]="vm.busy">
               <legend i18n="@@documentTopicScope">Topic scope</legend>
               <label class="library-check all-topics"
-                ><input #all type="checkbox" [checked]="allTopics()" (change)="chooseAllTopics(all.checked)" />
+                ><input hlmCheckbox #all type="checkbox" [checked]="allTopics()" (change)="chooseAllTopics(all.checked)" />
                 <span i18n="@@documentAllTopics">All topics in this class</span></label
               >
               <div class="library-tags">
                 @for (topic of topics(); track topic.id) {
                   <label class="library-check"
-                    ><input
+                    ><input hlmCheckbox
                       #topicCheck
                       type="checkbox"
                       [checked]="scopeIds().includes(topic.id)"
@@ -97,7 +97,7 @@
             <div class="creation-sources">
               @for (material of candidates(); track material.id) {
                 <label class="library-check creation-source">
-                  <input
+                  <input hlmCheckbox
                     #contentCheck
                     type="checkbox"
                     [checked]="selectedSource(material.id)"

@@ -1,5 +1,5 @@
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmNativeSelect } from '../../shared/helm/hlm-field';
+import { HlmField, HlmNativeSelect, HlmCheckbox } from '../../shared/helm/hlm-field';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,7 +26,7 @@ import { WorkspaceStore } from '../workspace/workspace-store';
 
 @Component({
   selector: 'studio-create-document',
-  imports: [HlmButton, HlmField, HlmNativeSelect, FormsModule, TeacherDialog],
+  imports: [HlmCheckbox, HlmButton, HlmField, HlmNativeSelect, FormsModule, TeacherDialog],
   templateUrl: './create-document.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

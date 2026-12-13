@@ -161,7 +161,7 @@
         }
         @if (panel.id === 'history') {
           @if (vm.tab === 'compare') {
-            <button class="link-button mb-4" (click)="vm.selectTab('history')">← {{ ui('History') }}</button
+            <button hlmBtn variant="link" class="mb-4" (click)="vm.selectTab('history')">← {{ ui('History') }}</button
             ><studio-version-comparison />
           } @else {
             <studio-version-history />

@@ -3,6 +3,7 @@ import { ui } from '../core/i18n/ui-messages';
 import { interfaceLocale } from '../core/i18n/locale';
 import { Icon, type IconName } from './icon/icon';
 import { HlmBadge } from './helm/hlm-badge';
+import { HlmCard } from './helm/hlm-card';
 
 // Presentation-only copy; the existing translation catalogs remain untouched.
 export const designCopy =
@@ -146,8 +147,9 @@ export class EmptyState {
 
 @Component({
   selector: 'studio-skeleton',
+  imports: [HlmCard],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<div class="skeleton-panel panel" role="status" [attr.aria-label]="label()"
+  template: `<div hlmCard class="skeleton-panel" role="status" [attr.aria-label]="label()"
     ><span class="sr-only">{{ label() }}</span
     ><div class="skeleton skeleton-title"></div>
     @for (row of rows; track row) {

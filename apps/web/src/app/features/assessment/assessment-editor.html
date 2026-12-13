@@ -2,13 +2,13 @@
   <div class="editor-layout">
     <div class="stack editor-main">
       @if (showPreflight() && readiness.length) {
-        <section class="panel review-warnings" id="readiness-issues" tabindex="-1" aria-labelledby="readiness-heading">
+        <section hlmCard class="review-warnings" id="readiness-issues" tabindex="-1" aria-labelledby="readiness-heading">
           <h3 id="readiness-heading" i18n="@@readinessHeading">Finish reviewing this draft</h3>
           <ul>
             @for (issue of readiness; track $index) {
               <li>
                 @if ('questionId' in issue) {
-                  <button type="button" class="link-button" (click)="focusIssue(issue)">{{
+                  <button hlmBtn variant="link" type="button" (click)="focusIssue(issue)">{{
                     issueMessage(issue)
                   }}</button>
                 } @else {
@@ -20,8 +20,8 @@
         </section>
       }
       @if (assessment.warnings.length) {
-        <section
-          class="panel review-warnings"
+        <section hlmCard
+          class="review-warnings"
           id="draft-review-notes"
           tabindex="-1"
           aria-labelledby="draft-review-heading">
@@ -38,13 +38,13 @@
             }
           </ul>
           <label class="check-label mt-4"
-            ><input type="checkbox" [ngModel]="warningsReviewed" (ngModelChange)="acknowledgeWarnings($event)" />
+            ><input hlmCheckbox type="checkbox" [ngModel]="warningsReviewed" (ngModelChange)="acknowledgeWarnings($event)" />
             <span i18n="@@ui_29d589c5fd06">I reviewed the notes</span></label
           >
         </section>
       }
       @if (pendingPreviews.length) {
-        <div class="panel"
+        <div hlmCard
           ><h2 i18n="@@ui_0967f88e485b">Question regeneration</h2>
           @for (job of pendingPreviews; track job.id) {
             <button
@@ -75,7 +75,7 @@
           }
         </div>
       }
-      <section class="panel editor-head">
+      <section hlmCard class="editor-head">
         <div class="section-head"
           ><div
             ><div class="eyebrow muted" i18n="@@ui_84134912801c">WORKING DRAFT</div
@@ -133,12 +133,12 @@
             (ngModelChange)="vm.change()"></textarea>
         </label>
         <label class="check-label mt-4"
-          ><input type="checkbox" [ngModel]="vm.showTeacher()" (ngModelChange)="vm.showTeacher.set($event)" />
+          ><input hlmCheckbox type="checkbox" [ngModel]="vm.showTeacher()" (ngModelChange)="vm.showTeacher.set($event)" />
           <ng-container i18n="@@ui_8aabb053b62e">Show teacher answers, scoring and evidence</ng-container></label
         >
       </section>
       @for (section of assessment.sections; track section.id; let sectionIndex = $index) {
-        <section class="panel">
+        <section hlmCard>
           <div class="section-head"
             ><div class="eyebrow muted"
               ><ng-container i18n="@@ui_115cb610bfdd">SECTION</ng-container> {{ sectionIndex + 1 }}</div
@@ -188,7 +188,7 @@
                     ><studio-icon name="grip" /></button
                   ><span class="question-number">{{ index + 1 }}</span
                   ><strong><ng-container i18n="@@ui_002ff598115d">Question</ng-container> {{ index + 1 }}</strong
-                  ><span class="grow"></span><span hlmBadge>{{ question.points }} {{ ui('pts') }}</span>
+                  ><span class="flex-1"></span><span hlmBadge>{{ question.points }} {{ ui('pts') }}</span>
                   <button
                     hlmBtn
                     variant="ghost"
@@ -323,7 +323,7 @@
         ></div
       >
       @if (vm.showTeacher()) {
-        <section class="panel"
+        <section hlmCard
           ><h2 i18n="@@ui_3fa69a4b965d">Private teacher notes</h2>
           <label hlmField
             ><span class="sr-only" i18n="@@ui_3fa69a4b965d">Private teacher notes</span
@@ -337,7 +337,7 @@
         </section>
       }
     </div>
-    <aside class="editor-rail panel" id="editor-summary" [class.expanded]="showRail()" [attr.aria-label]="copy.summary">
+    <aside hlmCard class="editor-rail" id="editor-summary" [class.expanded]="showRail()" [attr.aria-label]="copy.summary">
       <div class="eyebrow muted">{{ copy.summary }}</div><h2>{{ ui('Working draft') }}</h2>
       <dl class="draft-totals"
         ><div
@@ -371,7 +371,7 @@
     </aside>
   </div>
 } @else {
-  <div class="panel empty-state"
+  <div hlmCard class="empty-state"
     ><span class="empty-icon"><studio-icon name="edit" /></span><h2 i18n="@@ui_edae8b53d2bc">No draft yet</h2>
     <p i18n="@@ui_05d56162ab5d">Generate from your brief, or start writing questions yourself.</p>
     <button hlmBtn variant="outline" (click)="editBlank()" i18n="@@ui_c97e2d082cef">Start an empty draft</button></div

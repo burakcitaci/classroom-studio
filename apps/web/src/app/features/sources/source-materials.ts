@@ -1,5 +1,6 @@
+import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmCheckbox } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
@@ -10,7 +11,7 @@ import { roleLabels, roles, type ClassMaterial, type Source } from '../../../../
 
 @Component({
   selector: 'studio-source-materials',
-  imports: [HlmButton, HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmBadge, FormsModule, Icon],
+  imports: [HlmCard, HlmCheckbox, HlmButton, HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmBadge, FormsModule, Icon],
   templateUrl: './source-materials.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

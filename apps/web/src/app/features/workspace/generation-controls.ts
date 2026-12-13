@@ -1,14 +1,15 @@
+import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmNativeSelect } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmNativeSelect, HlmCheckbox } from '../../shared/helm/hlm-field';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { WorkspaceStore } from './workspace-store';
 import { ui } from '../../core/i18n/ui-messages';
 
 @Component({
-  imports: [HlmButton, HlmField, HlmInput, HlmNativeSelect],
+  imports: [HlmCard, HlmCheckbox, HlmButton, HlmField, HlmInput, HlmNativeSelect],
   selector: 'studio-generation-controls',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: ` <section class="panel generation-panel" aria-labelledby="generation-settings-heading">
+  template: ` <section hlmCard class="generation-panel" aria-labelledby="generation-settings-heading">
     <h2 id="generation-settings-heading" i18n="@@generationSettings">Generation settings</h2>
     <div class="generation-model-field">
       <label hlmField for="document-ollama-model">
@@ -28,9 +29,8 @@ import { ui } from '../../core/i18n/ui-messages';
         </select>
       </label>
       @if (!vm.modelListError) {
-        <button
+        <button hlmBtn variant="link"
           type="button"
-          class="link-button"
           (click)="vm.loadModels()"
           [disabled]="vm.loadingModels || vm.busy || !!vm.active"
           >{{ ui('Refresh models') }}</button
@@ -163,7 +163,7 @@ import { ui } from '../../core/i18n/ui-messages';
           from your sources.</p
         >
         <label class="check-label"
-          ><input
+          ><input hlmCheckbox
             type="checkbox"
             #cloudConsent
             [checked]="vm.cloudReviewConfirmed()"

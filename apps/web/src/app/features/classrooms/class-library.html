@@ -1,4 +1,4 @@
-<section class="panel class-library" [attr.aria-busy]="library.isLoading() && !library.hasValue()">
+<section hlmCard class="class-library" [attr.aria-busy]="library.isLoading() && !library.hasValue()">
   @if (library.error(); as issue) {
     <div class="message danger" role="alert">{{ message(issue) }}</div>
     <button hlmBtn variant="outline" type="button" (click)="library.reload()" i18n="@@ui_042c862e4467"
@@ -270,8 +270,7 @@
           @if (item.error) {
             <p class="message danger" role="alert">{{ item.error }}</p>
           }
-          <button
-            class="link-button"
+          <button hlmBtn variant="link"
             type="button"
             (click)="skipFile(item)"
             [disabled]="busy()"
@@ -311,7 +310,7 @@
       <div class="library-tags">
         @for (topic of topics(); track topic.id) {
           <label class="library-check"
-            ><input
+            ><input hlmCheckbox
               #topicCheck
               type="checkbox"
               [checked]="item.topicIds.includes(topic.id)"

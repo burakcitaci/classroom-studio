@@ -1,5 +1,6 @@
+import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmRadio } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { GenerationControls } from '../workspace/generation-controls';
 import { DocumentTypesManager } from '../document-types/document-types-manager';
@@ -15,6 +16,8 @@ import { SourceMaterials } from '../sources/source-materials';
 @Component({
   selector: 'studio-assessment-brief',
   imports: [
+    HlmCard,
+    HlmRadio,
     HlmButton,
     HlmField,
     HlmInput,

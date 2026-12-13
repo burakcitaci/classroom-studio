@@ -1,5 +1,5 @@
 <div class="stack">
-  <section class="panel"
+  <section hlmCard
     ><div class="section-head"
       ><div
         ><div class="eyebrow muted" i18n="@@ui_3a49b12babea">SAVED SNAPSHOTS</div
@@ -10,7 +10,7 @@
     @for (version of vm.revisions; track version.id) {
       <div class="history-row" [class.ready-version]="version.kind === 'Ready'">
         <span class="doc-icon"><studio-icon [name]="version.kind === 'AI' ? 'spark' : 'history'" /></span>
-        <div class="grow">
+        <div class="flex-1">
           @if (version.name) {
             <strong class="version-custom-name">{{ version.name }}</strong>
           }
@@ -55,7 +55,7 @@
     }
   </section>
   @if (vm.preview; as version) {
-    <section class="panel snapshot"
+    <section hlmCard class="snapshot"
       ><div class="section-head"
         ><div
           ><div class="eyebrow muted"

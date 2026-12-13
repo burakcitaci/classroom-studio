@@ -73,6 +73,33 @@
 [data-slot='button'] > studio-icon {
   flex: none;
 }
+[data-slot='button'][data-variant='link'] {
+  display: inline-block;
+  min-height: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  line-height: inherit;
+}
+[data-slot='button'][data-variant='link']:not(:disabled):hover {
+  background: transparent;
+}
+
+[data-slot='card'] {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  padding: var(--space-6);
+}
+
+:is([data-slot='checkbox'], [data-slot='radio']) {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
 
 [data-slot='field'] {
   display: grid;
@@ -202,6 +229,10 @@
   }
   [data-slot='button'][data-size='icon'] {
     min-width: var(--control-touch);
+  }
+  [data-slot='button'][data-variant='link'] {
+    display: inline-flex;
+    min-height: var(--control-touch);
   }
   .studio-table-record {
     min-height: var(--control-touch);

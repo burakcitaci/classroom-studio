@@ -1,0 +1,255 @@
+/* Dialogs, menus, and notifications. Overlay content is mounted outside feature components. */
+
+.teacher-dialog-panel {
+  width: min(calc(100vw - 2rem), 34rem);
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: clamp(1rem, 4vw, 1.45rem);
+  background: var(--popover);
+  color: var(--ink);
+  border: 1px solid var(--border);
+}
+.cdk-overlay-backdrop.cdk-overlay-dark-backdrop {
+  background: #15213e69;
+}
+.dialog-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+.dialog-heading h2 {
+  font-size: 16px;
+}
+.dialog-heading p {
+  color: var(--muted-foreground);
+  margin-top: 0.35rem;
+  font-size: 12px;
+}
+.teacher-dialog-panel .dialog-actions {
+  justify-content: flex-end;
+  margin-top: 1.1rem;
+}
+.teacher-dialog-panel .form-help {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  margin-top: 0.6rem;
+}
+.teacher-dialog-panel .export-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.65rem;
+}
+.export-grid section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.7rem;
+}
+.export-grid p {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  margin: 0.25rem 0 0.6rem;
+}
+studio-toaster studio-icon {
+  width: 1rem;
+  height: 1rem;
+}
+studio-toaster [data-sonner-toast][data-styled='true'] {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 0.65rem;
+  font-family: inherit;
+}
+studio-toaster [data-sonner-toast] [data-icon] {
+  grid-column: 1;
+  grid-row: 1;
+  margin-top: 0.15rem;
+}
+studio-toaster [data-sonner-toast] [data-content] {
+  grid-column: 2 / -1;
+  grid-row: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+studio-toaster [data-sonner-toast] [data-title] {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+studio-toaster [data-sonner-toast] [data-description] {
+  margin-top: 0.3rem;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+studio-toaster .toast-action,
+studio-toaster .toast-cancel {
+  grid-row: 2;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0.4rem 0.5rem;
+  font-size: 12px;
+  min-height: 32px;
+  white-space: normal;
+  line-height: 1.35;
+}
+studio-toaster .toast-cancel {
+  grid-column: 2;
+}
+studio-toaster .toast-action {
+  grid-column: 3;
+}
+studio-toaster [data-sonner-toast]:not(:has(.toast-action)) .toast-cancel {
+  grid-column: 2 / -1;
+  justify-self: end;
+  width: auto;
+}
+.overflow-menu {
+  position: relative;
+}
+.overflow-menu summary {
+  list-style: none;
+}
+.overflow-menu summary::-webkit-details-marker {
+  display: none;
+}
+.overflow-menu summary::marker {
+  content: '';
+}
+.menu-popover {
+  position: absolute;
+  z-index: 10;
+  right: 0;
+  top: calc(100% + 8px);
+  width: max-content;
+  max-width: calc(100vw - 48px);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--floating-shadow);
+  padding: 12px;
+}
+.menu-popover [data-slot='button'] {
+  width: 100%;
+  justify-content: flex-start;
+}
+.dialog-footer:not(:has(*)) {
+  display: none;
+}
+.dialog-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 24px;
+  padding-top: 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+.teacher-dialog-panel {
+  border-radius: 14px;
+  box-shadow: var(--floating-shadow);
+}
+.teacher-dialog-panel .dialog-heading h2 {
+  font-size: 24px;
+}
+.teacher-dialog-panel.drawer-panel,
+.teacher-dialog-panel.navigation-panel {
+  top: 0;
+  bottom: 0;
+  max-height: 100dvh;
+  border-radius: 0;
+  animation: drawer-in 200ms ease-out;
+}
+.teacher-dialog-panel.drawer-panel {
+  right: 0;
+  width: min(640px, 100vw);
+  padding: 24px;
+}
+.teacher-dialog-panel.navigation-panel {
+  left: 0;
+  width: min(320px, calc(100vw - 32px));
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+}
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+@media (max-width: 767px) {
+  .teacher-dialog-panel.drawer-panel {
+    padding: 20px 16px;
+  }
+  studio-toaster [data-sonner-toaster] {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+  }
+  studio-toaster [data-sonner-toast] {
+    width: 100% !important;
+  }
+  studio-toaster .toast-action,
+  studio-toaster .toast-cancel {
+    min-height: 44px;
+  }
+}
+/* Keep drawer containers in layout so dialog geometry and focus remain measurable. */
+.cdk-overlay-pane:has(.drawer-panel),
+.cdk-overlay-pane:has(.navigation-panel) {
+  position: absolute !important;
+  top: 0;
+  height: 100dvh;
+  max-height: 100dvh !important;
+}
+.cdk-overlay-pane:has(.drawer-panel) {
+  right: 0;
+  width: min(640px, 100vw);
+}
+.cdk-overlay-pane:has(.navigation-panel) {
+  left: 0;
+  width: min(320px, calc(100vw - 32px));
+}
+.cdk-overlay-pane:has(.drawer-panel) cdk-dialog-container,
+.cdk-overlay-pane:has(.navigation-panel) cdk-dialog-container {
+  width: 100%;
+  height: 100%;
+}
+.teacher-dialog-panel.drawer-panel,
+.teacher-dialog-panel.navigation-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+/* A dedicated dismiss control remains available when both action slots are used. */
+studio-toaster [data-sonner-toast] [data-close-button] {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  left: auto;
+  transform: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+studio-toaster [data-sonner-toast] [data-content] {
+  padding-right: 28px;
+}
+@media (max-width: 767px) {
+  studio-toaster [data-sonner-toast] [data-close-button] {
+    width: 44px;
+    height: 44px;
+    top: 4px;
+    right: 4px;
+  }
+  studio-toaster [data-sonner-toast] [data-content] {
+    padding-right: 36px;
+  }
+}

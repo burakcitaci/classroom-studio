@@ -1,5 +1,5 @@
 @if (vm.doc; as doc) {
-  <section class="panel">
+  <section hlmCard>
     <div class="section-head"
       ><div
         ><h2 id="source-materials-heading" i18n="@@ui_adb65323c1e6">Add your materials</h2
@@ -105,7 +105,7 @@
         <div class="source-card">
           <div class="source-main">
             <label class="source-include"
-              ><input
+              ><input hlmCheckbox
                 #includeSource
                 type="checkbox"
                 [checked]="!!vm.role(source.id)"
@@ -113,7 +113,7 @@
                 (change)="vm.selectSource(source, includeSource.checked)"
             /></label>
             <span class="doc-icon"><studio-icon name="docs" /></span>
-            <div class="grow min-w-0"
+            <div class="flex-1 min-w-0"
               ><strong>{{ source.name }}</strong
               ><small>
                 <span
@@ -153,11 +153,11 @@
             <div class="source-error"
               >{{ ui(source.error) }}
               @if (source.retryable) {
-                <button class="link-button" (click)="vm.retrySource(source)" i18n="@@ui_a6492b91548c"
+                <button hlmBtn variant="link" (click)="vm.retrySource(source)" i18n="@@ui_a6492b91548c"
                   >Retry indexing</button
                 >
               } @else {
-                <button class="link-button" (click)="vm.removeSource(source)" i18n="@@ui_efda07f4d343"
+                <button hlmBtn variant="link" (click)="vm.removeSource(source)" i18n="@@ui_efda07f4d343"
                   >Remove unreadable file</button
                 >
               }
@@ -165,9 +165,8 @@
           }
           <div class="button-row source-actions">
             @if (doc.context && source.status === 'ready') {
-              <button
+              <button hlmBtn variant="link"
                 type="button"
-                class="link-button"
                 [disabled]="materialsBusy() || vm.busy"
                 (click)="share(source)"
                 i18n="@@shareMaterial"
@@ -175,9 +174,8 @@
               >
             }
             @if (source.status === 'ready' || source.retryable) {
-              <button
+              <button hlmBtn variant="link"
                 type="button"
-                class="link-button"
                 [disabled]="vm.busy || vm.uploading"
                 (click)="vm.archiveSource(source)"
                 i18n="@@archiveSource"
@@ -185,8 +183,8 @@
               >
             }
             @if (source.preview) {
-              <button
-                class="link-button source-preview"
+              <button hlmBtn variant="link"
+                class="source-preview"
                 (click)="openSource = openSource === source.id ? undefined : source.id"
                 [attr.aria-expanded]="openSource === source.id"
                 >{{ openSource === source.id ? ui('Hide extracted text') : ui('Preview extracted text') }}</button

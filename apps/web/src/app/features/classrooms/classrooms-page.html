@@ -23,7 +23,7 @@
         <button hlmBtn variant="outline" type="button" (click)="newDocument()"
           ><studio-icon name="docs" />{{ ui('Create document') }}</button
         >
-        <button class="link-button" type="button" (click)="sample()">{{ ui('Try a sample exam') }}</button>
+        <button hlmBtn variant="link" type="button" (click)="sample()">{{ ui('Try a sample exam') }}</button>
       </div>
     </section>
 
@@ -33,7 +33,7 @@
         <div>
           <h2 i18n="@@classesEmptyTitle">No classes yet</h2>
           <p i18n="@@classesEmptyHelp">Create a class to organize your materials, or start with a document.</p>
-          <button class="link-button mt-3" type="button" (click)="newClass(true)"
+          <button hlmBtn variant="link" class="mt-3" type="button" (click)="newClass(true)"
             ><ng-container i18n="@@ui_5265715c8694">Use the Biology example</ng-container> <studio-icon name="arrow"
           /></button>
         </div>
@@ -51,7 +51,7 @@
           </div>
           <label class="class-search"
             ><studio-icon name="search" />
-            <input
+            <input hlmInput
               type="search"
               i18n-aria-label="@@ui_26d75c3db905"
               aria-label="Search classes"
@@ -80,7 +80,7 @@
                   {{ item.documentCount === 1 ? ui('document') : ui('documents') }}</span
                 >
               </span>
-              <studio-icon class="faint" name="chevron" />
+              <studio-icon class="text-muted-foreground" name="chevron" />
             </button>
           } @empty {
             <div class="empty-grid">
@@ -95,10 +95,10 @@
     }
   } @else if (detail(); as data) {
     <nav class="class-trail" i18n-aria-label="@@ui_bc132d213efc" aria-label="Class location">
-      <button type="button" class="link-button" (click)="openClass()" i18n="@@ui_ed1846afee3b">Classes</button>
+      <button hlmBtn variant="link" type="button" (click)="openClass()" i18n="@@ui_ed1846afee3b">Classes</button>
       <studio-icon name="chevron" />
       @if (lessonId()) {
-        <button type="button" class="link-button" (click)="openClass(data.classroom.id)">{{
+        <button hlmBtn variant="link" type="button" (click)="openClass(data.classroom.id)">{{
           data.classroom.title
         }}</button>
         <studio-icon name="chevron" />
@@ -129,7 +129,7 @@
         </div>
       </section>
       <div class="planning-grid">
-        <section class="panel">
+        <section hlmCard>
           <h2 i18n="@@ui_d00fc7155f0b">Lesson overview</h2>
           @if (activeLesson.description) {
             <p class="long-text">{{ activeLesson.description }}</p>
@@ -147,14 +147,14 @@
             }
           </div>
         </section>
-        <section class="panel">
+        <section hlmCard>
           <h2 i18n="@@ui_5f6161b2eae2">Lesson documents</h2>
           <p i18n="@@ui_676298b73f9a">Assessments and worksheets prepared for this lesson.</p>
           <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
         </section>
       </div>
     } @else if (lessonId()) {
-      <section class="panel"
+      <section hlmCard
         ><h2 i18n="@@ui_433ffdeb8b72">Lesson not found</h2
         ><p i18n="@@ui_d1a5e3687540">Choose a lesson from this class.</p></section
       >
@@ -208,7 +208,7 @@
       @if (classSection() === 'overview') {
         <div [class.planning-grid]="data.lessons.length > 0">
           @if (data.lessons.length) {
-            <section class="panel">
+            <section hlmCard>
               <div class="section-head"
                 ><div
                   ><h2
@@ -236,13 +236,13 @@
             </section>
           }
           <div class="stack">
-            <section class="panel">
+            <section hlmCard>
               <div class="section-head">
                 <div><h2 i18n="@@ui_c89b0a8476f9">Class documents</h2></div>
               </div>
               <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
             </section>
-            <section class="panel class-details">
+            <section hlmCard class="class-details">
               <h2 i18n="@@ui_3e4b46e23c12">Class details</h2>
               @if (data.classroom.description) {
                 <p class="long-text">{{ data.classroom.description }}</p>
@@ -253,10 +253,10 @@
                   <ng-container i18n="@@ui_ec96667ac8c5">documents</ng-container></span
                 >
                 <div class="button-row">
-                  <button type="button" class="link-button" (click)="editClass(data.classroom)" i18n="@@ui_1f0c0a219547"
+                  <button hlmBtn variant="link" type="button" (click)="editClass(data.classroom)" i18n="@@ui_1f0c0a219547"
                     >Edit class</button
                   >
-                  <button type="button" class="link-button" [disabled]="saving()" (click)="archive(data.classroom)">
+                  <button hlmBtn variant="link" type="button" [disabled]="saving()" (click)="archive(data.classroom)">
                     {{ data.classroom.archived ? ui('Reopen class') : ui('Archive class') }}
                   </button>
                 </div>
@@ -331,7 +331,7 @@
             <div class="field-grid">
               <label hlmField
                 ><ng-container i18n="@@ui_c7d05ac0b94d">School year</ng-container>
-                <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span
+                <span class="text-muted-foreground" i18n="@@ui_0c6c4102d4df">Optional</span
                 ><input
                   hlmInput
                   name="schoolYear"
@@ -349,7 +349,7 @@
             </div>
             <label hlmField class="mt-3"
               ><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container>
-              <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
+              <span class="text-muted-foreground" i18n="@@ui_0c6c4102d4df">Optional</span>
               <textarea
                 hlmTextarea
                 name="description"
@@ -407,12 +407,12 @@
           </label>
           <label hlmField
             ><ng-container i18n="@@ui_dbb233a5eb58">Lesson date</ng-container>
-            <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span
+            <span class="text-muted-foreground" i18n="@@ui_0c6c4102d4df">Optional</span
             ><input hlmInput type="date" name="date" [(ngModel)]="entry.value.date"
           /></label>
           <label hlmField
             ><ng-container i18n="@@ui_55f8ebc805e6">Description</ng-container>
-            <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
+            <span class="text-muted-foreground" i18n="@@ui_0c6c4102d4df">Optional</span>
             <textarea
               hlmTextarea
               name="description"
@@ -424,7 +424,7 @@
           </label>
           <label hlmField
             ><ng-container i18n="@@ui_c46ae5ce4cee">Learning goals</ng-container>
-            <span class="faint" i18n="@@ui_0c6c4102d4df">Optional</span>
+            <span class="text-muted-foreground" i18n="@@ui_0c6c4102d4df">Optional</span>
             <textarea
               hlmTextarea
               name="goals"

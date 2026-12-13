@@ -1,5 +1,6 @@
+import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmNativeSelect } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmNativeSelect, HlmCheckbox } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
@@ -18,6 +19,8 @@ interface PendingFile extends ClassMaterialInput {
 @Component({
   selector: 'studio-class-library',
   imports: [
+    HlmCard,
+    HlmCheckbox,
     HlmButton,
     HlmField,
     HlmInput,
