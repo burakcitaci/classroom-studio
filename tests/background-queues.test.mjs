@@ -1,16 +1,23 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { access, mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import test from 'node:test';
 import { DemoGenerator } from '../dist/api/apps/api/src/generation/assessment/demo-generator.js';
+import { GenerationRequests } from '../dist/api/apps/api/src/generation/generation-requests.js';
 import { GenerationService } from '../dist/api/apps/api/src/generation/generation.service.js';
+import { GenerationWorker } from '../dist/api/apps/api/src/generation/generation-worker.js';
+import { PostgresGenerationJobs } from '../dist/api/apps/api/src/generation/postgres-generation-jobs.js';
 import { BackgroundQueue } from '../dist/api/apps/api/src/persistence/background-queue.js';
 import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
 import { DemoIndex } from '../dist/api/apps/api/src/sources/retrieval.js';
 import { SourcesService } from '../dist/api/apps/api/src/sources/sources.service.js';
+import { LocalSourceFiles } from '../dist/api/apps/api/src/sources/local-source-files.js';
+import { PostgresSourceStorage } from '../dist/api/apps/api/src/sources/postgres-source-storage.js';
+import { SourceProcessor } from '../dist/api/apps/api/src/sources/source-processor.js';
+import { SourceWorker } from '../dist/api/apps/api/src/sources/source-worker.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 import { until } from './fixtures.mjs';
 import { postgresFixture } from './postgres-fixture.mjs';
@@ -38,17 +45,27 @@ async function withStore(run) {
   }
 }
 
-async function enqueue(service, store) {
+function generationWithWorker(store, generator, services) {
+  const observer = { run: (work) => work(() => {}), outcome: () => {} };
+  const jobs = new PostgresGenerationJobs(store);
+  const service = new GenerationRequests(jobs, generator);
+  const worker = new GenerationWorker(new GenerationService(jobs, new DemoIndex(), generator, observer, 0));
+  services.push(worker);
+  return { service, worker };
+}
+
+async function enqueue({ service, worker }, store) {
   const settings = initialSettings();
   settings.brief.brief = 'Create a geography quiz about cardinal directions.';
-  const doc = await store.create(settings);
+  const doc = await store.documents.create(settings);
   const job = await service.enqueue(doc.id, randomUUID(), doc.edit, settings);
+  worker.wake();
   return { doc, job };
 }
 
 async function terminalJob(store, doc, job) {
   return until(async () => {
-    const current = await store.job(doc.id, job.id);
+    const current = await new PostgresGenerationJobs(store).detail(doc.id, job.id);
     return current.stage === 'succeeded' || current.stage === 'failed' ? current : false;
   });
 }
@@ -100,8 +117,7 @@ test('generation recovers a claim with a lost acknowledgment and preserves a com
   await withStore(async (store, services) => {
     const generator = new DemoGenerator();
     const generate = t.mock.method(generator, 'generate');
-    const service = new GenerationService(store, new DemoIndex(), generator, { demoDelay: 0 });
-    services.push(service);
+    const generation = generationWithWorker(store, generator, services);
     const run = store.run.bind(store);
     const transaction = store.transaction.bind(store);
     let lostClaim = false;
@@ -126,10 +142,10 @@ test('generation recovers a claim with a lost acknowledgment and preserves a com
       return result;
     });
 
-    const { doc, job } = await enqueue(service, store);
+    const { doc, job } = await enqueue(generation, store);
     await until(() => failedWriteHandled);
-    assert.equal((await store.job(doc.id, job.id)).stage, 'succeeded');
-    assert.equal((await store.snapshots(doc.id)).length, 1);
+    assert.equal((await new PostgresGenerationJobs(store).detail(doc.id, job.id)).stage, 'succeeded');
+    assert.equal((await store.documents.snapshots(doc.id)).length, 1);
     assert.equal(generate.mock.callCount(), 1);
   });
 });
@@ -138,8 +154,7 @@ test('generation records an interruption after a model call without replaying it
   await withStore(async (store, services) => {
     const generator = new DemoGenerator();
     const generate = t.mock.method(generator, 'generate');
-    const service = new GenerationService(store, new DemoIndex(), generator, { demoDelay: 0 });
-    services.push(service);
+    const generation = generationWithWorker(store, generator, services);
     const run = store.run.bind(store);
     let outage = true;
     t.mock.method(store, 'run', async (sql, ...args) => {
@@ -153,19 +168,22 @@ test('generation records an interruption after a model call without replaying it
       return run(sql, ...args);
     });
 
-    const { doc, job } = await enqueue(service, store);
+    const { doc, job } = await enqueue(generation, store);
     const failed = await terminalJob(store, doc, job);
     assert.equal(failed.stage, 'failed');
     assert.match(failed.error, /Generation was interrupted/);
-    assert.equal((await store.document(doc.id)).draft, null);
+    assert.equal((await store.documents.document(doc.id)).draft, null);
     assert.equal(generate.mock.callCount(), 1);
   });
 });
 
 test('source processing retries a database rollback without losing the upload or duplicating passages', async (t) => {
   await withStore(async (store, services) => {
-    const service = new SourcesService(store, new DemoIndex());
-    services.push(service);
+    const repository = new PostgresSourceStorage(store);
+    const files = new LocalSourceFiles((id) => store.file(id));
+    const service = new SourcesService(repository, files);
+    const worker = new SourceWorker(new SourceProcessor(repository, files, new DemoIndex()));
+    services.push(worker);
     const run = store.run.bind(store);
     let rolledBack = false;
     t.mock.method(store, 'run', async (sql, ...args) => {
@@ -177,16 +195,45 @@ test('source processing retries a database rollback without losing the upload or
       return result;
     });
 
-    const doc = await store.create(initialSettings());
+    const doc = await store.documents.create(initialSettings());
     const buffer = Buffer.from('North is a cardinal direction.');
-    const source = await service.addFile(doc.id, { originalname: 'notes.txt', size: buffer.length, buffer });
+    const source = await service.addFile(doc.id, { name: 'notes.txt', size: buffer.length, content: buffer });
+    worker.wake();
     const ready = await until(async () => {
-      const [current] = (await store.document(doc.id)).sources;
+      const [current] = (await store.documents.document(doc.id)).sources;
       return current.status === 'ready' || current.status === 'error' ? current : false;
     });
     assert.equal(ready.status, 'ready');
     assert.equal(rolledBack, true);
     assert.equal(ready.error, undefined);
-    assert.deepEqual((await store.chunks(source.id)).map((chunk) => chunk.text), [buffer.toString()]);
+    assert.deepEqual((await store.sources.chunks(source.id)).map((chunk) => chunk.text), [buffer.toString()]);
+  });
+});
+
+test('uploads preserve the original after a lost commit acknowledgment and clean up after rollback', async (t) => {
+  await withStore(async (store) => {
+    const repository = new PostgresSourceStorage(store);
+    const files = new LocalSourceFiles((id) => store.file(id));
+    const service = new SourcesService(repository, files);
+    const doc = await store.documents.create(initialSettings());
+    const buffer = Buffer.from('North is a cardinal direction.');
+    const upload = { name: 'notes.txt', size: buffer.length, content: buffer };
+    const transaction = t.mock.method(repository, 'transaction');
+    transaction.mock.mockImplementationOnce(async (work) => {
+      await store.transaction(work);
+      throw new Error('Connection closed before the upload commit was acknowledged');
+    });
+    const saved = await service.addFile(doc.id, upload);
+    assert.deepEqual(await readFile(store.file(saved.id)), buffer);
+
+    transaction.mock.mockImplementationOnce((work) => store.transaction(async () => {
+      await work();
+      throw new Error('Upload rolled back');
+    }));
+    const write = t.mock.method(files, 'write');
+    await assert.rejects(service.addFile(doc.id, upload), /Upload rolled back/);
+    const [rolledBack] = write.mock.calls[0].arguments;
+    await assert.rejects(access(store.file(rolledBack)), { code: 'ENOENT' });
+    assert.deepEqual((await store.documents.document(doc.id)).sources.map((source) => source.id), [saved.id]);
   });
 });

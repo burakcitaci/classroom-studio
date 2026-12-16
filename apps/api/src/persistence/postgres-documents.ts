@@ -1,0 +1,320 @@
+import { randomUUID } from 'node:crypto';
+import {
+  uuid,
+  documentKind,
+  settingsSchema,
+  type Assessment,
+  type DocumentActivity,
+  type DocumentContextInput,
+  type DocumentPage,
+  type DocumentSummary,
+  type Job,
+  type JobSummary,
+  type Revision,
+  type Settings,
+  type Source,
+  type StudioDocument,
+} from '../../../../libs/contracts/src/index';
+import { ApplicationError } from '../application-error';
+import type { PostgresDatabase } from './postgres-database';
+import type { PostgresSources } from './postgres-sources';
+import { decode, encode, now } from './postgres-values';
+
+interface DocumentRow {
+  id: string;
+  updated: string;
+  edit: number;
+  ready: number;
+  settings: string;
+  draft: string | null;
+}
+interface ContextRow {
+  class_id: string | null;
+  class_title: string | null;
+  lesson_id: string | null;
+  lesson_title: string | null;
+}
+const documentQuery = `SELECT d.*, c.title AS class_title, l.title AS lesson_title
+  FROM documents d LEFT JOIN classrooms c ON c.id = d.class_id LEFT JOIN lessons l ON l.id = d.lesson_id`;
+const contextView = (row: ContextRow) =>
+  row.class_id && row.class_title
+    ? { classId: row.class_id, classTitle: row.class_title, lessonId: row.lesson_id, lessonTitle: row.lesson_title }
+    : null;
+
+interface RevisionRow {
+  name: string;
+  name_edit: number;
+  id: string;
+  number: number;
+  kind: Revision['kind'];
+  created: string;
+  settings: string;
+  draft: string;
+  job_id: string | null;
+}
+
+export class PostgresDocuments {
+  constructor(
+    private readonly db: PostgresDatabase,
+    private readonly sources: PostgresSources,
+  ) {}
+
+  async create(settings: Settings, context?: DocumentContextInput) {
+    const id = randomUUID();
+    await this.db.run(
+      'INSERT INTO documents (id, updated, settings, class_id, lesson_id) VALUES ($1, $2, $3, $4, $5)',
+      id,
+      now(),
+      encode(settings),
+      context?.classId ?? null,
+      context?.lessonId ?? null,
+    );
+    return this.document(id);
+  }
+
+  async list(classId?: string): Promise<DocumentSummary[]> {
+    const order = ' ORDER BY d.updated DESC LIMIT 250';
+    const rows = classId
+      ? await this.db.all<DocumentRow & ContextRow>(documentQuery + ' WHERE d.class_id = $1' + order, classId)
+      : await this.db.all<DocumentRow & ContextRow>(documentQuery + order);
+    return rows.map((row) => this.summary(row));
+  }
+
+  async searchDocuments(search: {
+    query: string;
+    type?: string;
+    status?: string;
+    classId?: string;
+    page: number;
+  }): Promise<DocumentPage> {
+    const brief = "d.settings->'brief'";
+    const kind = `COALESCE(${brief}->'documentType'->>'title', ${brief}->>'kind')`;
+    const title = `COALESCE(d.draft->>'title',
+      CASE WHEN NULLIF(${brief}->>'topics', '') IS NOT NULL THEN (${brief}->>'topics') || ' · ' || ${kind} END,
+      NULLIF(${brief}->>'subject', ''), NULLIF(left(${brief}->>'brief', 75), ''), 'Untitled ' || lower(${kind}))`;
+    const rows = await this.db.all<DocumentRow & ContextRow>(
+      documentQuery +
+        ` WHERE
+      ($1 = '' OR strpos(lower(concat_ws(' ', ${title}, ${brief}->>'subject', ${brief}->>'grade', c.title, l.title)), lower($1)) > 0)
+      AND ($2::text IS NULL OR ${brief}->'documentType'->>'id' = $2 OR ${brief}->>'kind' = $2)
+      AND ($3::text IS NULL OR CASE WHEN d.ready = 1 THEN 'Ready' WHEN d.draft IS NOT NULL THEN 'Draft' ELSE 'Planning' END = $3)
+      AND ($4::text IS NULL OR d.class_id::text = $4 OR ($4 = 'unfiled' AND d.class_id IS NULL))
+      ORDER BY d.updated DESC, d.id DESC LIMIT 51 OFFSET $5`,
+      search.query,
+      search.type ?? null,
+      search.status ?? null,
+      search.classId ?? null,
+      (search.page - 1) * 50,
+    );
+    return { items: rows.slice(0, 50).map((row) => this.summary(row)), hasMore: rows.length > 50 };
+  }
+
+  private summary(row: DocumentRow & ContextRow): DocumentSummary {
+    const { brief } = decode<Settings>(row.settings);
+    const draft = row.draft ? decode<Assessment>(row.draft) : null;
+    const context = contextView(row);
+    const topics = brief.topics.length > 100 ? brief.topics.slice(0, 99).trimEnd() + '…' : brief.topics;
+    const plannedTitle = topics ? topics + ' · ' + documentKind(brief) : brief.subject || brief.brief.slice(0, 75);
+    return {
+      id: row.id,
+      updated: row.updated,
+      context,
+      title: draft?.title ?? (plannedTitle || 'Untitled ' + documentKind(brief).toLowerCase()),
+      kind: brief.kind,
+      documentType: brief.documentType,
+      subject: brief.subject,
+      grade: brief.grade,
+      language: brief.language,
+      status: row.ready ? 'Ready' : draft ? 'Draft' : 'Planning',
+    };
+  }
+
+  async activity(id: string): Promise<DocumentActivity> {
+    if (!uuid.safeParse(id).success) throw new ApplicationError('missing', 'Document was not found.');
+    const document = await this.db.one<{ edit: number }>('SELECT edit FROM documents WHERE id = $1', id);
+    if (!document) throw new ApplicationError('missing', 'Document was not found.');
+    const [sources, rows] = await Promise.all([
+      this.db.all<{ id: string; status: Source['status']; error: string | null; retryable: number; archived: boolean }>(
+        'SELECT id, status, error, retryable, archived FROM sources WHERE doc_id = $1 ORDER BY position',
+        id,
+      ),
+      this.db.all<Omit<JobSummary, 'settings'> & Omit<JobSummary['settings'], 'review'> & { review: string | null }>(
+        `SELECT id, stage, created, audit->>'model' AS model,
+        audit->>'error' AS error, audit->>'versionId' AS "versionId", audit->'settings'->>'questionId' AS "questionId",
+        audit->>'reviewStep' AS "reviewStep", audit->'settings'->>'review' AS review,
+        audit->'settings'->>'rag' AS rag, (audit->>'preview' IS NOT NULL) AS "hasPreview"
+        FROM jobs WHERE doc_id = $1 ORDER BY created DESC, position DESC`,
+        id,
+      ),
+    ]);
+    return {
+      edit: document.edit,
+      sources: sources.map((source) => ({
+        ...source,
+        error: source.error ?? undefined,
+        retryable: Boolean(source.retryable),
+      })),
+      jobs: rows.map(({ rag, questionId, review, reviewStep, error, versionId, ...job }) => ({
+        ...job,
+        reviewStep: reviewStep ?? undefined,
+        error: error ?? undefined,
+        versionId: versionId ?? undefined,
+        settings: { rag, questionId: questionId ?? undefined, review: review ? decode(review) : undefined },
+      })),
+    };
+  }
+
+  async document(id: string, lock = false): Promise<StudioDocument> {
+    if (!uuid.safeParse(id).success) throw new ApplicationError('missing', 'Document was not found.');
+    const row = await this.db.one<DocumentRow & ContextRow>(
+      documentQuery + ' WHERE d.id = $1' + (lock ? ' FOR UPDATE OF d' : ''),
+      id,
+    );
+    if (!row) throw new ApplicationError('missing', 'Document was not found.');
+    return {
+      id: row.id,
+      context: contextView(row),
+      updated: row.updated,
+      edit: row.edit,
+      ready: Boolean(row.ready),
+      settings: settingsSchema.parse(decode(row.settings)),
+      draft: row.draft ? decode(row.draft) : null,
+      sources: (await this.sources.rows(id)).map((source) => ({
+        id: source.id,
+        name: source.name,
+        type: source.type,
+        status: source.status,
+        preview: source.preview,
+        error: source.error ?? undefined,
+        retryable: Boolean(source.retryable),
+        chunks: source.chunks,
+        archived: source.archived,
+        materialId: source.material_id ?? undefined,
+      })),
+    };
+  }
+
+  async moveDocument(id: string, context: DocumentContextInput) {
+    await this.db.run(
+      'UPDATE documents SET class_id = $1, lesson_id = $2, updated = $3, edit = edit + 1 WHERE id = $4',
+      context.classId,
+      context.lessonId,
+      now(),
+      id,
+    );
+  }
+
+  async replaceWorking(id: string, edit: number, draft: Assessment | null, settings: Settings) {
+    const { changes } = await this.db.run(
+      'UPDATE documents SET draft = $1, settings = $2, updated = $3, edit = edit + 1, ready = 0 WHERE id = $4 AND edit = $5',
+      draft ? encode(draft) : null,
+      encode(settings),
+      now(),
+      id,
+      edit,
+    );
+    return changes > 0;
+  }
+
+  async markReady(id: string) {
+    await this.db.run('UPDATE documents SET ready = 1, updated = $1, edit = edit + 1 WHERE id = $2', now(), id);
+  }
+
+  async previewEvidence(id: string) {
+    const rows = await this.db.all<{ audit: string }>(
+      'SELECT audit FROM jobs WHERE doc_id = $1 ORDER BY created DESC, position DESC',
+      id,
+    );
+    return rows.flatMap((row) => {
+      const job = decode<Job>(row.audit);
+      return job.preview ? job.evidence : [];
+    });
+  }
+
+  async snapshots(id: string): Promise<Revision[]> {
+    await this.document(id);
+    return (await this.db.all<RevisionRow>('SELECT * FROM revisions WHERE doc_id = $1 ORDER BY number DESC', id)).map(
+      (row) => this.revision(row),
+    );
+  }
+
+  async snapshot(id: string, version: string): Promise<Revision> {
+    if (!uuid.safeParse(id).success || !uuid.safeParse(version).success)
+      throw new ApplicationError('missing', 'Version was not found.');
+    const row = await this.db.one<RevisionRow>('SELECT * FROM revisions WHERE doc_id = $1 AND id = $2', id, version);
+    if (!row) throw new ApplicationError('missing', 'Version was not found.');
+    return this.revision(row);
+  }
+
+  async addSnapshot(id: string, kind: Revision['kind'], draft: Assessment, settings: Settings, jobId?: string) {
+    return this.transaction(async () => {
+      await this.document(id, true);
+      const revision = randomUUID();
+      await this.db.run(
+        `INSERT INTO revisions (id, doc_id, number, kind, created, draft, settings, job_id) VALUES ($1, $2, (SELECT COALESCE(MAX(number), 0) + 1 FROM revisions WHERE doc_id = $3),
+        $4, $5, $6, $7, $8)`,
+        revision,
+        id,
+        id,
+        kind,
+        now(),
+        encode(draft),
+        encode(settings),
+        jobId ?? null,
+      );
+      return this.snapshot(id, revision);
+    });
+  }
+
+  private revision(row: RevisionRow): Revision {
+    return {
+      id: row.id,
+      number: row.number,
+      name: row.name,
+      nameEdit: row.name_edit,
+      kind: row.kind,
+      created: row.created,
+      settings: decode(row.settings),
+      draft: decode(row.draft),
+      jobId: row.job_id ?? undefined,
+    };
+  }
+
+  async updateSnapshotName(id: string, version: string, name: string, nameEdit: number) {
+    const { changes } = await this.db.run(
+      'UPDATE revisions SET name = $1, name_edit = name_edit + 1 WHERE doc_id = $2 AND id = $3 AND name_edit = $4',
+      name,
+      id,
+      version,
+      nameEdit,
+    );
+    return changes > 0;
+  }
+
+  async findMatchingSnapshot(id: string, draft: Assessment, settings: Settings) {
+    return this.db.one<{ id: string }>(
+      `SELECT id FROM revisions WHERE doc_id = $1
+      AND draft::jsonb = $2::jsonb AND settings::jsonb = $3::jsonb ORDER BY number DESC LIMIT 1`,
+      id,
+      encode(draft),
+      encode(settings),
+    );
+  }
+
+  async initializeWorking(id: string, draft: Assessment | null, settings: Settings) {
+    await this.db.run(
+      'UPDATE documents SET settings = $1, draft = $2 WHERE id = $3',
+      encode(settings),
+      draft && encode(draft),
+      id,
+    );
+  }
+
+  copyDocumentSource(from: string, sourceId: string, to: string, archived: boolean) {
+    return this.sources.copyDocumentSource(from, sourceId, to, archived);
+  }
+
+  transaction<T>(work: () => Promise<T>) {
+    return this.db.transaction(work);
+  }
+}

@@ -6,13 +6,16 @@ import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { DocumentChanges } from '../dist/api/apps/api/src/documents/document-changes.js';
 import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
-import { DemoIndex } from '../dist/api/apps/api/src/sources/retrieval.js';
+import { PostgresGenerationJobs } from '../dist/api/apps/api/src/generation/postgres-generation-jobs.js';
 import { SourcesService } from '../dist/api/apps/api/src/sources/sources.service.js';
+import { LocalSourceFiles } from '../dist/api/apps/api/src/sources/local-source-files.js';
+import { PostgresSourceStorage } from '../dist/api/apps/api/src/sources/postgres-source-storage.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 import { dropTestSchema, postgresFixture } from './postgres-fixture.mjs';
 
-test('PostgreSQL preserves saved work across reconnects, serializes concurrent saves and rolls back failed transactions', async () => {
+test('PostgreSQL preserves saved work across reconnects, serializes concurrent saves and rolls back failed transactions', async (t) => {
   const database = await postgresFixture();
   const temp = await realpath(tmpdir());
   const folder = await realpath(await mkdtemp(join(temp, 'studio-pg-persistence-')));
@@ -61,9 +64,9 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       timestamp,
     );
     await store.run('INSERT INTO lessons (id, class_id, title) VALUES ($1, $2, $3)', lesson, classroom, 'Maps');
-    const created = await store.create(settings, { classId: classroom, lessonId: lesson });
+    const created = await store.documents.create(settings, { classId: classroom, lessonId: lesson });
     const document = created.id;
-    const savedDraft = await store.save(document, { edit: created.edit, settings, draft });
+    const savedDraft = await new DocumentChanges(store.documents).save(document, { edit: created.edit, settings, draft });
     await store.run(
       'INSERT INTO sources (id, doc_id, name, type, status, preview) VALUES ($1, $2, $3, $4, $5, $6)',
       source,
@@ -80,8 +83,8 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       0,
       'Maps represent distances.',
     );
-    const revision = await store.addSnapshot(document, 'Teacher', draft, settings, job);
-    await store.renameSnapshot(document, revision.id, 'Reviewed for 9B', 0);
+    const revision = await store.documents.addSnapshot(document, 'Teacher', draft, settings, job);
+    await new DocumentChanges(store.documents).renameVersion(document, revision.id, 'Reviewed for 9B', 0);
     await store.run(
       'INSERT INTO jobs (id, doc_id, request_key, input, base_edit, created, stage, audit) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)',
       job,
@@ -93,37 +96,37 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       'succeeded',
       JSON.stringify({ id: job, stage: 'succeeded' }),
     );
-    const beforeRestart = await store.document(document);
+    const beforeRestart = await store.documents.document(document);
     await store.close();
     store = undefined;
     store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
-    const persisted = await store.document(document);
+    const persisted = await store.documents.document(document);
     assert.deepEqual(persisted, beforeRestart);
     assert.equal(persisted.context.classId, classroom);
     assert.equal(persisted.context.lessonId, lesson);
     assert.deepEqual(persisted.draft, draft);
     assert.equal(persisted.sources[0].id, source);
-    assert.equal((await store.snapshot(document, revision.id)).jobId, job);
-    assert.equal((await store.snapshot(document, revision.id)).name, 'Reviewed for 9B');
-    assert.equal((await store.chunks(source))[0].text, 'Maps represent distances.');
-    assert.equal((await store.list()).length, 1);
+    assert.equal((await store.documents.snapshot(document, revision.id)).jobId, job);
+    assert.equal((await store.documents.snapshot(document, revision.id)).name, 'Reviewed for 9B');
+    assert.equal((await store.sources.chunks(source))[0].text, 'Maps represent distances.');
+    assert.equal((await store.documents.list()).length, 1);
     await store.run(
       `INSERT INTO documents (id, updated, settings)
       SELECT gen_random_uuid(), NOW(), $1::json FROM generate_series(1, 260)`,
       JSON.stringify(settings),
     );
     assert.equal(
-      (await store.list()).some((item) => item.id === document),
+      (await store.documents.list()).some((item) => item.id === document),
       false,
     );
-    const found = await store.searchDocuments({ query: 'saved geography', page: 1 });
+    const found = await store.documents.searchDocuments({ query: 'saved geography', page: 1 });
     assert.deepEqual(
       found.items.map((item) => item.id),
       [document],
     );
-    assert.equal((await store.searchDocuments({ query: '', page: 1 })).hasMore, true);
-    assert.equal((await store.searchDocuments({ query: '', page: 6 })).items.length, 11);
-    assert.equal((await store.jobRows(document)).length, 1);
+    assert.equal((await store.documents.searchDocuments({ query: '', page: 1 })).hasMore, true);
+    assert.equal((await store.documents.searchDocuments({ query: '', page: 6 })).items.length, 11);
+    assert.equal((await new PostgresGenerationJobs(store).list(document)).length, 1);
     assert.deepEqual(await store.all('SELECT name FROM migrations ORDER BY name'), [
       { name: '001-initial.sql' },
       { name: '002-document-types.sql' },
@@ -134,7 +137,7 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
     ]);
     const saved = await Promise.allSettled(
       [1, 2].map((number) =>
-        store.save(document, {
+        new DocumentChanges(store.documents).save(document, {
           edit: persisted.edit,
           settings: { ...settings, brief: { ...settings.brief, brief: 'Edit ' + number } },
           draft,
@@ -143,14 +146,14 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
     );
     assert.equal(saved.filter((result) => result.status === 'fulfilled').length, 1);
     const rejected = saved.find((result) => result.status === 'rejected');
-    assert.equal(rejected.reason.getStatus(), 409);
-    const current = await store.document(document);
+    assert.equal(rejected.reason.kind, 'conflict');
+    const current = await store.documents.document(document);
     await Promise.all([
-      store.commit(document, current.edit, 'Teacher', false),
-      store.commit(document, current.edit, 'Teacher', false),
+      new DocumentChanges(store.documents).commit(document, current.edit, 'Teacher', false),
+      new DocumentChanges(store.documents).commit(document, current.edit, 'Teacher', false),
     ]);
     assert.deepEqual(
-      (await store.snapshots(document)).map((snapshot) => snapshot.number),
+      (await store.documents.snapshots(document)).map((snapshot) => snapshot.number),
       [3, 2, 1],
     );
     await assert.rejects(
@@ -160,7 +163,27 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       }),
       /Rollback fixture/,
     );
-    assert.equal((await store.document(document)).ready, false);
+    assert.equal((await store.documents.document(document)).ready, false);
+
+    await t.test('material attachment looks up the ready material once and preserves its display name', async (t) => {
+      await store.run(
+        'INSERT INTO class_materials (class_id, source_id, display_name) VALUES ($1, $2, $3)',
+        classroom,
+        source,
+        'Maps for Class 5A',
+      );
+      const target = await store.documents.create(settings, { classId: classroom, lessonId: null });
+      const sources = new SourcesService(new PostgresSourceStorage(store), new LocalSourceFiles((id) => store.file(id)));
+      const query = t.mock.method(store, 'one');
+
+      const attached = await sources.attachMaterial(target.id, source);
+      assert.equal(attached.name, 'Maps for Class 5A');
+      assert.equal(attached.materialId, source);
+      assert.equal((await store.sources.chunks(attached.id))[0].text, 'Maps represent distances.');
+      assert.equal(query.mock.calls.filter(({ arguments: [sql] }) => sql.includes('FROM class_materials')).length, 1);
+      assert.equal((await sources.attachMaterial(target.id, source)).id, attached.id);
+      assert.equal((await store.documents.document(target.id)).sources.length, 1);
+    });
   } finally {
     await store?.close();
     await database.close();
@@ -183,7 +206,7 @@ test('portable backup preserves database records and original files in a new wor
   let store;
   try {
     store = await StudioStore.connect(data, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
-    const document = await store.create(initialSettings('Worksheet'));
+    const document = await store.documents.create(initialSettings('Worksheet'));
     const sourceId = randomUUID();
     await store.run(
       "INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Map.txt', 'file', '.txt', 'ready')",
@@ -250,7 +273,7 @@ test('portable backup preserves database records and original files in a new wor
     await restore();
     await assert.rejects(restore(), /does not already exist/);
     store = await StudioStore.connect(restoredData, database.env.DATABASE_URL, restoredSchema);
-    assert.equal((await store.document(document.id)).sources[0].id, sourceId);
+    assert.equal((await store.documents.document(document.id)).sources[0].id, sourceId);
     assert.equal(await readFile(store.file(sourceId), 'utf8'), 'A map legend explains symbols.');
     assert.equal(await readFile(store.file(libraryId), 'utf8'), 'The scale shows real-world distances.');
     assert.deepEqual(await store.one('SELECT title FROM class_topics WHERE id = $1', topicId), { title: 'Map skills' });
@@ -273,8 +296,8 @@ test('removing an unreadable source tolerates a missing file and preserves the r
   let store;
   try {
     store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
-    const service = new SourcesService(store, new DemoIndex());
-    const doc = await store.create(initialSettings());
+    const service = new SourcesService(new PostgresSourceStorage(store), new LocalSourceFiles((id) => store.file(id)));
+    const doc = await store.documents.create(initialSettings());
     const id = randomUUID();
     const path = store.file(id);
     const sentinel = join(path, 'keep.txt');
@@ -289,13 +312,13 @@ test('removing an unreadable source tolerates a missing file and preserves the r
     await assert.rejects(service.remove(doc.id, id), {
       message: 'Could not remove the file. Check the local data directory and try again.',
     });
-    assert.equal((await store.document(doc.id)).sources[0].id, id);
+    assert.equal((await store.documents.document(doc.id)).sources[0].id, id);
     assert.equal(await readFile(sentinel, 'utf8'), 'Preserve this file.');
 
     await unlink(sentinel);
     await rmdir(path);
     assert.equal((await service.remove(doc.id, id)).id, id);
-    assert.deepEqual((await store.document(doc.id)).sources, []);
+    assert.deepEqual((await store.documents.document(doc.id)).sources, []);
   } finally {
     await store?.close();
     await database.close();

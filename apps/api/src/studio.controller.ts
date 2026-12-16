@@ -1,23 +1,16 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Get,
   Header,
-  Inject,
   Param,
   Post,
-  ServiceUnavailableException,
   StreamableFile,
 } from '@nestjs/common';
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { StudioConfig } from './config/studio-config';
-import type { Generator } from './generation/generation-provider';
-import { canReviewWithGemini } from './providers/gemini-client';
-import { ProviderError } from './providers/provider-request';
 import { check } from './http/validation';
-import { GENERATOR } from './providers/providers.module';
+import { StudioModels } from './studio-models';
 
 const sampleSchema = z.enum(['notes', 'exam']);
 const geminiSetup = z.strictObject({
@@ -34,42 +27,23 @@ const geminiSetup = z.strictObject({
 
 @Controller()
 export class StudioController {
-  constructor(
-    private readonly config: StudioConfig,
-    @Inject(GENERATOR) private readonly generator: Generator,
-  ) {}
+  constructor(private readonly providers: StudioModels) {}
 
   @Get('status')
   status() {
-    return {
-      provider: this.config.provider,
-      model: this.generator.model,
-      geminiReview: this.config.provider === 'ollama' && !!this.config.geminiKey && !!this.config.geminiModel,
-      geminiModel: this.config.geminiKey ? this.config.geminiModel : undefined,
-    };
+    return this.providers.status();
   }
 
   @Post('models/gemini')
   @Header('Cache-Control', 'no-store')
-  async connectGemini(@Body() body: unknown) {
-    if (this.config.provider !== 'ollama') throw new BadRequestException('Enable Ollama to use Gemini review.');
-    const { key, model } = check(geminiSetup, body);
-    if (!(await canReviewWithGemini(key, model)))
-      throw new BadRequestException('Could not connect to Gemini. Check the API key and model ID.');
-    this.config.geminiKey = key;
-    this.config.geminiModel = model;
-    return this.status();
+  connectGemini(@Body() body: unknown) {
+    return this.providers.connectGemini(() => check(geminiSetup, body));
   }
 
   @Get('models')
   @Header('Cache-Control', 'no-store')
-  async models() {
-    try {
-      return (await this.generator.listModels?.()) ?? [];
-    } catch (error) {
-      if (error instanceof ProviderError) throw new ServiceUnavailableException(error.message);
-      throw error;
-    }
+  models() {
+    return this.providers.list();
   }
 
   @Get('sample/:kind')

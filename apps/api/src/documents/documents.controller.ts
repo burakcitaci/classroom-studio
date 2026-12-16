@@ -10,7 +10,7 @@ import {
   uuid,
 } from '../../../../libs/contracts/src/index';
 import { check, editSchema } from '../http/validation';
-import { StudioStore } from '../persistence/studio-store';
+import { DocumentChanges } from './document-changes';
 import { DocumentsService } from './documents.service';
 import { createLogger } from '../telemetry/logger';
 
@@ -51,18 +51,18 @@ const logger = createLogger('classroom-studio.api');
 @Controller('documents')
 export class DocumentsController {
   constructor(
-    private readonly store: StudioStore,
+    private readonly changes: DocumentChanges,
     private readonly documents: DocumentsService,
   ) {}
 
   @Get()
   list() {
-    return this.store.list();
+    return this.documents.list();
   }
 
   @Get('search')
   search(@Query() query: unknown) {
-    return this.store.searchDocuments(check(searchSchema, query));
+    return this.documents.search(check(searchSchema, query));
   }
 
   @Post()
@@ -73,17 +73,17 @@ export class DocumentsController {
   @Get(':id')
   document(@Param('id') id: string) {
     logger.debug('DocumentsController.document opened', { id });
-    return this.store.document(id);
+    return this.documents.document(id);
   }
 
   @Get(':id/activity')
   activity(@Param('id') id: string) {
-    return this.store.activity(id);
+    return this.documents.activity(id);
   }
 
   @Patch(':id')
   save(@Param('id') id: string, @Body() body: unknown) {
-    return this.store.save(id, check(updateSchema, body));
+    return this.changes.save(id, check(updateSchema, body));
   }
 
   @Patch(':id/location')
@@ -100,23 +100,23 @@ export class DocumentsController {
 
   @Get(':id/versions')
   versions(@Param('id') id: string) {
-    return this.store.snapshots(id);
+    return this.documents.versions(id);
   }
 
   @Post(':id/versions')
   commit(@Param('id') id: string, @Body() body: unknown) {
     const { edit, kind, acceptWarnings } = check(commitSchema, body);
-    return this.store.commit(id, edit, kind, acceptWarnings);
+    return this.changes.commit(id, edit, kind, acceptWarnings);
   }
 
   @Post(':id/versions/:version/restore')
   restore(@Param('id') id: string, @Param('version') version: string, @Body() body: unknown) {
-    return this.store.restore(id, version, check(restoreSchema, body).edit);
+    return this.changes.restore(id, version, check(restoreSchema, body).edit);
   }
 
   @Patch(':id/versions/:version')
   renameVersion(@Param('id') id: string, @Param('version') version: string, @Body() body: unknown) {
     const { name, nameEdit } = check(renameSchema, body);
-    return this.store.renameSnapshot(id, version, name, nameEdit);
+    return this.changes.renameVersion(id, version, name, nameEdit);
   }
 }

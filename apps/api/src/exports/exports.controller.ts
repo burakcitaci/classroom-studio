@@ -2,7 +2,7 @@ import { BadRequestException, Controller, Get, Header, Param, Query, Res, Stream
 import type { Response } from 'express';
 import { z } from 'zod';
 import { check } from '../http/validation';
-import { StudioStore } from '../persistence/studio-store';
+import { ExportDocument } from './export-document';
 import { exportDocx, exportPrint } from './assessment-export';
 
 const copySchema = z.enum(['student', 'teacher']);
@@ -10,7 +10,7 @@ const formatSchema = z.enum(['docx', 'print']);
 
 @Controller('documents/:id/export')
 export class ExportsController {
-  constructor(private readonly store: StudioStore) {}
+  constructor(private readonly documents: ExportDocument) {}
 
   @Get()
   @Header('Cache-Control', 'no-store')
@@ -23,8 +23,8 @@ export class ExportsController {
   ) {
     const copy = check(copySchema, copyValue);
     const format = check(formatSchema, formatValue);
-    const data = version ? await this.store.snapshot(id, version) : await this.store.document(id);
-    if (!data.draft) throw new BadRequestException('Generate a draft before exporting.');
+    const data = await this.documents.read(id, version);
+    if (!data) throw new BadRequestException('Generate a draft before exporting.');
     if (format === 'print') {
       response.type('html');
       response.set(

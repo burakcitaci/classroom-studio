@@ -8,7 +8,7 @@ import { modelAssessmentSchema, type ModelAssessment } from './assessment/assess
 import { validateAssessment } from './assessment/assessment-validation';
 import type { GenerationContext, Generator } from './generation-provider';
 
-type ReviewResponse = { output: unknown; usage?: Job['usage'] };
+export type ReviewResponse = { output: unknown; usage?: Job['usage'] };
 
 interface DraftReview {
   audit: Pick<Job, 'review' | 'reviewStep' | 'usage'>;

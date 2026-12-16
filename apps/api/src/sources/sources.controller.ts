@@ -2,7 +2,8 @@ import { Body, Controller, Delete, Get, Param, Post, UploadedFile, UseIntercepto
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
 import { check, editSchema } from '../http/validation';
-import { MAX_UPLOAD } from './extract-text';
+import { MAX_UPLOAD } from './source-text';
+import { SourceWorker } from './source-worker';
 import { SourcesService } from './sources.service';
 
 const noteSchema = z.strictObject({
@@ -12,7 +13,10 @@ const noteSchema = z.strictObject({
 
 @Controller('documents/:id')
 export class SourcesController {
-  constructor(private readonly sources: SourcesService) {}
+  constructor(
+    private readonly sources: SourcesService,
+    private readonly worker: SourceWorker,
+  ) {}
 
   @Get('materials')
   materials(@Param('id') id: string) {
@@ -31,8 +35,11 @@ export class SourcesController {
 
   @Post('files')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD, files: 1, fields: 0, parts: 2 } }))
-  file(@Param('id') id: string, @UploadedFile() file?: Express.Multer.File) {
-    return this.sources.addFile(id, file);
+  async file(@Param('id') id: string, @UploadedFile() file?: Express.Multer.File) {
+    const upload = file && { name: file.originalname, size: file.size, content: file.buffer };
+    const source = await this.sources.addFile(id, upload);
+    this.worker.wake();
+    return source;
   }
 
   @Post('notes')
@@ -42,8 +49,10 @@ export class SourcesController {
   }
 
   @Post('sources/:source/retry')
-  retry(@Param('id') id: string, @Param('source') source: string) {
-    return this.sources.retry(id, source);
+  async retry(@Param('id') id: string, @Param('source') source: string) {
+    const queued = await this.sources.retry(id, source);
+    this.worker.wake();
+    return queued;
   }
 
   @Post('sources/:source/archive')

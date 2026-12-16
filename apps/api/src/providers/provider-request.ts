@@ -1,4 +1,6 @@
-export class ProviderError extends Error {}
+import { ProviderError } from '../application-error';
+
+export { ProviderError };
 
 export class ProviderHttpError extends ProviderError {
   constructor(

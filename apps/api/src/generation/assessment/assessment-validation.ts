@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { assessmentSchema, type Assessment } from '../../../../../libs/contracts/src/index';
-import { ProviderError } from '../../providers/provider-request';
 import type { GenerationContext } from '../generation-provider';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
 import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
 import { comparable, examQuestionCheck } from './exam-reference';
+
+export class InvalidAssessmentError extends Error {}
 
 // Check explicit subject labels. Terms inside tasks may legitimately cross subjects.
 const subjectLabels = [
@@ -158,21 +159,21 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
 export function validateAssessment(raw: unknown, context: GenerationContext, previous?: Assessment | null): Assessment {
   const result = modelAssessmentSchema.safeParse(raw);
   if (!result.success)
-    throw new ProviderError('The model returned an incomplete assessment. Try a shorter or more specific brief.');
+    throw new InvalidAssessmentError('The model returned an incomplete assessment. Try a shorter or more specific brief.');
   const { settings, evidence, existing, format } = context;
   const output = result.data;
   const questions = output.sections.flatMap((section) => section.questions);
   if ((existing && questions.length !== 1) || questions.length > 40) {
-    throw new ProviderError('The model returned the wrong number of questions. Retry with a more specific brief.');
+    throw new InvalidAssessmentError('The model returned the wrong number of questions. Retry with a more specific brief.');
   }
   const issue = draftIssue(output, context);
-  if (issue) throw new ProviderError(issue);
+  if (issue) throw new InvalidAssessmentError(issue);
   const prompts = questions.map((question) => comparable(question.prompt));
   if (
     new Set(prompts).size !== prompts.length ||
     (existing && settings.brief.documentType?.audience !== 'teacher' && prompts[0] === comparable(existing.prompt))
   ) {
-    throw new ProviderError('The model repeated a question. Try a new draft with distinct tasks.');
+    throw new InvalidAssessmentError('The model repeated a question. Try a new draft with distinct tasks.');
   }
   const warnings = [...output.warnings];
   if (questions.some((question) => question.citations.length === 0)) {
@@ -207,7 +208,7 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
             citations: [...new Set(question.citations)].map((index) => {
               const item = evidence[index - 1];
               if (!item)
-                throw new ProviderError('The model cited material outside the supplied excerpts. Retry generation.');
+                throw new InvalidAssessmentError('The model cited material outside the supplied excerpts. Retry generation.');
               return item.id;
             }),
           };

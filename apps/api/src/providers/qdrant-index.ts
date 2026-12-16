@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { Hit, VectorIndex } from '../sources/retrieval';
-import type { Chunk } from '../persistence/studio-store';
+import type { Hit, Passage, VectorIndex } from '../sources/retrieval';
 import { localRequest, ProviderError } from './provider-request';
 
 const embeddingResponse = z.object({ embeddings: z.array(z.array(z.number()).min(1).max(8192)) });
@@ -71,7 +70,7 @@ export class QdrantIndex implements VectorIndex {
     await this.creating;
   }
 
-  prepare(docId: string, sourceId: string, chunks: Chunk[]) {
+  prepare(docId: string, sourceId: string, chunks: Passage[]) {
     if (!chunks.length) return Promise.resolve();
     const pending = this.pending.get(sourceId);
     if (pending) return pending;
@@ -89,7 +88,7 @@ export class QdrantIndex implements VectorIndex {
     };
   }
 
-  private async index(docId: string, sourceId: string, chunks: Chunk[]) {
+  private async index(docId: string, sourceId: string, chunks: Passage[]) {
     const filter = this.filter(docId, [sourceId]);
     const count = await this.request('/points/count', { filter, exact: true }, 'POST', true);
     if (count && countResponse.parse(count).result.count === chunks.length) return;

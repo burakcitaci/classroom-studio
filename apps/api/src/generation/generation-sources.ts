@@ -1,7 +1,7 @@
 import type { Job } from '../../../../libs/contracts/src/index';
-import type { StudioStore } from '../persistence/studio-store';
-import { ProviderError } from '../providers/provider-request';
-import { retrieve, type VectorIndex } from '../sources/retrieval';
+import { ProviderError } from '../application-error';
+import { retrieve, type Passage, type RetrievalSource, type VectorIndex } from '../sources/retrieval';
+import { selectSources } from '../sources/source-selection';
 import { factPassages, isExamReference } from './assessment/exam-reference';
 import type { FactPassage, GenerationContext } from './generation-provider';
 
@@ -10,13 +10,20 @@ interface SourceRequest extends Pick<GenerationContext, 'settings' | 'existing'>
   extractExamFacts: boolean;
 }
 
+type GenerationSource = Omit<RetrievalSource, 'role'> & { archived: boolean };
+
+export interface GenerationSourceReader {
+  sources(id: string): Promise<GenerationSource[]>;
+  chunks(sourceId: string): Promise<Passage[]>;
+}
+
 export async function prepareGenerationSources(
-  store: StudioStore,
+  store: GenerationSourceReader,
   index: VectorIndex,
   { documentId, settings, existing, extractExamFacts }: SourceRequest,
   audit: Pick<Job, 'warnings' | 'evidence'>,
 ) {
-  const requested = await store.selectedSources(documentId, settings, true);
+  const requested = selectSources(await store.sources(documentId), settings.sources, true);
   const chunksBySource = new Map(
     await Promise.all(requested.map(async (source) => [source.id, await store.chunks(source.id)] as const)),
   );

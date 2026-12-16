@@ -11,6 +11,8 @@ import { reviewDraft } from '../dist/api/apps/api/src/generation/generation-revi
 import { reviewWithGemini } from '../dist/api/apps/api/src/providers/gemini-client.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
 import { StudioController } from '../dist/api/apps/api/src/studio.controller.js';
+import { StudioModels } from '../dist/api/apps/api/src/studio-models.js';
+import { ConfiguredGemini } from '../dist/api/apps/api/src/providers/configured-gemini.js';
 import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
@@ -40,7 +42,7 @@ const transportOutput = {
 
 test('connecting Gemini checks model access and keeps the key out of the response', async (t) => {
   const config = new StudioConfig({ STUDIO_PROVIDER: 'ollama' });
-  const controller = new StudioController(config, { model: 'local-drafter' });
+  const controller = new StudioController(new StudioModels(config.provider, { model: 'local-drafter' }, new ConfiguredGemini(config)));
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test');
     assert.equal(options.redirect, 'error');

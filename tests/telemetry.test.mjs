@@ -4,7 +4,7 @@ import { createServer } from 'node:http';
 import test from 'node:test';
 import { trace } from '@opentelemetry/api';
 import express from 'express';
-import { generationTracer, recordGenerationOutcome } from '../dist/api/apps/api/src/generation/generation-telemetry.js';
+import { generationObserver } from '../dist/api/apps/api/src/generation/generation-telemetry.js';
 import { createLogger } from '../dist/api/apps/api/src/telemetry/logger.js';
 import { createTracer } from '../dist/api/apps/api/src/telemetry/tracing.js';
 import { StudioTelemetry } from '../dist/api/apps/api/src/telemetry/studio-telemetry.js';
@@ -96,7 +96,7 @@ test('exports Classroom Studio traces, metrics, and logs with OTLP headers and s
   });
   assert.equal(response.status, 503);
   await response.text();
-  await generationTracer.run('studio.generation.process', () => recordGenerationOutcome('succeeded', 500));
+  await generationObserver.run(async () => generationObserver.outcome('succeeded', 500));
   const failure = new Error('private-error');
   await assert.rejects(
     tracer.run('fixture.failed', () => {

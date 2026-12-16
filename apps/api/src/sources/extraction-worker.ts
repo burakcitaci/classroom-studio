@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { extractText, MAX_UPLOAD } from './extract-text';
+import { extractText } from './extract-text';
+import { MAX_UPLOAD } from './source-text';
 
 async function run() {
   try {

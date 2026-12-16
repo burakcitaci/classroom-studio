@@ -1,15 +1,25 @@
 import { createHash } from 'node:crypto';
-import type { Evidence, Settings } from '../../../../libs/contracts/src/index';
-import type { Chunk, SourceRow } from '../persistence/studio-store';
+import type { Evidence, Settings, Source } from '../../../../libs/contracts/src/index';
 import { assessmentRequirements } from '../generation/assessment/assessment-requirements';
+
+export interface Passage {
+  id: string;
+  ordinal: number;
+  text: string;
+}
+
+export type RetrievalSource = Pick<Source, 'id' | 'name' | 'type' | 'status'> & {
+  chunks: number;
+  role: Settings['sources'][number]['role'];
+};
 
 export interface Hit {
   id: string;
   score: number;
 }
 export interface VectorIndex {
-  prepare(docId: string, sourceId: string, chunks: Chunk[]): Promise<void>;
-  search(docId: string, sourceIds: string[], query: string, limit: number, corpus: Chunk[]): Promise<Hit[]>;
+  prepare(docId: string, sourceId: string, chunks: Passage[]): Promise<void>;
+  search(docId: string, sourceIds: string[], query: string, limit: number, corpus: Passage[]): Promise<Hit[]>;
 }
 
 const stopWords = new Set(
@@ -32,7 +42,7 @@ export class DemoIndex implements VectorIndex {
     /* The demo projection is deterministic and derived from PostgreSQL. */
   }
 
-  async search(_docId: string, _sources: string[], query: string, limit: number, corpus: Chunk[]) {
+  async search(_docId: string, _sources: string[], query: string, limit: number, corpus: Passage[]) {
     const vector = unique(query);
     return corpus
       .map((chunk) => ({ id: chunk.id, score: cosine(vector, unique(chunk.text)) }))
@@ -42,7 +52,6 @@ export class DemoIndex implements VectorIndex {
   }
 }
 
-type Selected = SourceRow & { role: Settings['sources'][number]['role'] };
 const title = (item: Evidence) => (item.name + ' §' + (item.ordinal + 1)).slice(0, 260);
 const closeText = (a: Set<string>, b: Set<string>) => shared(a, b).length / (new Set([...a, ...b]).size || 1);
 function formatId(chunkId: string) {
@@ -104,17 +113,17 @@ export async function retrieve(
   index: VectorIndex,
   docId: string,
   settings: Settings,
-  selected: Selected[],
-  getChunks: (id: string) => Chunk[],
+  selected: RetrievalSource[],
+  getChunks: (id: string) => Passage[],
   extraQuery = '',
 ): Promise<Evidence[]> {
   const evidence: Evidence[] = [];
   const corpus: Evidence[] = [];
-  const eligible: Chunk[] = [];
-  const indexed: { sourceId: string; chunks: Chunk[] }[] = [];
+  const eligible: Passage[] = [];
+  const indexed: { sourceId: string; chunks: Passage[] }[] = [];
   for (const source of selected) {
     const chunks = getChunks(source.id);
-    const map = (chunk: Chunk, use: Evidence['use']): Evidence => ({
+    const map = (chunk: Passage, use: Evidence['use']): Evidence => ({
       id: use === 'format' ? formatId(chunk.id) : chunk.id,
       sourceId: source.id,
       ordinal: chunk.ordinal,

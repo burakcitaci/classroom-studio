@@ -2,13 +2,17 @@ import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/c
 import { z } from 'zod';
 import { generationSchema, uuid } from '../../../../libs/contracts/src/index';
 import { check, editSchema } from '../http/validation';
-import { GenerationService } from './generation.service';
+import { GenerationRequests } from './generation-requests';
+import { GenerationWorker } from './generation-worker';
 
 const enqueueSchema = z.strictObject({ edit: editSchema, settings: generationSchema });
 
 @Controller('documents/:id/jobs')
 export class GenerationController {
-  constructor(private readonly jobs: GenerationService) {}
+  constructor(
+    private readonly jobs: GenerationRequests,
+    private readonly worker: GenerationWorker,
+  ) {}
 
   @Get()
   attempts(@Param('id') id: string) {
@@ -22,8 +26,10 @@ export class GenerationController {
 
   @Post()
   @HttpCode(202)
-  enqueue(@Param('id') id: string, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown) {
+  async enqueue(@Param('id') id: string, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown) {
     const { edit, settings } = check(enqueueSchema, body);
-    return this.jobs.enqueue(id, check(uuid, key), edit, settings);
+    const job = await this.jobs.enqueue(id, check(uuid, key), edit, settings);
+    this.worker.wake();
+    return job;
   }
 }
