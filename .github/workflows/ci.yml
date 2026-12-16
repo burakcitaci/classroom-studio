@@ -7,7 +7,7 @@ jobs:
       NX_DAEMON: 'false'
     services:
       postgres:
-        image: postgres:18
+        image: public.ecr.aws/docker/library/postgres:18
         env:
           POSTGRES_DB: classroom_studio
           POSTGRES_USER: classroom_studio
