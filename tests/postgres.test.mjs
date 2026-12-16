@@ -126,6 +126,16 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
     );
     assert.equal((await store.documents.searchDocuments({ query: '', page: 1 })).hasMore, true);
     assert.equal((await store.documents.searchDocuments({ query: '', page: 6 })).items.length, 11);
+    const compactPage = await store.documents.searchDocuments({
+      query: 'saved geography',
+      page: 1,
+      pageSize: 1,
+      sort: 'title',
+      direction: 'ascending',
+    });
+    assert.equal(compactPage.total, 1);
+    assert.equal(compactPage.hasMore, false);
+    assert.equal(compactPage.items[0].id, document);
     assert.equal((await new PostgresGenerationJobs(store).list(document)).length, 1);
     assert.deepEqual(await store.all('SELECT name FROM migrations ORDER BY name'), [
       { name: '001-initial.sql' },

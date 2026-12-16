@@ -7,6 +7,7 @@ import {
   type ClassTopic,
   type DocumentActivity,
   type DocumentPage,
+  type DocumentSearch,
   type DocumentSummary,
   type Revision,
   type StudioDocument,
@@ -15,14 +16,6 @@ import {
 } from '../../../../libs/contracts/src/index';
 import { ApplicationError } from '../application-error';
 import type { DocumentChanges } from './document-changes';
-
-interface DocumentSearch {
-  query: string;
-  type?: string;
-  status?: string;
-  classId?: string;
-  page: number;
-}
 
 interface DocumentWorkspace {
   list(): Promise<DocumentSummary[]>;

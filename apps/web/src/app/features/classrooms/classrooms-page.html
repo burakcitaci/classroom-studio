@@ -39,59 +39,45 @@
         </div>
       </section>
     } @else if (classes().length) {
-      <section class="class-list" i18n-aria-label="@@ui_202cfc582315" aria-label="Your classes">
-        <div class="class-toolbar">
-          <div class="segmented" i18n-aria-label="@@ui_89d341f9e7f4" aria-label="Class status">
-            <button type="button" [attr.aria-pressed]="!archived()" (click)="archived.set(false)"
-              ><ng-container i18n="@@ui_a733b809d2f1">Active</ng-container> <span>{{ activeCount() }}</span></button
-            >
-            <button type="button" [attr.aria-pressed]="archived()" (click)="archived.set(true)"
-              ><ng-container i18n="@@ui_eddc813f35b1">Archived</ng-container> <span>{{ archiveCount() }}</span></button
-            >
-          </div>
-          <label class="class-search"
-            ><studio-icon name="search" />
-            <input hlmInput
-              type="search"
-              i18n-aria-label="@@ui_26d75c3db905"
-              aria-label="Search classes"
-              i18n-placeholder="@@ui_26d75c3db905"
-              placeholder="Search classes"
-              [ngModel]="search()"
-              (ngModelChange)="search.set($event)" />
-          </label>
+      <studio-data-table #table [items]="filtered()" [allItems]="classes()" [columns]="classColumns"
+        [heading]="classesHeading" [searchLabel]="classSearchLabel" [(query)]="search" rowIcon="book"
+        [rowActionsLabel]="classRowActions" [bulkActionsLabel]="classBulkActions" [pagesLabel]="classPages"
+        [cells]="classCells" [filters]="classFilters" [rowActions]="classActions" [bulkActions]="classBulk" [empty]="classEmpty"
+        (rowOpen)="openClass($event.id)" />
+      <ng-template #classFilters>
+        <div class="segmented" i18n-aria-label="@@ui_89d341f9e7f4" aria-label="Class status">
+          <button type="button" [attr.aria-pressed]="!archived()" (click)="changeArchiveFilter(false)">
+            <ng-container i18n="@@ui_a733b809d2f1">Active</ng-container> <span>{{ activeCount() }}</span>
+          </button>
+          <button type="button" [attr.aria-pressed]="archived()" (click)="changeArchiveFilter(true)">
+            <ng-container i18n="@@ui_eddc813f35b1">Archived</ng-container> <span>{{ archiveCount() }}</span>
+          </button>
         </div>
-        <div class="class-rows">
-          @for (item of filtered(); track item.id) {
-            <button type="button" class="class-row" (click)="openClass(item.id)">
-              <span class="doc-icon subject-icon" [style.--subject-hue]="subjectHue(item.subject)"
-                ><studio-icon name="book"
-              /></span>
-              <span class="class-label">
-                <strong>{{ item.title }}</strong>
-                <small
-                  ><span class="subject-chip" [style.--subject-hue]="subjectHue(item.subject)">{{ item.subject }}</span>
-                  {{ item.grade }}{{ item.schoolYear ? ' · ' + item.schoolYear : '' }}</small
-                >
-              </span>
-              <span class="row-counts">
-                <span class="row-count"
-                  ><studio-icon name="docs" /> {{ item.documentCount }}
-                  {{ item.documentCount === 1 ? ui('document') : ui('documents') }}</span
-                >
-              </span>
-              <studio-icon class="text-muted-foreground" name="chevron" />
-            </button>
-          } @empty {
-            <div class="empty-grid">
-              <h2>{{ archived() ? ui('No archived classes here') : ui('No matching classes') }}</h2>
-              <p>{{
-                search() ? ui('Try another subject, grade, or title.') : ui('Change the filter or create a class.')
-              }}</p>
-            </div>
+      </ng-template>
+      <ng-template #classCells let-item let-column="column">
+        @switch (column) {
+          @case ('subject') {
+            <span class="subject-chip data-table-truncate" [style.--subject-hue]="subjectHue(item.subject)">{{ item.subject }}</span>
           }
+          @case ('grade') { <span class="data-table-truncate">{{ item.grade }}</span> }
+          @case ('schoolYear') { <span class="data-table-truncate">{{ item.schoolYear }}</span> }
+          @case ('documents') { {{ item.documentCount }} }
+        }
+      </ng-template>
+      <ng-template #classBulk let-items>
+        <button hlmBtn variant="outline" type="button" size="sm" class="data-table-bulk-button" (click)="exportClasses(items)">
+          <studio-icon name="download" /><span i18n="@@typeExportSelected">Export JSON</span>
+        </button>
+        <button hlmBtn variant="outline" type="button" size="sm" class="data-table-bulk-button" (click)="askToArchive(items)">
+          <studio-icon name="history" /><span>{{ archived() ? reopenSelectedLabel : archiveSelectedLabel }}</span>
+        </button>
+      </ng-template>
+      <ng-template #classEmpty>
+        <div class="empty-library">
+          <h2>{{ archived() ? ui('No archived classes here') : ui('No matching classes') }}</h2>
+          <p>{{ search() ? ui('Try another subject, grade, or title.') : ui('Change the filter or create a class.') }}</p>
         </div>
-      </section>
+      </ng-template>
     }
   } @else if (detail(); as data) {
     <nav class="class-trail" i18n-aria-label="@@ui_bc132d213efc" aria-label="Class location">
@@ -276,6 +262,26 @@
       >Back to classes</button
     >
   }
+}
+
+@if (archiveTargets().length) {
+  <studio-teacher-dialog [title]="archiveSelection() ? archiveSelectedLabel : reopenSelectedLabel"
+    [busy]="saving()" (closed)="cancelArchive()">
+    @if (archiveError()) {
+      <p class="message danger" role="alert">{{ archiveError() }}</p>
+    }
+    <ul class="type-delete-list">
+      @for (item of archiveTargets(); track item.id) {
+        <li>{{ item.title }}</li>
+      }
+    </ul>
+    <div class="button-row dialog-actions">
+      <button hlmBtn variant="outline" type="button" [disabled]="saving()" (click)="cancelArchive()">{{ ui('Cancel') }}</button>
+      <button hlmBtn type="button" [disabled]="saving()" (click)="updateSelectedClasses()">
+        {{ archiveSelection() ? archiveSelectedLabel : reopenSelectedLabel }}
+      </button>
+    </div>
+  </studio-teacher-dialog>
 }
 
 @if (form(); as entry) {

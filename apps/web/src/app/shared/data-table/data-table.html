@@ -1,0 +1,178 @@
+<section class="studio-table-panel">
+  <div class="studio-table-toolbar">
+    <div class="data-table-query">
+      <label class="studio-table-search">
+        <studio-icon name="search" />
+        <input hlmInput type="search" [ngModel]="query()" (ngModelChange)="changeQuery($event)"
+          [attr.aria-label]="searchLabel()" [placeholder]="searchLabel()" maxlength="240" />
+      </label>
+      <ng-container [ngTemplateOutlet]="filters() ?? null" />
+    </div>
+    <div class="button-row data-table-options">
+      <button hlmBtn variant="outline" size="sm" type="button" [cdkMenuTriggerFor]="sortMenu">
+        <studio-icon name="sort" /><span i18n="@@typeSort">Sort</span>
+      </button>
+      <button hlmBtn variant="outline" size="sm" type="button" [cdkMenuTriggerFor]="viewMenu">
+        <studio-icon name="filter" /><span i18n="@@typeView">View</span>
+      </button>
+    </div>
+  </div>
+
+  <ng-template #sortMenu>
+    <div class="data-table-menu" cdkMenu>
+      @for (column of sortColumns(); track column.id) {
+        <button cdkMenuItemRadio [cdkMenuItemChecked]="sortDirection(column.id) === (column.sortDirection ?? 'ascending')"
+          (cdkMenuItemTriggered)="setSort(column, column.sortDirection ?? 'ascending')">
+          {{ column.sortLabel ?? column.label }}
+        </button>
+      }
+    </div>
+  </ng-template>
+  <ng-template #viewMenu>
+    <div class="data-table-menu" cdkMenu>
+      @for (column of columns(); track column.id) {
+        @if (column.optional) {
+          <button cdkMenuItemCheckbox [cdkMenuItemChecked]="!hiddenColumns().has(column.id)"
+            (cdkMenuItemTriggered)="toggleColumn(column.id)">{{ column.label }}</button>
+        }
+      }
+      <button cdkMenuItemCheckbox [cdkMenuItemChecked]="selectedOnly()" (cdkMenuItemTriggered)="toggleSelectedOnly()"
+        i18n="@@typeSelectedOnly">Show selected</button>
+      @for (action of viewActions(); track action.label) {
+        <button cdkMenuItem [cdkMenuItemDisabled]="action.disabled ?? false" (cdkMenuItemTriggered)="action.run()">{{ action.label }}</button>
+      }
+    </div>
+  </ng-template>
+
+  <ng-container [ngTemplateOutlet]="status() ?? null" />
+  @if (rows().length) {
+    <div hlmTableContainer class="studio-table-viewport" role="region" tabindex="0" [attr.aria-label]="heading()">
+      <table hlmTable class="data-table">
+        <thead hlmTHead>
+          <tr hlmTr>
+            <th hlmTh scope="col" class="data-table-selection-cell">
+              <input #selectPageBox hlmCheckbox type="checkbox" aria-label="Select this page" i18n-aria-label="@@typeSelectPage"
+                [checked]="pageSelectionCount() === rows().length"
+                [indeterminate]="pageSelectionCount() > 0 && pageSelectionCount() < rows().length"
+                (change)="select(rows(), selectPageBox.checked)" />
+            </th>
+            @for (column of visibleColumns(); track column.id) {
+              <th hlmTh scope="col" [class.data-table-primary]="column.id === 'title'" [class.text-end]="column.alignEnd"
+                [style.width]="column.width" [attr.aria-sort]="sortDirection(column.id)">
+                @if (column.value) {
+                  <button class="data-table-sort-heading" type="button" (click)="setSort(column)">
+                    {{ column.label }}<studio-icon [name]="sortIcon(column.id)" />
+                  </button>
+                } @else {
+                  {{ column.label }}
+                }
+              </th>
+            }
+            <th hlmTh scope="col" class="data-table-actions-cell">
+              <span class="sr-only" i18n="@@typeActions">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody hlmTBody>
+          @for (row of rows(); track row.id) {
+            <tr hlmTr [attr.data-state]="selectionIds().has(row.id) ? 'selected' : null" (click)="rowOpen.emit(row)">
+              <td hlmTd class="data-table-selection-cell" (click)="$event.stopPropagation()">
+                <input #selectRowBox hlmCheckbox type="checkbox" [attr.aria-labelledby]="'data-table-row-' + row.id"
+                  [checked]="selectionIds().has(row.id)" (change)="select([row], selectRowBox.checked)" />
+              </td>
+              @for (column of visibleColumns(); track column.id) {
+                <td hlmTd [class]="column.cellClass ?? ''" [class.text-end]="column.alignEnd">
+                  @if (column.id === 'title') {
+                    <button class="studio-table-record" type="button" (click)="$event.stopPropagation(); rowOpen.emit(row)"
+                      [attr.aria-haspopup]="rowDialog() ? 'dialog' : null">
+                      <span class="studio-table-record-icon"><studio-icon [name]="rowIcon()" /></span>
+                      <span class="studio-table-record-label">
+                        <span [id]="'data-table-row-' + row.id">{{ row.title }}</span>
+                        @if (rowSubtitle(); as subtitle) {
+                          <small>{{ subtitle(row) }}</small>
+                        }
+                      </span>
+                    </button>
+                  } @else {
+                    <ng-container [ngTemplateOutlet]="cells()" [ngTemplateOutletContext]="{ $implicit: row, column: column.id }" />
+                  }
+                </td>
+              }
+              <td hlmTd class="data-table-actions-cell">
+                <button hlmBtn variant="ghost" size="icon" type="button" [cdkMenuTriggerFor]="rowMenu"
+                  (click)="$event.stopPropagation()" [attr.aria-label]="rowActionsLabel()"
+                  [attr.aria-describedby]="'data-table-row-' + row.id">
+                  <studio-icon name="more" />
+                </button>
+                <ng-template #rowMenu>
+                  <div class="data-table-menu" cdkMenu>
+                    @for (action of rowActions()(row); track action.label) {
+                      <button cdkMenuItem [cdkMenuItemDisabled]="action.disabled ?? false"
+                        [class.data-table-menu-delete]="action.destructive" (cdkMenuItemTriggered)="action.run()">
+                        @if (action.icon) { <studio-icon [name]="action.icon" /> }
+                        {{ action.label }}
+                      </button>
+                    }
+                  </div>
+                </ng-template>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <ng-container [ngTemplateOutlet]="empty() ?? null" />
+  }
+
+  @if (showFooter()) {
+    <footer class="studio-table-footer">
+      @if (remote() && !selectedRows().length) {
+        <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
+      } @else if (total() !== undefined) {
+        <span aria-live="polite" i18n="@@typeSelectionCount">{{ selectedRows().length }} of {{ total() }} selected</span>
+      }
+      <div class="data-table-pagination">
+        <label>
+          <span i18n="@@typeRowsPerPage">Rows per page</span>
+            <select hlmNativeSelect [disabled]="pagingDisabled()" [ngModel]="pageSize()" (ngModelChange)="changePageSize($event)">
+            <option [ngValue]="10">10</option><option [ngValue]="20">20</option><option [ngValue]="50">50</option>
+          </select>
+        </label>
+        @if (lastPage(); as endPage) {
+          <span i18n="@@typePage">Page {{ page() }} of {{ endPage }}</span>
+        } @else {
+          <span i18n="@@documentPageNumber">Page {{ page() }}</span>
+        }
+        @if (lastPage() || hasNext() || page() > 1) {
+          <nav class="button-row" [attr.aria-label]="pagesLabel()">
+            @if (lastPage()) {
+              <button hlmBtn variant="outline" size="icon" type="button" class="data-table-page-edge"
+                [disabled]="pagingDisabled() || page() === 1" (click)="goToPage(1)" aria-label="First page" i18n-aria-label="@@typeFirstPage"
+                ><studio-icon class="data-table-previous-icon" name="chevrons" /></button>
+            }
+            <button hlmBtn variant="outline" size="icon" type="button" [disabled]="pagingDisabled() || page() === 1" (click)="goToPage(page() - 1)"
+              aria-label="Previous page" i18n-aria-label="@@previousDocumentsPage"><studio-icon class="data-table-previous-icon" name="chevron" /></button>
+            <button hlmBtn variant="outline" size="icon" type="button" [disabled]="pagingDisabled() || !hasNext()" (click)="goToPage(page() + 1)"
+              aria-label="Next page" i18n-aria-label="@@nextDocumentsPage"><studio-icon name="chevron" /></button>
+            @if (lastPage(); as endPage) {
+              <button hlmBtn variant="outline" size="icon" type="button" class="data-table-page-edge"
+                [disabled]="pagingDisabled() || !hasNext()" (click)="goToPage(endPage)" aria-label="Last page" i18n-aria-label="@@typeLastPage"
+                ><studio-icon name="chevrons" /></button>
+            }
+          </nav>
+        }
+      </div>
+    </footer>
+  }
+  @if (selectedRows().length) {
+    <div class="data-table-action-bar" role="group" [attr.aria-label]="bulkActionsLabel()">
+      <div class="data-table-action-count">
+        <span i18n="@@typeBulkCount">{{ selectedRows().length }} selected</span>
+        <button hlmBtn variant="ghost" size="icon" type="button" aria-label="Clear selection"
+          i18n-aria-label="@@typeClearSelection" (click)="clearSelection()"><studio-icon name="x" /></button>
+      </div>
+      <ng-container [ngTemplateOutlet]="bulkActions()" [ngTemplateOutletContext]="{ $implicit: selectedRows() }" />
+    </div>
+  }
+</section>

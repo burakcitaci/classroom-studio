@@ -38,11 +38,18 @@ export class DocumentTypesStore {
       method: current ? 'PATCH' : 'POST',
       body: current ? { ...input, edit: current.edit, archived } : input,
     });
+    // Apply the write after any refresh that might still contain the previous version.
+    await this.pending;
     this.items.update((items) =>
       [...items.filter((item) => item.id !== result.id), ...(!result.archived ? [result] : [])].sort((a, b) =>
         a.title.localeCompare(b.title),
       ),
     );
     return result;
+  }
+
+  archive(type: DocumentType) {
+    const { title, guidance, audience } = type;
+    return this.save({ title, guidance, audience }, type, true);
   }
 }

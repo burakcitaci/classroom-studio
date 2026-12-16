@@ -33,7 +33,7 @@ for (const locale of ['en', 'de']) {
             brief: 'What should Studio create?',
           };
     await page.goto('/?view=documents&lang=' + locale);
-    await page.locator('.document-title').filter({ hasText: lesson.title }).click();
+    await page.getByRole('table').getByRole('button', { name: new RegExp(lesson.title) }).click();
     if (locale === 'de') {
       await expect(page.locator('.current-crumb')).toContainText('Atlas lesson');
       await page.setViewportSize({ width: 1440, height: 900 });

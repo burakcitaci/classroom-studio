@@ -44,6 +44,9 @@ const searchSchema = z.strictObject({
   status: z.enum(['Ready', 'Draft', 'Planning']).optional(),
   classId: z.union([uuid, z.literal('unfiled')]).optional(),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).optional(),
+  sort: z.enum(['title', 'type', 'status', 'updated']).optional(),
+  direction: z.enum(['ascending', 'descending']).optional(),
 });
 const restoreSchema = z.strictObject({ edit: editSchema });
 const renameSchema = z.strictObject({ name: z.string().trim().max(120), nameEdit: editSchema });

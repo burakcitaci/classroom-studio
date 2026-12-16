@@ -1,24 +1,41 @@
 <ng-template #typeTable>
-  <header class="page-heading"
-    ><div
-      ><h1 id="types-table-heading" i18n="@@documentTypes">Document types</h1><p>{{ copy.typesHelp }}</p></div
-    ><button hlmBtn variant="default" type="button" (click)="edit()"
-      ><studio-icon name="plus" /><span i18n="@@typeCreate">Create type</span></button
-    ></header
-  >
-  @if (error() && !form()) {
-    <div class="message danger" role="alert">{{ error() }}</div>
-  }
-  <section class="studio-table-panel">
-    <div class="studio-table-toolbar studio-table-toolbar-end"
-      ><div class="button-row"
-        ><button hlmBtn variant="outline" size="sm" (click)="example()" i18n="@@typeExample"
-          >Start with Erwartungshorizont</button
-        ><button hlmBtn variant="outline" size="sm" (click)="types.load()" [disabled]="types.loading()"
-          ><studio-icon name="refresh" /><span i18n="@@typesRefresh">Refresh types</span></button
-        ></div
-      ></div
-    >
+  <header class="page-heading">
+    <div><h1 i18n="@@documentTypes">Document types</h1><p>{{ copy.typesHelp }}</p></div>
+    <button hlmBtn type="button" (click)="edit()">
+      <studio-icon name="plus" /><span i18n="@@typeCreate">Create type</span>
+    </button>
+  </header>
+
+  <studio-data-table #table [items]="filtered()" [allItems]="types.items()" [columns]="columns"
+    [heading]="heading" [searchLabel]="searchLabel" [(query)]="query" [rowDialog]="true"
+    [rowActionsLabel]="rowActionsLabel" [bulkActionsLabel]="bulkActionsLabel" [pagesLabel]="pagesLabel"
+    [cells]="cells" [filters]="filters" [viewActions]="viewActions()" [rowActions]="rowActions" [bulkActions]="bulkActions"
+    [status]="status" [empty]="empty" (rowOpen)="edit($event)" />
+  <ng-template #filters>
+    <select hlmNativeSelect [ngModel]="audience()" (ngModelChange)="audience.set($event); table.resetPage()"
+      aria-label="Filter by output" i18n-aria-label="@@typeFilterOutput">
+      <option value="all" i18n="@@typeAllOutputs">All outputs</option>
+      <option value="student">{{ ui('Student copy') }}</option>
+      <option value="teacher">{{ ui('Teacher copy') }}</option>
+    </select>
+  </ng-template>
+  <ng-template #cells let-type let-column="column">
+    @switch (column) {
+      @case ('audience') { <span hlmBadge>{{ outputLabel(type) }}</span> }
+      @case ('guidance') { <span class="type-guidance-preview">{{ type.guidance }}</span> }
+      @case ('updated') { <time [attr.datetime]="type.updated">{{ formatDate(type.updated) }}</time> }
+    }
+  </ng-template>
+  <ng-template #bulkActions let-types>
+    <button hlmBtn variant="outline" size="sm" class="data-table-bulk-button" type="button" (click)="exportSelection(types)">
+      <studio-icon name="download" /><span i18n="@@typeExportSelected">Export JSON</span>
+    </button>
+    <button hlmBtn variant="destructive" size="sm" class="data-table-bulk-button" type="button" aria-haspopup="dialog"
+      (click)="askToDeleteSelection(types)">
+      <studio-icon name="trash" /><span>{{ deleteSelectedLabel }}</span>
+    </button>
+  </ng-template>
+  <ng-template #status>
     @if (types.loading()) {
       <p class="studio-table-status" role="status" i18n="@@typesLoading">Loading document types…</p>
     }
@@ -30,47 +47,21 @@
         }
       </p>
     }
-    @if (types.items().length) {
-      <div
-        hlmTableContainer
-        class="studio-table-viewport"
-        role="region"
-        tabindex="0"
-        aria-labelledby="types-table-heading">
-        <table hlmTable
-          ><thead hlmTHead
-            ><tr hlmTr
-              ><th hlmTh scope="col" i18n="@@typeName">Type name</th
-              ><th hlmTh scope="col" i18n="@@typeAudience">Output</th
-              ><th hlmTh scope="col" i18n="@@typeGuidance">Reusable guidance</th></tr
-            ></thead
-          ><tbody hlmTBody>
-            @for (type of types.items(); track type.id) {
-              <tr hlmTr (click)="edit(type)"
-                ><td hlmTd
-                  ><button
-                    class="studio-table-record"
-                    type="button"
-                    (click)="$event.stopPropagation(); edit(type)"
-                    aria-haspopup="dialog"
-                    ><span class="studio-table-record-icon"><studio-icon name="docs" /></span
-                    ><span class="studio-table-record-label">{{ type.title }}</span></button
-                  ></td
-                ><td hlmTd>{{ type.audience === 'teacher' ? ui('Teacher copy') : ui('Student copy') }}</td
-                ><td hlmTd
-                  ><span class="type-guidance-preview">{{ type.guidance }}</span></td
-                ></tr
-              >
-            }
-          </tbody></table
-        >
+  </ng-template>
+  <ng-template #empty>
+    @if (!types.loading() && types.hasLoaded()) {
+      <div class="empty-state">
+        <span class="empty-icon"><studio-icon [name]="types.items().length ? 'search' : 'grid'" /></span>
+        @if (types.items().length) {
+          <p i18n="@@typeNoMatches">No matching document types.</p>
+          <button hlmBtn variant="outline" size="sm" type="button"
+            (click)="query.set(''); audience.set('all'); table.clearSelectionFilter()">{{ ui('Clear filters') }}</button>
+        } @else {
+          <p>{{ copy.noTypes }}</p>
+        }
       </div>
-    } @else if (!types.loading() && types.hasLoaded()) {
-      <div class="empty-state"
-        ><span class="empty-icon"><studio-icon name="grid" /></span><p>{{ copy.noTypes }}</p></div
-      >
     }
-  </section>
+  </ng-template>
 </ng-template>
 @if (embedded()) {
   <studio-teacher-dialog title="Document types" i18n-title="@@documentTypes" (closed)="closed.emit()"
@@ -79,86 +70,98 @@
 } @else {
   <ng-container [ngTemplateOutlet]="typeTable" />
 }
-@if (form(); as entry) {
+@if (form() || deleteTargets().length) {
   <hlm-sheet
-    [title]="current ? current.title : copy.createType"
+    [title]="current ? current.title : deleteTargets().length ? deleteSelectedLabel : copy.createType"
     [busy]="busy()"
     (closed)="closeSheet()">
     @if (error()) {
       <div class="message danger" role="alert">{{ error() }}</div>
     }
-    <form (ngSubmit)="save()">
-      <label hlmField
-        ><span i18n="@@typeName">Type name</span
-        ><input
-          hlmInput
-          name="type-title"
-          [(ngModel)]="entry.title"
-          maxlength="100"
-          required
-          [disabled]="busy()"
-          placeholder="e.g. Erwartungshorizont"
-          i18n-placeholder="@@typeNamePlaceholder"
-      /></label>
-      <label hlmField
-        ><span i18n="@@typeAudience">Output</span
-        ><select hlmNativeSelect name="type-audience" [(ngModel)]="entry.audience" [disabled]="busy()"
-          ><option value="student" i18n="@@typeStudent">New tasks for students</option
-          ><option value="teacher" i18n="@@typeTeacher">Solutions or marking guide for teachers</option></select
-        ></label
-      >
-      <label hlmField
-        ><span i18n="@@typeGuidance">Reusable guidance</span
-        ><textarea
-          hlmTextarea
-          name="type-guidance"
-          [(ngModel)]="entry.guidance"
-          rows="12"
-          maxlength="2500"
-          required
-          [disabled]="busy()"
-          placeholder="Describe the purpose, structure and expectations once."
-          i18n-placeholder="@@typeGuidancePlaceholder"></textarea>
-      </label>
-      <p class="form-help" i18n="@@typeGuidanceHelp"
-        >The model combines this guidance with your topic-specific brief and selected materials. Existing documents keep
-        their saved copy when a type changes.</p
-      >
-      <div class="button-row dialog-actions"
-        ><button
-          type="button"
-          hlmBtn
-          variant="outline"
-          (click)="closeSheet()"
-          [disabled]="busy()"
-          i18n="@@ui_77dfd2135f4d"
-          >Cancel</button
-        ><button
-          type="submit"
-          hlmBtn
-          variant="default"
-          [disabled]="busy() || !entry.title.trim() || !entry.guidance.trim()"
-          >{{ copy.saveType }}</button
-        ></div
-      >
-    </form>
-    @if (current; as type) {
-      <div class="type-delete-zone">
-        @if (confirmDelete()) {
-          <p>{{ copy.deleteTypeHelp }}</p><div class="button-row"
-            ><button hlmBtn variant="outline" [disabled]="busy()" (click)="confirmDelete.set(false)">{{
-              ui('Cancel')
-            }}</button
-            ><button hlmBtn variant="destructive" [disabled]="busy()" (click)="archive(type)">{{
-              copy.deleteType
-            }}</button></div
-          >
-        } @else {
-          <button hlmBtn variant="destructive" (click)="confirmDelete.set(true)" [disabled]="busy()"
-            ><studio-icon name="trash" />{{ copy.deleteType }}</button
-          >
-        }
+    @if (deleteTargets().length) {
+      @if (current) {
+        <p class="type-delete-description">{{ copy.deleteTypeHelp }}</p>
+      } @else {
+        <p class="type-delete-description" i18n="@@typeBulkDeleteHelp">
+          Remove these types from the picker? Existing documents keep their saved guidance.
+        </p>
+        <ul class="type-delete-list">
+          @for (type of deleteTargets(); track type.id) {
+            <li>{{ type.title }}</li>
+          }
+        </ul>
+      }
+      <div class="button-row dialog-actions">
+        <button hlmBtn variant="outline" type="button" [disabled]="busy()" (click)="cancelDelete()">
+          {{ ui('Cancel') }}
+        </button>
+        <button hlmBtn variant="destructive" type="button" [disabled]="busy()" (click)="archive()">
+          {{ current ? copy.deleteType : deleteSelectedLabel }}
+        </button>
       </div>
+    } @else if (form(); as entry) {
+      <form (ngSubmit)="save()">
+        <label hlmField
+          ><span i18n="@@typeName">Type name</span
+          ><input
+            hlmInput
+            name="type-title"
+            [(ngModel)]="entry.title"
+            maxlength="100"
+            required
+            [disabled]="busy()"
+            placeholder="e.g. Erwartungshorizont"
+            i18n-placeholder="@@typeNamePlaceholder"
+        /></label>
+        <label hlmField
+          ><span i18n="@@typeAudience">Output</span
+          ><select hlmNativeSelect name="type-audience" [(ngModel)]="entry.audience" [disabled]="busy()"
+            ><option value="student" i18n="@@typeStudent">New tasks for students</option
+            ><option value="teacher" i18n="@@typeTeacher">Solutions or marking guide for teachers</option></select
+          ></label
+        >
+        <label hlmField
+          ><span i18n="@@typeGuidance">Reusable guidance</span
+          ><textarea
+            hlmTextarea
+            name="type-guidance"
+            [(ngModel)]="entry.guidance"
+            rows="12"
+            maxlength="2500"
+            required
+            [disabled]="busy()"
+            placeholder="Describe the purpose, structure and expectations once."
+            i18n-placeholder="@@typeGuidancePlaceholder"></textarea>
+        </label>
+        <p class="form-help" i18n="@@typeGuidanceHelp"
+          >The model combines this guidance with your topic-specific brief and selected materials. Existing documents keep
+          their saved copy when a type changes.</p
+        >
+        <div class="button-row dialog-actions"
+          ><button
+            type="button"
+            hlmBtn
+            variant="outline"
+            (click)="closeSheet()"
+            [disabled]="busy()"
+            i18n="@@ui_77dfd2135f4d"
+            >Cancel</button
+          ><button
+            type="submit"
+            hlmBtn
+            variant="default"
+            [disabled]="busy() || !entry.title.trim() || !entry.guidance.trim()"
+            >{{ copy.saveType }}</button
+          ></div
+        >
+      </form>
+      @if (current; as type) {
+        <div class="type-delete-zone">
+          <button hlmBtn variant="destructive" type="button" (click)="askToDelete(type)" [disabled]="busy()">
+            <studio-icon name="trash" />{{ copy.deleteType }}
+          </button>
+        </div>
+      }
     }
   </hlm-sheet>
 }

@@ -1,22 +1,12 @@
 <studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')" />
+<studio-data-table [items]="tableItems()" [columns]="columns" [heading]="tableHeading" [searchLabel]="searchLabel"
+  [query]="search" (queryChange)="search = $event; filterChanged()" [rowSubtitle]="summaryLabel"
+  [rowActionsLabel]="rowActionsLabel" [bulkActionsLabel]="bulkActionsLabel" [pagesLabel]="pagesLabel"
+  [defaultSort]="defaultSort" [remote]="remotePage()" [pagingDisabled]="loading()" [cells]="cells" [filters]="filters" [status]="status"
+  [empty]="empty" [rowActions]="rowActions" [bulkActions]="bulkActions"
+  (pageRequest)="changePage($event)" (rowOpen)="open($event)" />
 
-<section class="studio-table-panel" i18n-aria-label="@@ui_911b44bdfad4" aria-label="Document library">
-  <h2 class="sr-only" id="documents-table-heading" i18n="@@ui_5eb6fe96256e">All documents</h2>
-  <div class="studio-table-toolbar">
-    <label class="studio-table-search"
-      ><studio-icon name="search" />
-      <input
-        hlmInput
-        type="search"
-        i18n-aria-label="@@ui_ef37afa17c14"
-        aria-label="Search documents"
-        i18n-placeholder="@@ui_ef37afa17c14"
-        placeholder="Search documents"
-        [(ngModel)]="search"
-        (ngModelChange)="filterChanged()"
-        maxlength="240" />
-    </label>
-    <div class="studio-table-filters">
+<ng-template #filters>
       <select
         hlmNativeSelect
         i18n-aria-label="@@ui_a5a9088b9155"
@@ -56,99 +46,39 @@
           ui('Clear filters')
         }}</button>
       }
-    </div>
-  </div>
-
+</ng-template>
+<ng-template #cells let-item let-column="column">
+  @switch (column) {
+    @case ('type') { <span class="data-table-truncate">{{ item.documentType?.title ?? ui(item.kind) }}</span> }
+    @case ('status') { <studio-status-badge [status]="item.status" /> }
+    @case ('updated') { <time class="tabular-nums" [attr.datetime]="item.updated">{{ shortDate(item.updated) }}</time> }
+  }
+</ng-template>
+<ng-template #bulkActions let-items>
+  <button hlmBtn variant="outline" type="button" size="sm" class="data-table-bulk-button"
+    [disabled]="exporting()" (click)="exportDocuments(items)">
+    <studio-icon name="download" /><span i18n="@@typeExportSelected">Export JSON</span>
+  </button>
+</ng-template>
+<ng-template #status>
   @if (loading()) {
     <p class="empty-library" role="status" i18n="@@loadingDocuments">Loading documents…</p>
   } @else if (searchError()) {
-    <div class="message danger" role="alert"
-      >{{ searchError() }}
-      <button type="button" hlmBtn variant="outline" size="sm" (click)="retryPage()">{{ ui('Retry') }}</button></div
-    >
-  } @else if (filtered.length) {
-    <div
-      hlmTableContainer
-      class="studio-table-viewport"
-      role="region"
-      tabindex="0"
-      aria-labelledby="documents-table-heading">
-      <table hlmTable>
-        <thead hlmTHead
-          ><tr hlmTr
-            ><th hlmTh scope="col" i18n="@@ui_e214b8a29923">Document</th
-            ><th hlmTh scope="col" i18n="@@ui_3deb74565196">Type</th
-            ><th hlmTh scope="col" i18n="@@ui_bae7d5be7082">Status</th
-            ><th hlmTh class="text-end" scope="col" i18n="@@ui_f2f8570ddd7b">Updated</th></tr
-          ></thead
-        >
-        <tbody hlmTBody>
-          @for (item of filtered; track item.id) {
-            <tr hlmTr (click)="vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)">
-              <td hlmTd>
-                <button
-                  class="document-title studio-table-record"
-                  type="button"
-                  (click)="
-                    $event.stopPropagation(); vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true)
-                  ">
-                  <span class="studio-table-record-icon"><studio-icon name="docs" /></span>
-                  <span class="studio-table-record-label"
-                    ><span>{{ item.title }}</span
-                    ><small>{{ summaryLabel(item) }}</small></span
-                  >
-                </button>
-              </td>
-              <td hlmTd>{{ item.documentType?.title ?? ui(item.kind) }}</td>
-              <td hlmTd><studio-status-badge [status]="item.status" /></td>
-              <td hlmTd class="text-end"
-                ><time class="tabular-nums" [attr.datetime]="item.updated">{{ shortDate(item.updated) }}</time></td
-              >
-            </tr>
-          }
-        </tbody>
-      </table>
+    <div class="message danger" role="alert">
+      {{ searchError() }}
+      <button type="button" hlmBtn variant="outline" size="sm" (click)="retryPage()">{{ ui('Retry') }}</button>
     </div>
-    <div class="studio-table-footer">
-      <span i18n="@@documentRowsOnPage">{{ filtered.length }} on this page</span>
-      @if (pageNumber > 1 || page().hasMore) {
-        <nav class="button-row" aria-label="Document pages" i18n-aria-label="@@documentPages">
-          <button
-            type="button"
-            hlmBtn
-            variant="outline"
-            size="sm"
-            [disabled]="pageNumber === 1"
-            (click)="loadPage(pageNumber - 1)"
-            i18n="@@previousDocumentsPage"
-            >Previous page</button
-          >
-          <span i18n="@@documentPageNumber">Page {{ pageNumber }}</span>
-          <button
-            type="button"
-            hlmBtn
-            variant="outline"
-            size="sm"
-            [disabled]="!page().hasMore"
-            (click)="loadPage(pageNumber + 1)"
-            i18n="@@nextDocumentsPage"
-            >Next page</button
-          >
-        </nav>
-      }
-    </div>
-  } @else {
+  }
+</ng-template>
+<ng-template #empty>
+  @if (!loading() && !searchError()) {
     <div class="empty-library">
       <span class="empty-icon"><studio-icon [name]="hasFilters ? 'search' : 'docs'" /></span>
       <h3>{{ hasFilters ? ui('No matching documents') : ui('No documents yet') }}</h3>
-      <p>{{
-        hasFilters ? ui('Try a different search or clear the filters.') : ui('Open Classes to create a document.')
-      }}</p>
+      <p>{{ hasFilters ? ui('Try a different search or clear the filters.') : ui('Open Classes to create a document.') }}</p>
       @if (hasFilters) {
-        <button type="button" hlmBtn variant="outline" size="sm" (click)="clearFilters()" i18n="@@ui_412226715c56"
-          >Clear filters</button
-        >
+        <button type="button" hlmBtn variant="outline" size="sm" (click)="clearFilters()" i18n="@@ui_412226715c56">Clear filters</button>
       }
     </div>
   }
-</section>
+</ng-template>

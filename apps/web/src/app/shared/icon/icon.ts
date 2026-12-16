@@ -32,6 +32,8 @@ const icons = {
   warning: ['M12 4 2 21h20L12 4Z M12 10v4 M12 17v.5'],
   paperclip: ['m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l8-8 M7 14l5-5'],
   filter: ['M4 7h16 M7 12h10 M10 17h4'],
+  sort: ['m8 8 4-4 4 4m-8 8 4 4 4-4'],
+  chevrons: ['m5 18 6-6-6-6m7 12 6-6-6-6'],
 } as const;
 
 export type IconName = keyof typeof icons;

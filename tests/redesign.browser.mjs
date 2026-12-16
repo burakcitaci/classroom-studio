@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ensureDocumentTypes } from './type-fixtures.mjs';
+import { readFile } from 'node:fs/promises';
 test.beforeEach(async ({ request }) => {
   await ensureDocumentTypes(request);
 });
@@ -94,7 +95,7 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=documents&lang=en');
   await page.getByLabel('Filter by status', { exact: true }).selectOption('Draft');
-  await expect(page.locator('.document-title').filter({ hasText: 'Mobile ecology quiz' })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('button', { name: /Mobile ecology quiz/ })).toBeVisible();
   const clear = page.getByRole('button', { name: 'Clear filters', exact: true });
   await clear.click();
   await expect(clear).toHaveCount(0);
@@ -126,7 +127,7 @@ test('both libraries render Spartan’s table components and preserve keyboard s
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto('/?view=documents&lang=de');
   const table = page.getByRole('table');
-  await expect(table.getByRole('columnheader')).toHaveCount(4);
+  await expect(table.getByRole('columnheader')).toHaveCount(6);
   const cell = table.getByRole('cell').first();
   await expect(table).toHaveClass(/\bspartan-table\b/);
   await expect(table).toHaveCSS('caption-side', 'bottom');
@@ -137,7 +138,7 @@ test('both libraries render Spartan’s table components and preserve keyboard s
   await expect(cell).toHaveCSS('white-space', 'nowrap');
   await expect(table.getByRole('columnheader').first()).toHaveClass(/\bspartan-table-head\b/);
   await expect(table.getByRole('columnheader').first()).toHaveCSS('text-align', 'start');
-  await expect(table.getByRole('columnheader').last()).toHaveCSS('text-align', 'end');
+  await expect(table.getByRole('columnheader', { name: 'Aktualisiert' })).toHaveCSS('text-align', 'end');
   const search = page.getByRole('searchbox');
   const tableRegion = page.getByRole('region', { name: /^Alle Dokumente/ });
   await expect(tableRegion).toHaveClass(/\bspartan-table-container\b/);
@@ -159,7 +160,8 @@ test('both libraries render Spartan’s table components and preserve keyboard s
 
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto('/?view=types&lang=en');
-  await expect(table.getByRole('columnheader')).toHaveCount(3);
+  await expect(table.getByRole('columnheader')).toHaveText(['', 'Type name', 'Output', 'Reusable guidance', 'Updated', 'Actions']);
+  await expect(table.locator('.studio-table-record-label').first()).toHaveCSS('white-space', 'nowrap');
   await expect(table).toHaveClass(/\bspartan-table\b/);
   await expect(table).toHaveCSS('caption-side', 'bottom');
   await expect(table.getByRole('columnheader').first()).toHaveClass(/\bspartan-table-head\b/);
@@ -167,10 +169,14 @@ test('both libraries render Spartan’s table components and preserve keyboard s
   const heading = await page.getByRole('heading', { name: 'Document types', exact: true }).boundingBox();
   const action = await page.getByRole('button', { name: 'Create type', exact: true }).boundingBox();
   expect(action.y).toBeLessThan(heading.y + heading.height);
+  const rowsPerPage = page.getByRole('combobox', { name: 'Rows per page' });
+  const nextTypePage = page.getByRole('button', { name: 'Next page' });
+  expect((await rowsPerPage.boundingBox()).height).toBeCloseTo((await nextTypePage.boundingBox()).height, 1);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: info.outputPath('document-types-tablet.png'), animations: 'disabled' });
   await page.setViewportSize({ width: 390, height: 844 });
-  const type = cell.getByRole('button');
+  expect((await rowsPerPage.boundingBox()).height).toBeCloseTo((await nextTypePage.boundingBox()).height, 1);
+  const type = table.locator('.studio-table-record').first();
   await type.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -210,14 +216,17 @@ test('document type refresh distinguishes unavailable data from a stale list', a
   await expect(alert).toContainText('Could not load document types.');
   await expect(alert).not.toContainText(staleNotice);
   await expect(page.getByText(/^No document types yet/)).toHaveCount(0);
-  const refresh = page.getByRole('button', { name: 'Refresh types' });
+  const refresh = async () => {
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Refresh types' }).click();
+  };
   fail = false;
-  await refresh.click();
+  await refresh();
   const table = page.getByRole('table');
   await expect(table).toBeVisible();
   await expect(alert).toHaveCount(0);
   fail = true;
-  await refresh.click();
+  await refresh();
   await expect(alert).toContainText(staleNotice);
   await expect(table).toBeVisible();
 });
@@ -230,14 +239,17 @@ test('document type refresh preserves a previously loaded empty result', async (
   await page.goto('/?view=types&lang=en');
   const empty = page.getByText(/^No document types yet/);
   await expect(empty).toBeVisible();
-  const refresh = page.getByRole('button', { name: 'Refresh types' });
+  const refresh = async () => {
+    await page.getByRole('button', { name: 'View', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Refresh types' }).click();
+  };
   fail = true;
-  await refresh.click();
+  await refresh();
   const alert = page.locator('.studio-table-panel').getByRole('alert');
   await expect(alert).toContainText('Showing the last loaded types.');
   await expect(empty).toBeVisible();
   fail = false;
-  await refresh.click();
+  await refresh();
   await expect(alert).toHaveCount(0);
   await expect(empty).toBeVisible();
 });
@@ -329,7 +341,7 @@ test('mobile review setup requires confirmation before requesting Gemini', async
   expect((await request).postDataJSON().settings.review).toEqual({ localModel: 'local-reviewer', gemini: true });
 });
 
-test('class cards show the next lesson and timeline actions keep lesson context', async ({ page }, info) => {
+test('classes open from the shared table and timeline actions keep lesson context', async ({ page }, info) => {
   const classroom = await (
     await page.request.post('/api/classes', {
       data: { title: '9B Biology', subject: 'Biology', grade: 'Year 9', schoolYear: '2026–27', language: 'en' },
@@ -347,10 +359,10 @@ test('class cards show the next lesson and timeline actions keep lesson context'
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/?lang=en');
-  const card = page.locator('.class-row').filter({ hasText: '9B Biology' });
-  await expect(card).toBeVisible();
+  const classLink = page.getByRole('table').getByRole('button', { name: '9B Biology', exact: true });
+  await expect(classLink).toBeVisible();
   await page.screenshot({ path: info.outputPath('redesigned-classes-desktop.png'), animations: 'disabled' });
-  await card.click();
+  await classLink.click();
   await expect(page.locator('.lesson-label strong')).toHaveText(['Ecosystems', 'Field study', 'Lab ideas']);
   await page.locator('.lesson-row').filter({ hasText: 'Ecosystems' }).click();
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
@@ -365,4 +377,53 @@ test('class cards show the next lesson and timeline actions keep lesson context'
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Try a sample exam' })).toHaveCount(0);
+});
+
+test('classes use the shared selection bar to archive and reopen multiple classes', async ({ page }) => {
+  const prefix = 'Shared table classes ' + crypto.randomUUID().slice(0, 8);
+  for (const suffix of ['A', 'B']) {
+    const response = await page.request.post('/api/classes', {
+      data: { title: prefix + ' ' + suffix, subject: 'Biology', grade: 'Year 9', schoolYear: '', language: 'en' },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  await page.goto('/?lang=en');
+  const table = page.getByRole('table');
+  await page.getByRole('searchbox', { name: 'Search classes' }).fill(prefix);
+  await expect(table.locator('tbody tr')).toHaveCount(2);
+  const selectPage = table.getByRole('checkbox', { name: 'Select this page' });
+  await selectPage.check();
+  const bar = page.getByRole('group', { name: 'Selected class actions' });
+  await bar.getByRole('button', { name: 'Archive selected classes' }).click();
+  await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([prefix + ' A', prefix + ' B']);
+  await page.getByRole('dialog').getByRole('button', { name: 'Archive selected classes' }).click();
+  await expect(page.getByRole('heading', { name: 'No matching classes' })).toBeVisible();
+  await page.getByRole('button', { name: /^Archived/ }).click();
+  await expect(table.locator('tbody tr')).toHaveCount(2);
+  await selectPage.check();
+  await bar.getByRole('button', { name: 'Reopen selected classes' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Reopen selected classes' }).click();
+  await expect(page.getByRole('heading', { name: 'No archived classes here' })).toBeVisible();
+});
+
+test('documents use shared sorting, page size and export for selected documents', async ({ page }) => {
+  const prefix = 'Shared table documents ' + crypto.randomUUID().slice(0, 8);
+  await draftDocument(page, prefix + ' A');
+  await draftDocument(page, prefix + ' B');
+  await page.goto('/?view=documents&lang=en');
+  await page.getByRole('searchbox', { name: 'Search documents' }).fill(prefix);
+  const table = page.getByRole('table');
+  await expect(table.locator('.studio-table-record-label > span')).toHaveText([prefix + ' B', prefix + ' A']);
+  await table.getByRole('button', { name: 'Document', exact: true }).click();
+  await expect(table.locator('.studio-table-record-label > span')).toHaveText([prefix + ' A', prefix + ' B']);
+  const request = page.waitForRequest((req) => new URL(req.url()).searchParams.get('pageSize') === '20');
+  await page.getByRole('combobox', { name: 'Rows per page' }).selectOption({ label: '20' });
+  expect(new URL((await request).url()).searchParams.get('sort')).toBe('title');
+  await table.getByRole('checkbox', { name: 'Select this page' }).check();
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('group', { name: 'Selected document actions' }).getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('classroom-studio-documents.json');
+  const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
+  expect(exported.map(({ draft }) => draft.title)).toEqual([prefix + ' A', prefix + ' B']);
 });

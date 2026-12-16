@@ -44,12 +44,14 @@ For a Grade 5 geography worksheet on *Wetter und Klima*, use the steps below. En
 
 1. In **Classes** (**Klassen**), create a geography class and set its grade and default document language.
 2. Open **Topics** (**Themen**) and add *Wetter und Klima*. In **Materials** (**Materialien**), select your PDFs, give each file a title, and assign it to the topic. A file can belong to several topics. Studio also accepts DOCX and UTF-8 TXT files. Run OCR on image-only PDFs before uploading. The limit is 10 MB per file and 16 sources per document.
-3. Create a reusable type such as *Übungsblatt* under **Document types**. Give it guidance for the format, such as a short warm-up, two application tasks, and a separate answer key. Studio saves a copy of that guidance with each document.
+3. Create a reusable type such as *Übungsblatt* under **Document types**. Give it guidance for the format, such as a short warm-up, two application tasks, and a separate answer key. Search by name or filter by output. Open the menu on a row to edit the type or remove it from the picker. Select multiple rows to export those templates to one JSON file or remove them together. Studio saves a copy of the guidance with each document.
 4. Back in the class, choose **Create document** (**Dokument erstellen**). Pick the type, select one or more topics or **All topics in this class**, and check the content sources you want Studio to use. You can also pick a past exam as a **Format reference** to guide the layout and task style. Use **Documents** to find and reopen your saved work.
 5. In **Plan**, tell Studio what to create. For example, “Create a 25-minute worksheet for Grade 5. Ask students to distinguish weather from climate and explain two weather elements using the selected materials.” Use **Check materials** beside the generation button to jump to files that are still processing or need attention. Save the plan and generate a draft.
 6. In **Editor**, review the questions, answers, points, and cited excerpts. Edit the draft, open **Preview** to check the copy in the right-hand sheet, and mark it as ready when you’re satisfied. **Export** offers Word files and print views for students or teachers. The teacher copy includes answers and scoring guidance.
 
 **History** lets you compare, export, or restore earlier versions. **Generation audit** shows which model ran, which excerpts it received, and any warnings. The interface and document output can each be set to English or German.
+
+The **Classes**, **Documents**, and **Document types** lists share search, sorting, view options, and page-size controls. Select rows to download one JSON file. In **Classes**, the selection bar also lets you archive or reopen classes together.
 
 ## Run Studio with Ollama
 

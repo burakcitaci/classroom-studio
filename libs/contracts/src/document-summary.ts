@@ -24,4 +24,16 @@ export interface DocumentSummary {
 export interface DocumentPage {
   items: DocumentSummary[];
   hasMore: boolean;
+  total?: number;
+}
+
+export interface DocumentSearch {
+  query: string;
+  type?: string;
+  status?: string;
+  classId?: string;
+  page: number;
+  pageSize?: number;
+  sort?: 'title' | 'type' | 'status' | 'updated';
+  direction?: 'ascending' | 'descending';
 }

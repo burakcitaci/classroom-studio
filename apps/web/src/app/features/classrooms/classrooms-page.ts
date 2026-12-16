@@ -2,6 +2,8 @@ import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
+import { DataTable, type TableColumn, type TableMenuAction } from '../../shared/data-table/data-table';
+import { downloadJson } from '../../shared/data-table/download-json';
 import { Skeleton } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
@@ -16,6 +18,7 @@ import {
   output,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -74,12 +77,36 @@ const example: ClassroomInput = {
     ClassLibraryPanel,
     CreateDocument,
     Skeleton,
+    DataTable,
   ],
   templateUrl: './classrooms-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClassroomsPage {
   protected readonly ui = ui;
+  private readonly table = viewChild(DataTable);
+  protected readonly classesHeading = $localize`:@@ui_ed1846afee3b:Classes`;
+  protected readonly classSearchLabel = $localize`:@@ui_26d75c3db905:Search classes`;
+  protected readonly classRowActions = $localize`:@@classRowActions:Class actions`;
+  protected readonly classBulkActions = $localize`:@@classBulkActions:Selected class actions`;
+  protected readonly classPages = $localize`:@@classTablePages:Class pages`;
+  protected readonly classActions = (item: ClassroomSummary): readonly TableMenuAction[] => [
+    { label: $localize`:@@classTableOpen:Open class`, icon: 'arrow', run: () => this.openClass(item.id) },
+    { label: ui('Edit class'), icon: 'edit', run: () => this.editClass(item) },
+    { label: item.archived ? ui('Reopen class') : ui('Archive class'), icon: 'history', run: () => this.askToArchive([item]) },
+  ];
+  protected readonly archiveSelectedLabel = $localize`:@@archiveSelectedClasses:Archive selected classes`;
+  protected readonly reopenSelectedLabel = $localize`:@@reopenSelectedClasses:Reopen selected classes`;
+  protected readonly classColumns: readonly TableColumn<ClassroomSummary>[] = [
+    { id: 'title', label: $localize`:@@classTableName:Class name`, value: (item) => item.title },
+    { id: 'subject', label: ui('Subject'), value: (item) => item.subject },
+    { id: 'grade', label: ui('Grade / year'), optional: true, width: '130px', value: (item) => item.grade },
+    { id: 'schoolYear', label: ui('School year'), optional: true, width: '135px', value: (item) => item.schoolYear },
+    { id: 'documents', label: ui('Documents'), alignEnd: true, width: '118px', value: (item) => item.documentCount },
+  ];
+  protected readonly archiveTargets = signal<readonly ClassroomSummary[]>([]);
+  protected readonly archiveSelection = signal(true);
+  protected readonly archiveError = signal('');
   readonly locationChange = output<{ classTitle: string; lessonTitle?: string } | null>();
   protected readonly sortedLessons = computed(() =>
     [...(this.detail()?.lessons ?? [])].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')),
@@ -174,6 +201,53 @@ export class ClassroomsPage {
     void this.workspace.open(document.id, document.status === 'Planning' ? 'brief' : 'editor', true);
   }
 
+  protected changeArchiveFilter(archived: boolean) {
+    if (this.archived() === archived) return;
+    this.archived.set(archived);
+    this.table()?.clearSelection();
+    this.table()?.resetPage();
+  }
+
+  protected exportClasses(classes: readonly ClassroomSummary[]) {
+    downloadJson('classroom-studio-classes.json', classes);
+  }
+
+  protected askToArchive(classes: readonly ClassroomSummary[]) {
+    this.archiveSelection.set(!this.archived());
+    this.archiveTargets.set(classes);
+    this.archiveError.set('');
+  }
+
+  protected cancelArchive() {
+    if (!this.saving()) this.archiveTargets.set([]);
+  }
+
+  protected async updateSelectedClasses() {
+    if (this.saving()) return;
+    const archived = this.archiveSelection();
+    const targets = this.archiveTargets();
+    const failures: ClassroomSummary[] = [];
+    this.saving.set(true);
+    this.archiveError.set('');
+    try {
+      for (const target of targets) {
+        try {
+          const updated = await this.api.setArchived(target.id, archived);
+          this.table()?.deselect(target.id);
+          this.classes.update((items) => items.map((item) => item.id === target.id ? { ...item, ...updated } : item));
+        } catch {
+          failures.push(target);
+        }
+      }
+      if (failures.length) {
+        this.archiveError.set($localize`:@@classArchivePartial:Some classes could not be updated. Retry the remaining classes.`);
+      }
+      this.archiveTargets.set(failures);
+    } finally {
+      this.saving.set(false);
+    }
+  }
+
   protected newClass(useExample = false) {
     this.edit({ kind: 'class', value: { ...(useExample ? example : emptyClass) } });
   }
@@ -215,7 +289,7 @@ export class ClassroomsPage {
     try {
       if (form.kind === 'class') {
         const classroom = await this.api.saveClass(form.value, form.id);
-        if (form.id) await this.load(classroom.id);
+        if (form.id) await this.load(this.classId());
         else await this.workspace.openClass(classroom.id, undefined, true);
       } else {
         const lesson = await this.api.saveLesson(

@@ -7,6 +7,7 @@ import {
   type DocumentActivity,
   type DocumentContextInput,
   type DocumentPage,
+  type DocumentSearch,
   type DocumentSummary,
   type Job,
   type JobSummary,
@@ -34,8 +35,9 @@ interface ContextRow {
   lesson_id: string | null;
   lesson_title: string | null;
 }
-const documentQuery = `SELECT d.*, c.title AS class_title, l.title AS lesson_title
-  FROM documents d LEFT JOIN classrooms c ON c.id = d.class_id LEFT JOIN lessons l ON l.id = d.lesson_id`;
+const documentFields = 'd.*, c.title AS class_title, l.title AS lesson_title';
+const documentFrom = 'FROM documents d LEFT JOIN classrooms c ON c.id = d.class_id LEFT JOIN lessons l ON l.id = d.lesson_id';
+const documentQuery = 'SELECT ' + documentFields + ' ' + documentFrom;
 const contextView = (row: ContextRow) =>
   row.class_id && row.class_title
     ? { classId: row.class_id, classTitle: row.class_title, lessonId: row.lesson_id, lessonTitle: row.lesson_title }
@@ -80,33 +82,40 @@ export class PostgresDocuments {
     return rows.map((row) => this.summary(row));
   }
 
-  async searchDocuments(search: {
-    query: string;
-    type?: string;
-    status?: string;
-    classId?: string;
-    page: number;
-  }): Promise<DocumentPage> {
+  async searchDocuments(search: DocumentSearch): Promise<DocumentPage> {
     const brief = "d.settings->'brief'";
     const kind = `COALESCE(${brief}->'documentType'->>'title', ${brief}->>'kind')`;
     const title = `COALESCE(d.draft->>'title',
       CASE WHEN NULLIF(${brief}->>'topics', '') IS NOT NULL THEN (${brief}->>'topics') || ' · ' || ${kind} END,
       NULLIF(${brief}->>'subject', ''), NULLIF(left(${brief}->>'brief', 75), ''), 'Untitled ' || lower(${kind}))`;
-    const rows = await this.db.all<DocumentRow & ContextRow>(
-      documentQuery +
+    const status = "CASE WHEN d.ready = 1 THEN 'Ready' WHEN d.draft IS NOT NULL THEN 'Draft' ELSE 'Planning' END";
+    const orderBy = { title: `lower(${title})`, type: `lower(${kind})`, status, updated: 'd.updated' };
+    const order = orderBy[search.sort ?? 'updated'];
+    const direction = search.direction === 'ascending' ? 'ASC' : 'DESC';
+    const size = search.pageSize ?? 50;
+    const select = search.pageSize
+      ? 'SELECT ' + documentFields + ', COUNT(*) OVER () AS total ' + documentFrom
+      : documentQuery;
+    const rows = await this.db.all<DocumentRow & ContextRow & { total?: number }>(
+      select +
         ` WHERE
       ($1 = '' OR strpos(lower(concat_ws(' ', ${title}, ${brief}->>'subject', ${brief}->>'grade', c.title, l.title)), lower($1)) > 0)
       AND ($2::text IS NULL OR ${brief}->'documentType'->>'id' = $2 OR ${brief}->>'kind' = $2)
-      AND ($3::text IS NULL OR CASE WHEN d.ready = 1 THEN 'Ready' WHEN d.draft IS NOT NULL THEN 'Draft' ELSE 'Planning' END = $3)
+      AND ($3::text IS NULL OR ${status} = $3)
       AND ($4::text IS NULL OR d.class_id::text = $4 OR ($4 = 'unfiled' AND d.class_id IS NULL))
-      ORDER BY d.updated DESC, d.id DESC LIMIT 51 OFFSET $5`,
+      ORDER BY ${order} ${direction}, d.id DESC LIMIT $5 OFFSET $6`,
       search.query,
       search.type ?? null,
       search.status ?? null,
       search.classId ?? null,
-      (search.page - 1) * 50,
+      size + 1,
+      (search.page - 1) * size,
     );
-    return { items: rows.slice(0, 50).map((row) => this.summary(row)), hasMore: rows.length > 50 };
+    return {
+      items: rows.slice(0, size).map((row) => this.summary(row)),
+      hasMore: rows.length > size,
+      ...(search.pageSize ? { total: rows[0]?.total ?? 0 } : {}),
+    };
   }
 
   private summary(row: DocumentRow & ContextRow): DocumentSummary {

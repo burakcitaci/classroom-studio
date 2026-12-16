@@ -1,9 +1,54 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+
+test('type names use less width than guidance and German output badges contain their labels', async ({ page }, info) => {
+  const templates = [
+    { title: 'Abitur', audience: 'student' },
+    { title: 'Erwartungshorizont', audience: 'teacher' },
+  ].map((type, index) => ({
+    ...type,
+    id: '00000000-0000-4000-8000-00000000000' + (index + 1),
+    guidance: 'Erstelle eine Vorlage mit klaren Aufgaben, nachvollziehbaren Lösungen und transparenter Punkteverteilung.',
+    updated: '2026-11-12T12:00:00Z',
+    archived: false,
+    edit: 0,
+  }));
+  await page.route('**/api/document-types', (route) => route.fulfill({ json: templates }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?view=types&lang=de');
+  const table = page.getByRole('table');
+  const name = table.getByRole('columnheader', { name: 'Name des Typs' });
+  const guidance = table.getByRole('columnheader', { name: 'Wiederverwendbare Vorgaben' });
+  const badges = table.locator('.type-output-cell [data-slot="badge"]');
+  await expect(badges).toHaveText(['Fassung für Lernende', 'Fassung für Lehrkräfte']);
+  await page.evaluate(() => document.fonts.ready);
+  expect((await name.boundingBox()).width).toBeLessThan((await guidance.boundingBox()).width);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const allTextFits = await badges.evaluateAll((elements) => elements.every((badge) => {
+      const bounds = badge.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(badge);
+      return [...range.getClientRects()].every((text) => text.left >= bounds.left + 5 && text.right <= bounds.right - 5);
+    }));
+    expect(allTextFits).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    if (width === 1440) {
+      expect(await badges.evaluateAll((elements) => elements.every((badge) => {
+        const range = document.createRange();
+        range.selectNodeContents(badge);
+        return range.getClientRects().length === 1;
+      }))).toBe(true);
+      await page.screenshot({ path: info.outputPath('document-types-spacing-de.png'), animations: 'disabled' });
+    }
+  }
+});
 
 test('type table opens an editable sheet and deletion removes dropdown choices without changing documents', async ({
   page,
 }, info) => {
-  const title = 'Sheet lifecycle type';
+  const title = 'Sheet lifecycle ' + randomUUID().slice(0, 8);
   const original = 'Use source materials to create application tasks.';
   const type = await (
     await page.request.post('/api/document-types', { data: { title, guidance: original, audience: 'student' } })
@@ -12,9 +57,9 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const picker = page.getByRole('dialog').getByRole('combobox', { name: /^Document type/ });
   const savedTypes = await (await page.request.get('/api/document-types')).json();
-  expect(await picker.locator('option').evaluateAll((options) => options.map((option) => option.value).sort())).toEqual(
-    savedTypes.map((type) => type.id).sort(),
-  );
+  await expect.poll(() =>
+    picker.locator('option').evaluateAll((options) => options.map((option) => option.value).sort()),
+  ).toEqual(savedTypes.map((type) => type.id).sort());
   await picker.selectOption(type.id);
   await page.getByRole('dialog').getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByLabel('What should Studio create?')).toBeVisible();
@@ -25,7 +70,10 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
     .click();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.getByRole('button', { name: title, exact: true }).click();
+  const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: title, exact: true }) });
+  await expect(page.getByRole('columnheader', { name: 'Actions' })).toBeVisible();
+  await row.getByRole('button', { name: 'Type actions' }).press('Enter');
+  await page.getByRole('menuitem', { name: 'Edit type' }).press('Enter');
   const sheet = page.getByRole('dialog', { name: title, exact: true });
   await expect(sheet.locator('.drawer-panel')).toBeVisible();
   await sheet.getByLabel('Reusable guidance', { exact: true }).fill('Updated reusable guidance for future documents.');
@@ -37,13 +85,26 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
     'Updated reusable guidance for future documents.',
   );
   await page.screenshot({ path: info.outputPath('document-type-sheet.png'), animations: 'disabled' });
-  await sheet.getByRole('button', { name: 'Delete type', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Close dialog' }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const actions = row.getByRole('button', { name: 'Type actions' });
+  const remove = page.getByRole('menuitem', { name: 'Delete type', exact: true });
+  await expect(actions).toBeInViewport();
+  await actions.click();
+  await remove.click();
   await expect(sheet.getByText('Remove this type from the selection?', { exact: false })).toBeVisible();
+  await expect(sheet.getByLabel('Reusable guidance', { exact: true })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(row).toBeVisible();
+  await actions.click();
+  await remove.click();
   await sheet.getByRole('button', { name: 'Delete type', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(page.getByRole('button', { name: title, exact: true })).toHaveCount(0);
   const document = await (await page.request.get('/api/documents/' + documentId)).json();
   expect(document.settings.brief.documentType.guidance).toBe(original);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByRole('dialog').locator('option[value="' + type.id + '"]')).toHaveCount(0);
@@ -100,7 +161,8 @@ test('teachers can save and reuse their own document guidance from Brief & Sourc
   const doc = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
   await page.goto('/?document=' + doc.id + '&view=brief&lang=en');
   await page.getByRole('button', { name: 'Manage document types', exact: true }).click();
-  await page.getByRole('button', { name: 'Start with Erwartungshorizont', exact: true }).click();
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Start with Erwartungshorizont', exact: true }).click();
   await expect(page.getByLabel('Type name', { exact: true })).toHaveValue('Erwartungshorizont');
   await page.getByLabel('Type name', { exact: true }).fill('Marking guide browser test');
   await page
@@ -124,4 +186,98 @@ test('teachers can save and reuse their own document guidance from Brief & Sourc
   expect(saved.settings.brief.documentType.guidance).toContain('exact model answers');
   await page.getByRole('button', { name: 'Manage document types', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Marking guide browser test', exact: true })).toBeVisible();
+});
+
+test('type table filters, sorts, selects and pages through reusable types', async ({ page }) => {
+  const items = Array.from({ length: 13 }, (_, index) => ({
+    id: '00000000-0000-4000-8000-' + String(index + 1).padStart(12, '0'),
+    title: 'Template ' + (index + 1),
+    guidance: 'Reusable guidance for this template.',
+    audience: index % 2 ? 'teacher' : 'student',
+    updated: new Date(Date.UTC(2026, 11, index + 1)).toISOString(),
+    archived: false,
+    edit: 0,
+  }));
+  await page.route('**/api/document-types', (route) => route.fulfill({ json: items }));
+  await page.goto('/?view=types&lang=en');
+  const table = page.getByRole('table');
+  const records = table.locator('tbody .studio-table-record');
+  await expect(records).toHaveCount(10);
+  await table.getByRole('checkbox', { name: 'Select this page' }).check();
+  await expect(page.getByRole('group', { name: 'Selected document type actions' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(records).toHaveCount(3);
+  await expect(page.getByText('10 of 13 selected')).toBeVisible();
+  await expect(table.getByRole('checkbox', { name: 'Select this page' })).not.toBeChecked();
+  await page.getByRole('button', { name: 'Sort', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'Recently updated' }).click();
+  await expect(records.first()).toHaveText('Template 13');
+  await table.getByRole('button', { name: 'Updated', exact: true }).click();
+  await expect(records.first()).toHaveText('Template 1');
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Reusable guidance' }).click();
+  await expect(table.getByRole('columnheader', { name: 'Reusable guidance' })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Filter by output' }).selectOption('teacher');
+  await expect(records).toHaveCount(6);
+  await page.getByRole('searchbox', { name: 'Search type names' }).fill('Template 12');
+  await expect(records).toHaveText(['Template 12']);
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Show selected' }).click();
+  await expect(page.getByText('No matching document types.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear filters' }).click();
+  await page.getByRole('combobox', { name: 'Rows per page' }).selectOption({ label: '20' });
+  await expect(records).toHaveCount(13);
+});
+
+test('selected types download together and bulk delete keeps failed types selected for retry', async ({ page }) => {
+  const prefix = 'Auswahl ' + randomUUID().slice(0, 8);
+  const templates = [
+    { title: prefix + ' A', guidance: 'Keep this example.\nUse the selected source.', audience: 'student' },
+    { title: prefix + ' B', guidance: 'Bewerte die Lösungen.', audience: 'teacher' },
+  ];
+  const [first, second] = await Promise.all(templates.map(async (data) =>
+    (await page.request.post('/api/document-types', { data })).json(),
+  ));
+  let failOnce = true;
+  await page.route('**/api/document-types/' + second.id, (route) => {
+    if (failOnce && route.request().method() === 'PATCH') {
+      failOnce = false;
+      return route.fulfill({ status: 503, json: { message: 'Temporary test failure' } });
+    }
+    return route.continue();
+  });
+  await page.goto('/?view=types&lang=en');
+  const bar = page.getByRole('group', { name: 'Selected document type actions' });
+  await expect(bar).toHaveCount(0);
+  const search = page.getByRole('searchbox', { name: 'Search type names' });
+  await search.fill(first.title);
+  await page.getByRole('checkbox', { name: first.title }).check();
+  await search.fill(second.title);
+  await page.getByRole('checkbox', { name: second.title }).check();
+  await expect(bar.getByText('2 selected')).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(bar).toBeInViewport();
+  const downloadPromise = page.waitForEvent('download');
+  await bar.getByRole('button', { name: 'Export JSON' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('classroom-studio-document-types.json');
+  expect(JSON.parse(await readFile(await download.path(), 'utf8'))).toEqual(templates);
+
+  await bar.getByRole('button', { name: 'Delete selected types' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete selected types' });
+  await expect(dialog.getByRole('listitem')).toHaveText(templates.map(({ title }) => title));
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(bar.getByText('2 selected')).toBeVisible();
+  await bar.getByRole('button', { name: 'Delete selected types' }).click();
+  await dialog.getByRole('button', { name: 'Delete selected types' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Deleted 1 of 2. The remaining types are still selected.');
+  await expect(dialog.getByRole('listitem')).toHaveText([second.title]);
+  expect((await (await page.request.get('/api/document-types')).json()).map(({ id }) => id)).not.toContain(first.id);
+  await dialog.getByRole('button', { name: 'Delete selected types' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: second.title, exact: true })).toHaveCount(0);
+  const remaining = await (await page.request.get('/api/document-types')).json();
+  expect(remaining.map(({ id }) => id)).not.toContain(second.id);
 });

@@ -40,7 +40,9 @@ Compose the upstream Spartan directives with `.studio-table-viewport`, `.studio-
 
 The [vendored Table directories](../apps/web/src/app/shared/helm/spartan) use Spartan v1.9.0, matching Brain. The copied [Nova rules](../apps/web/src/styles/spartan-table.css) own table typography, cell spacing, and row dividers. Upgrade the directives, helper, and Nova rules together when upgrading Spartan. Table toolbar controls start at 36 px on desktop. [Spartan Table](https://spartan.ng/components/table) At narrow widths, keep all columns in a horizontally scrollable region. Open the type name to read full reusable guidance. Keep filters and pagination outside that region.
 
-Documents uses server search and previous and next navigation. The count describes the returned page. A changed filter starts at page one. Document Types loads a complete list and refreshes it in place. Its toolbar offers the example and refresh, while the page heading holds the create action.
+Use `studio-data-table` for the Classes, Documents, and Document Types lists. The component owns the toolbar, sortable headings, column visibility, selection, pagination, row menus, and the bottom action bar. Each feature supplies its filter controls, column values, and action templates. Use local paging for complete lists and pass a remote page plus a page request handler for server-backed lists. Keep persistence and export format decisions in the owning feature.
+
+Classes and Document Types apply filters locally. Documents applies search, filters, sorting, and pagination on the server. All three lists export the selection as JSON. Classes can archive or reopen a selection, and Document Types can remove a selection from the document type picker.
 
 ## Status and feedback
 
