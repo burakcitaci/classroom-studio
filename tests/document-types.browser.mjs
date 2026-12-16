@@ -53,7 +53,7 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
   const type = await (
     await page.request.post('/api/document-types', { data: { title, guidance: original, audience: 'student' } })
   ).json();
-  await page.goto('/?lang=en');
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const picker = page.getByRole('dialog').getByRole('combobox', { name: /^Document type/ });
   const savedTypes = await (await page.request.get('/api/document-types')).json();
@@ -105,7 +105,7 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
   const document = await (await page.request.get('/api/documents/' + documentId)).json();
   expect(document.settings.brief.documentType.guidance).toBe(original);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto('/?lang=en');
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByRole('dialog').locator('option[value="' + type.id + '"]')).toHaveCount(0);
 });
@@ -114,7 +114,7 @@ test('an empty managed type list offers creation instead of hardcoded types', as
   await page.route('**/api/document-types', (route) =>
     route.request().method() === 'GET' ? route.fulfill({ json: [] }) : route.continue(),
   );
-  await page.goto('/?lang=en');
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('combobox')).toHaveCount(0);
@@ -142,10 +142,6 @@ test('saving a reusable type does not create a document; creation selects it fro
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('table')).toBeVisible();
-  await page
-    .getByRole('navigation', { name: 'Workspace', exact: true })
-    .getByRole('button', { name: 'Classes', exact: true })
-    .click();
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: /^Document type/ }).selectOption({ label: 'Abitur practice' });

@@ -14,7 +14,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.goto('/?view=documents');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await expect(page.getByText('Demo mode', { exact: true }).filter({ visible: true })).toBeVisible();
-  await page.goto('/?lang=en');
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   await page
     .getByRole('dialog')
@@ -181,7 +181,7 @@ test('mobile library and example workspace fit the viewport and automatically se
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: info.outputPath('mobile-library.png'), fullPage: true });
-  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
   await page.goto('/?lang=en');
   await page.getByRole('button', { name: 'Try a sample exam' }).filter({ visible: true }).click();
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);

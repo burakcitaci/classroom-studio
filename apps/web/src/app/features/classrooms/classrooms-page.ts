@@ -27,7 +27,6 @@ import {
   type ClassroomDetail,
   type ClassroomInput,
   type ClassroomSummary,
-  type DocumentContextInput,
   type DocumentSummary,
   type Lesson,
   type LessonInput,
@@ -38,7 +37,6 @@ import { WorkspaceStore } from '../workspace/workspace-store';
 import { ClassroomsApi } from './classrooms-api';
 import { ClassDocuments } from './class-documents';
 import { ClassLibraryPanel } from './class-library';
-import { CreateDocument } from '../documents/create-document';
 
 type Form =
   | { kind: 'class'; value: ClassroomInput; id?: string }
@@ -75,7 +73,6 @@ const example: ClassroomInput = {
     TeacherDialog,
     ClassDocuments,
     ClassLibraryPanel,
-    CreateDocument,
     Skeleton,
     DataTable,
   ],
@@ -127,8 +124,6 @@ export class ClassroomsPage {
   private readonly api = inject(ClassroomsApi);
   private loadId = 0;
 
-  protected readonly showCreate = signal(false);
-  protected readonly destination = signal<{ context: DocumentContextInput; label: string } | undefined>(undefined);
   protected readonly search = signal('');
   protected readonly archived = signal(false);
   protected readonly classes = signal<ClassroomSummary[]>([]);
@@ -259,18 +254,6 @@ export class ClassroomsPage {
   protected editLesson(classId: string, lesson: Lesson) {
     const value = { title: lesson.title, description: lesson.description, goals: lesson.goals, date: lesson.date };
     this.edit({ kind: 'lesson', classId, id: lesson.id, value });
-  }
-
-  protected newDocument(classroom?: Classroom, lesson?: Lesson) {
-    this.destination.set(
-      classroom
-        ? {
-            context: { classId: classroom.id, lessonId: lesson?.id ?? null },
-            label: lesson ? classroom.title + ' / ' + lesson.title : classroom.title,
-          }
-        : undefined,
-    );
-    this.showCreate.set(true);
   }
 
   private edit(form: Form) {

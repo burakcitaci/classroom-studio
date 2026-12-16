@@ -43,7 +43,7 @@ test('German interface follows browser language and safely switches to English',
 });
 
 test('language switching saves document edits and preserves exam language and enum values', async ({ page }) => {
-  await page.goto('/?lang=en');
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   await page
     .getByRole('dialog')
@@ -87,7 +87,7 @@ test('language switching saves document edits and preserves exam language and en
 
 test('German document creation sends stable schema values and fits a mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
+  await page.goto('/?view=documents');
   await page.getByRole('button', { name: 'Dokument erstellen', exact: true }).click();
   await page
     .getByRole('dialog')

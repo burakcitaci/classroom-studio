@@ -365,7 +365,13 @@ test('classes open from the shared table and timeline actions keep lesson contex
   await classLink.click();
   await expect(page.locator('.lesson-label strong')).toHaveText(['Ecosystems', 'Field study', 'Lab ideas']);
   await page.locator('.lesson-row').filter({ hasText: 'Ecosystems' }).click();
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
+  const createDialog = page.getByRole('dialog');
+  await createDialog.getByText('Choose a location (optional)', { exact: true }).click();
+  await createDialog.getByLabel('Class', { exact: true }).selectOption({ label: '9B Biology' });
+  await expect(createDialog.getByLabel('Lesson', { exact: true })).toBeVisible();
+  await createDialog.getByLabel('Lesson', { exact: true }).selectOption({ label: 'Ecosystems' });
   await page.getByRole('dialog').getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page).toHaveURL(/[?&]document=/);
   await expect(page.locator('.current-crumb')).toContainText('Ecosystems');
@@ -375,7 +381,7 @@ test('classes open from the shared table and timeline actions keep lesson contex
   expect(doc.context.lessonTitle).toBe('Ecosystems');
   await page.goto('/?view=documents&lang=en');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try a sample exam' })).toHaveCount(0);
 });
 

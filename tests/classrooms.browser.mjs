@@ -55,12 +55,13 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await expect(page.getByRole('heading', { name: 'Plant and animal cells', exact: true })).toBeVisible();
   const lessonId = new URL(page.url()).searchParams.get('lesson');
   expect(lessonId).toBeTruthy();
-  const lessonDocuments = page.locator('section').filter({
-    has: page.getByRole('heading', { name: 'Lesson documents', exact: true }),
-  });
-  await expect(lessonDocuments.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
-  await lessonDocuments.getByRole('button', { name: 'Create document', exact: true }).click();
+  await page.goto('/?view=documents&lang=en');
+  await page.getByRole('button', { name: 'Create document', exact: true }).click();
   dialog = page.getByRole('dialog');
+  await dialog.getByText('Choose a location (optional)', { exact: true }).click();
+  await dialog.getByLabel('Class', { exact: true }).selectOption({ label: 'Biology · Grade 5' });
+  await expect(dialog.getByLabel('Lesson', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Lesson', { exact: true }).selectOption({ label: 'Plant and animal cells' });
   await dialog.getByLabel('Document type').selectOption({ label: 'Quiz' });
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Plant and animal cells · Quiz', exact: true })).toBeVisible();
@@ -90,16 +91,13 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await page.getByRole('button', { name: 'Biology · Grade 5', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Class documents', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Plant and animal cells.*0 documents/ })).toBeVisible();
-  const classDocuments = page.locator('section').filter({
-    has: page.getByRole('heading', { name: 'Class documents', exact: true }),
-  });
-  await expect(classDocuments.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Archive class' }).click();
   await expect(page.getByText(/This class is archived/)).toBeVisible();
-  await expect(classDocuments.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Reopen class' }).click();
-  await expect(classDocuments.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
 });
 
 test('class materials and duplicates can be reused from a filed document', async ({ page }) => {
@@ -188,8 +186,12 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   }
   await dialog.getByRole('button', { name: 'Upload files', exact: true }).click();
   await expect(page.getByText('Ready to use', { exact: true })).toHaveCount(3, { timeout: 15_000 });
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   dialog = page.getByRole('dialog');
+  await dialog.getByText('Choose a location (optional)', { exact: true }).click();
+  await dialog.getByLabel('Class', { exact: true }).selectOption({ label: 'Geography · Grade 5' });
+  await expect(dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true })).toBeVisible();
   await dialog.getByLabel('Document type').selectOption({ label: 'Exam' });
   await dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true }).check();
   await expect(dialog.getByRole('checkbox', { name: 'Weather Basics', exact: true })).toBeChecked();

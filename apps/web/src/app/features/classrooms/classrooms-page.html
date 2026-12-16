@@ -160,17 +160,8 @@
           </div>
         </section>
         <section hlmCard>
-          <div class="section-head">
-            <div>
-              <h2 i18n="@@ui_5f6161b2eae2">Lesson documents</h2>
-              <p i18n="@@ui_676298b73f9a">Assessments and worksheets prepared for this lesson.</p>
-            </div>
-            @if (!data.classroom.archived) {
-              <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom, activeLesson)"
-                ><studio-icon name="plus" /> <ng-container i18n="@@ui_fc51cb7ddc24">Create document</ng-container></button
-              >
-            }
-          </div>
+          <h2 i18n="@@ui_5f6161b2eae2">Lesson documents</h2>
+          <p i18n="@@ui_676298b73f9a">Assessments and worksheets prepared for this lesson.</p>
           <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
         </section>
       </div>
@@ -251,14 +242,7 @@
           }
           <div class="stack">
             <section hlmCard>
-              <div class="section-head">
-                <div><h2 i18n="@@ui_c89b0a8476f9">Class documents</h2></div>
-                @if (!data.classroom.archived) {
-                  <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom)"
-                    ><studio-icon name="docs" />{{ ui('Create document') }}</button
-                  >
-                }
-              </div>
+              <h2 i18n="@@ui_c89b0a8476f9">Class documents</h2>
               <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
             </section>
             <section hlmCard class="class-details">
@@ -500,7 +484,4 @@
       </studio-teacher-dialog>
     }
   }
-}
-@if (showCreate()) {
-  <studio-create-document [destination]="destination()" (closed)="showCreate.set(false)" />
 }
