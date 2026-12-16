@@ -137,6 +137,10 @@ export class DocumentsPage implements OnInit, OnDestroy {
     return this.loadPage(this.requestedPage);
   }
 
+  protected sample() {
+    void this.workspace.create('Exam', true);
+  }
+
   protected clearFilters() {
     this.search = '';
     this.statusFilter = 'all';

@@ -111,9 +111,6 @@ export class ClassroomsPage {
   protected subjectHue(subject: string) {
     return [...subject].reduce((hue, letter) => (hue * 31 + letter.charCodeAt(0)) % 360, 160);
   }
-  protected sample() {
-    void this.workspace.create('Exam', true);
-  }
   readonly classId = input<string>();
   readonly lessonId = input<string>();
   protected readonly classSection = linkedSignal<string | undefined, 'overview' | 'topics' | 'materials'>({

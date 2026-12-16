@@ -1,4 +1,7 @@
 <studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')">
+  <button hlmBtn variant="outline" type="button" [disabled]="vm.busy" (click)="sample()">
+    <studio-icon name="book" />{{ vm.busy ? ui('Loading sample…') : ui('Try a sample exam') }}
+  </button>
   <button hlmBtn variant="default" type="button" (click)="showCreate.set(true)"
     ><studio-icon name="plus" />{{ ui('Create document') }}</button
   >

@@ -182,7 +182,7 @@ test('mobile library and example workspace fit the viewport and automatically se
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.screenshot({ path: info.outputPath('mobile-library.png'), fullPage: true });
   await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
-  await page.goto('/?lang=en');
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Try a sample exam' }).filter({ visible: true }).click();
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
   await page.getByText('Advanced settings', { exact: true }).click();
@@ -201,7 +201,7 @@ test('mobile library and example workspace fit the viewport and automatically se
 
 test('mobile Plan shows the generation action and links material issues from the first screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?lang=en');
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Try a sample exam' }).click();
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
   const action = page.getByRole('button', { name: 'Generate draft', exact: true });

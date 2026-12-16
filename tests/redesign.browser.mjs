@@ -136,8 +136,10 @@ test('both libraries render Spartan’s table components and preserve keyboard s
   await expect(table.getByRole('row').last()).toHaveClass(/\bspartan-table-row\b/);
   await expect(cell).toHaveClass(/\bspartan-table-cell\b/);
   await expect(cell).toHaveCSS('white-space', 'nowrap');
-  await expect(table.getByRole('columnheader').first()).toHaveClass(/\bspartan-table-head\b/);
-  await expect(table.getByRole('columnheader').first()).toHaveCSS('text-align', 'start');
+  const headers = table.getByRole('columnheader');
+  await expect(headers.first()).toHaveClass(/\bspartan-table-head\b/);
+  await expect(headers.first()).toHaveCSS('text-align', 'center');
+  await expect(headers.nth(1)).toHaveCSS('text-align', 'start');
   await expect(table.getByRole('columnheader', { name: 'Aktualisiert' })).toHaveCSS('text-align', 'end');
   const search = page.getByRole('searchbox');
   const tableRegion = page.getByRole('region', { name: /^Alle Dokumente/ });
@@ -383,7 +385,7 @@ test('classes open from the shared table and timeline actions keep lesson contex
   await page.goto('/?view=documents&lang=en');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Try a sample exam' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Try a sample exam' })).toBeVisible();
 });
 
 test('classes use the shared selection bar to archive and reopen multiple classes', async ({ page }) => {
