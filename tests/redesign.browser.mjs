@@ -369,9 +369,10 @@ test('classes open from the shared table and timeline actions keep lesson contex
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const createDialog = page.getByRole('dialog');
   await createDialog.getByText('Choose a location (optional)', { exact: true }).click();
-  await createDialog.getByLabel('Class', { exact: true }).selectOption({ label: '9B Biology' });
-  await expect(createDialog.getByLabel('Lesson', { exact: true })).toBeVisible();
-  await createDialog.getByLabel('Lesson', { exact: true }).selectOption({ label: 'Ecosystems' });
+  await createDialog.getByRole('combobox', { name: 'Class', exact: true }).selectOption({ label: '9B Biology' });
+  const lessonPicker = createDialog.getByRole('combobox', { name: 'Lesson', exact: true });
+  await expect(lessonPicker).toBeVisible();
+  await lessonPicker.selectOption({ label: 'Ecosystems' });
   await page.getByRole('dialog').getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page).toHaveURL(/[?&]document=/);
   await expect(page.locator('.current-crumb')).toContainText('Ecosystems');

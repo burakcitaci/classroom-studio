@@ -142,6 +142,7 @@ test('saving a reusable type does not create a document; creation selects it fro
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('table')).toBeVisible();
+  await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: /^Document type/ }).selectOption({ label: 'Abitur practice' });

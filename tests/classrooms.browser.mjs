@@ -59,9 +59,10 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByText('Choose a location (optional)', { exact: true }).click();
-  await dialog.getByLabel('Class', { exact: true }).selectOption({ label: 'Biology · Grade 5' });
-  await expect(dialog.getByLabel('Lesson', { exact: true })).toBeVisible();
-  await dialog.getByLabel('Lesson', { exact: true }).selectOption({ label: 'Plant and animal cells' });
+  await dialog.getByRole('combobox', { name: 'Class', exact: true }).selectOption({ label: 'Biology · Grade 5' });
+  const classLessonPicker = dialog.getByRole('combobox', { name: 'Lesson', exact: true });
+  await expect(classLessonPicker).toBeVisible();
+  await classLessonPicker.selectOption({ label: 'Plant and animal cells' });
   await dialog.getByLabel('Document type').selectOption({ label: 'Quiz' });
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Plant and animal cells · Quiz', exact: true })).toBeVisible();
@@ -190,7 +191,7 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   await page.getByRole('button', { name: 'Create document', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByText('Choose a location (optional)', { exact: true }).click();
-  await dialog.getByLabel('Class', { exact: true }).selectOption({ label: 'Geography · Grade 5' });
+  await dialog.getByRole('combobox', { name: 'Class', exact: true }).selectOption({ label: 'Geography · Grade 5' });
   await expect(dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true })).toBeVisible();
   await dialog.getByLabel('Document type').selectOption({ label: 'Exam' });
   await dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true }).check();
