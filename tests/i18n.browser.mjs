@@ -32,6 +32,11 @@ test('German interface follows browser language and safely switches to English',
   await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
   await page.goto('/?view=documents');
   await expect(page.getByRole('heading', { name: 'Documents', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Create document', exact: true }).click();
+  const createDialog = page.getByRole('dialog', { name: 'Create document' });
+  await expect(createDialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(createDialog).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#interface-language')).toHaveValue('en');
   expect(faults).toEqual([]);

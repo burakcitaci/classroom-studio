@@ -258,7 +258,7 @@ const labels: Record<string, string> = {
   'No matching documents': $localize`:@@ui_f5d969454ba1:No matching documents`,
   'No documents yet': $localize`:@@ui_1837bb99913b:No documents yet`,
   'Try a different search or clear the filters.': $localize`:@@ui_e7e3f353ca67:Try a different search or clear the filters.`,
-  'Open Classes to create a document.': $localize`:@@ui_4d40b45ee0ff:Open Classes to create a document.`,
+  'Create a document to get started.': $localize`:@@documentEmptyHelp:Create a document to get started.`,
   'Clear filters': $localize`:@@ui_412226715c56:Clear filters`,
   'Choose the kind of assessment you want to make.': $localize`:@@ui_a92f92b4ff4b:Choose the kind of assessment you want to make.`,
   'GENERATION RECORD': $localize`:@@ui_477c9d8abd14:GENERATION RECORD`,

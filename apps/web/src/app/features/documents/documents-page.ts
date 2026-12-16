@@ -6,6 +6,7 @@ import { PageHeader, StatusBadge, designCopy } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, computed, inject, signal, type OnDestroy, type OnInit } from '@angular/core';
+import { CreateDocument } from './create-document';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +18,7 @@ import { Notifications } from '../../core/notifications';
 
 @Component({
   selector: 'studio-documents-page',
-  imports: [DataTable, HlmButton, HlmNativeSelect, FormsModule, Icon, PageHeader, StatusBadge],
+  imports: [DataTable, HlmButton, HlmNativeSelect, FormsModule, Icon, PageHeader, StatusBadge, CreateDocument],
   templateUrl: './documents-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -57,6 +58,7 @@ export class DocumentsPage implements OnInit, OnDestroy {
   protected readonly page = signal<DocumentPage>({ items: [], hasMore: false });
   protected readonly loading = signal(true);
   protected readonly searchError = signal('');
+  protected readonly showCreate = signal(false);
   private readonly pageNumber = signal(1);
   protected readonly remotePage = computed(() => ({
     page: this.pageNumber(),

@@ -188,7 +188,7 @@
     "ui_f5d969454ba1": "Keine passenden Dokumente",
     "ui_1837bb99913b": "Noch keine Dokumente",
     "ui_e7e3f353ca67": "Ändere den Suchbegriff oder setze die Filter zurück.",
-    "ui_4d40b45ee0ff": "Öffne Klassen, um ein Dokument zu erstellen.",
+    "documentEmptyHelp": "Erstelle ein Dokument, um loszulegen.",
     "ui_412226715c56": "Filter zurücksetzen",
     "ui_a92f92b4ff4b": "Wähle den Dokumenttyp aus, den du erstellen möchtest.",
     "ui_477c9d8abd14": "ERSTELLUNGSPROTOKOLL",

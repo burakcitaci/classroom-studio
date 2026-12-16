@@ -138,11 +138,6 @@
           <button hlmBtn variant="outline" type="button" (click)="editLesson(data.classroom.id, activeLesson)"
             ><studio-icon name="edit" /> <ng-container i18n="@@ui_ef9cbd15526e">Edit lesson</ng-container></button
           >
-          @if (!data.classroom.archived) {
-            <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom, activeLesson)"
-              ><studio-icon name="plus" /> <ng-container i18n="@@ui_fc51cb7ddc24">Create document</ng-container></button
-            >
-          }
         </div>
       </section>
       <div class="planning-grid">
@@ -165,8 +160,17 @@
           </div>
         </section>
         <section hlmCard>
-          <h2 i18n="@@ui_5f6161b2eae2">Lesson documents</h2>
-          <p i18n="@@ui_676298b73f9a">Assessments and worksheets prepared for this lesson.</p>
+          <div class="section-head">
+            <div>
+              <h2 i18n="@@ui_5f6161b2eae2">Lesson documents</h2>
+              <p i18n="@@ui_676298b73f9a">Assessments and worksheets prepared for this lesson.</p>
+            </div>
+            @if (!data.classroom.archived) {
+              <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom, activeLesson)"
+                ><studio-icon name="plus" /> <ng-container i18n="@@ui_fc51cb7ddc24">Create document</ng-container></button
+              >
+            }
+          </div>
           <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
         </section>
       </div>
@@ -183,13 +187,6 @@
             >{{ data.classroom.subject }} · {{ data.classroom.grade
             }}{{ data.classroom.schoolYear ? ' · ' + data.classroom.schoolYear : '' }}</p
           >
-        </div>
-        <div class="button-row">
-          @if (!data.classroom.archived) {
-            <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom)"
-              ><studio-icon name="docs" />{{ ui('Create document') }}</button
-            >
-          }
         </div>
       </section>
       @if (data.classroom.archived) {
@@ -256,6 +253,11 @@
             <section hlmCard>
               <div class="section-head">
                 <div><h2 i18n="@@ui_c89b0a8476f9">Class documents</h2></div>
+                @if (!data.classroom.archived) {
+                  <button hlmBtn variant="default" type="button" (click)="newDocument(data.classroom)"
+                    ><studio-icon name="docs" />{{ ui('Create document') }}</button
+                  >
+                }
               </div>
               <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
             </section>

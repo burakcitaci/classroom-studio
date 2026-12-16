@@ -6,7 +6,7 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create class', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   const navigation = page.getByRole('navigation', { name: 'Workspace', exact: true });
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
@@ -55,7 +55,11 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await expect(page.getByRole('heading', { name: 'Plant and animal cells', exact: true })).toBeVisible();
   const lessonId = new URL(page.url()).searchParams.get('lesson');
   expect(lessonId).toBeTruthy();
-  await page.getByRole('button', { name: 'Create document', exact: true }).click();
+  const lessonDocuments = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Lesson documents', exact: true }),
+  });
+  await expect(lessonDocuments.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
+  await lessonDocuments.getByRole('button', { name: 'Create document', exact: true }).click();
   dialog = page.getByRole('dialog');
   await dialog.getByLabel('Document type').selectOption({ label: 'Quiz' });
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
@@ -86,11 +90,16 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await page.getByRole('button', { name: 'Biology · Grade 5', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Class documents', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Plant and animal cells.*0 documents/ })).toBeVisible();
+  const classDocuments = page.locator('section').filter({
+    has: page.getByRole('heading', { name: 'Class documents', exact: true }),
+  });
+  await expect(classDocuments.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Archive class' }).click();
   await expect(page.getByText(/This class is archived/)).toBeVisible();
+  await expect(classDocuments.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Reopen class' }).click();
-  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
+  await expect(classDocuments.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
 });
 
 test('class materials and duplicates can be reused from a filed document', async ({ page }) => {

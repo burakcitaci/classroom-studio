@@ -1,4 +1,8 @@
-<studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')" />
+<studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')">
+  <button hlmBtn variant="default" type="button" (click)="showCreate.set(true)"
+    ><studio-icon name="plus" />{{ ui('Create document') }}</button
+  >
+</studio-page-header>
 <studio-data-table [items]="tableItems()" [columns]="columns" [heading]="tableHeading" [searchLabel]="searchLabel"
   [query]="search" (queryChange)="search = $event; filterChanged()" [rowSubtitle]="summaryLabel"
   [rowActionsLabel]="rowActionsLabel" [bulkActionsLabel]="bulkActionsLabel" [pagesLabel]="pagesLabel"
@@ -75,10 +79,13 @@
     <div class="empty-library">
       <span class="empty-icon"><studio-icon [name]="hasFilters ? 'search' : 'docs'" /></span>
       <h3>{{ hasFilters ? ui('No matching documents') : ui('No documents yet') }}</h3>
-      <p>{{ hasFilters ? ui('Try a different search or clear the filters.') : ui('Open Classes to create a document.') }}</p>
+      <p>{{ hasFilters ? ui('Try a different search or clear the filters.') : ui('Create a document to get started.') }}</p>
       @if (hasFilters) {
         <button type="button" hlmBtn variant="outline" size="sm" (click)="clearFilters()" i18n="@@ui_412226715c56">Clear filters</button>
       }
     </div>
   }
 </ng-template>
+@if (showCreate()) {
+  <studio-create-document (closed)="showCreate.set(false)" />
+}
