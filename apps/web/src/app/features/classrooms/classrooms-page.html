@@ -20,10 +20,6 @@
         <button hlmBtn variant="default" type="button" (click)="newClass()"
           ><studio-icon name="plus" /> <ng-container i18n="@@ui_184f5c77d91d">Create class</ng-container></button
         >
-        <button hlmBtn variant="outline" type="button" (click)="newDocument()"
-          ><studio-icon name="docs" />{{ ui('Create document') }}</button
-        >
-        <button hlmBtn variant="link" type="button" (click)="sample()">{{ ui('Try a sample exam') }}</button>
       </div>
     </section>
 
@@ -39,10 +35,23 @@
         </div>
       </section>
     } @else if (classes().length) {
-      <studio-data-table #table [items]="filtered()" [allItems]="classes()" [columns]="classColumns"
-        [heading]="classesHeading" [searchLabel]="classSearchLabel" [(query)]="search" rowIcon="book"
-        [rowActionsLabel]="classRowActions" [bulkActionsLabel]="classBulkActions" [pagesLabel]="classPages"
-        [cells]="classCells" [filters]="classFilters" [rowActions]="classActions" [bulkActions]="classBulk" [empty]="classEmpty"
+      <studio-data-table
+        #table
+        [items]="filtered()"
+        [allItems]="classes()"
+        [columns]="classColumns"
+        [heading]="classesHeading"
+        [searchLabel]="classSearchLabel"
+        [(query)]="search"
+        rowIcon="book"
+        [rowActionsLabel]="classRowActions"
+        [bulkActionsLabel]="classBulkActions"
+        [pagesLabel]="classPages"
+        [cells]="classCells"
+        [filters]="classFilters"
+        [rowActions]="classActions"
+        [bulkActions]="classBulk"
+        [empty]="classEmpty"
         (rowOpen)="openClass($event.id)" />
       <ng-template #classFilters>
         <div class="segmented" i18n-aria-label="@@ui_89d341f9e7f4" aria-label="Class status">
@@ -57,25 +66,47 @@
       <ng-template #classCells let-item let-column="column">
         @switch (column) {
           @case ('subject') {
-            <span class="subject-chip data-table-truncate" [style.--subject-hue]="subjectHue(item.subject)">{{ item.subject }}</span>
+            <span class="subject-chip data-table-truncate" [style.--subject-hue]="subjectHue(item.subject)">{{
+              item.subject
+            }}</span>
           }
-          @case ('grade') { <span class="data-table-truncate">{{ item.grade }}</span> }
-          @case ('schoolYear') { <span class="data-table-truncate">{{ item.schoolYear }}</span> }
-          @case ('documents') { {{ item.documentCount }} }
+          @case ('grade') {
+            <span class="data-table-truncate">{{ item.grade }}</span>
+          }
+          @case ('schoolYear') {
+            <span class="data-table-truncate">{{ item.schoolYear }}</span>
+          }
+          @case ('documents') {
+            {{ item.documentCount }}
+          }
         }
       </ng-template>
       <ng-template #classBulk let-items>
-        <button hlmBtn variant="outline" type="button" size="sm" class="data-table-bulk-button" (click)="exportClasses(items)">
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          size="sm"
+          class="data-table-bulk-button"
+          (click)="exportClasses(items)">
           <studio-icon name="download" /><span i18n="@@typeExportSelected">Export JSON</span>
         </button>
-        <button hlmBtn variant="outline" type="button" size="sm" class="data-table-bulk-button" (click)="askToArchive(items)">
+        <button
+          hlmBtn
+          variant="outline"
+          type="button"
+          size="sm"
+          class="data-table-bulk-button"
+          (click)="askToArchive(items)">
           <studio-icon name="history" /><span>{{ archived() ? reopenSelectedLabel : archiveSelectedLabel }}</span>
         </button>
       </ng-template>
       <ng-template #classEmpty>
         <div class="empty-library">
           <h2>{{ archived() ? ui('No archived classes here') : ui('No matching classes') }}</h2>
-          <p>{{ search() ? ui('Try another subject, grade, or title.') : ui('Change the filter or create a class.') }}</p>
+          <p>{{
+            search() ? ui('Try another subject, grade, or title.') : ui('Change the filter or create a class.')
+          }}</p>
         </div>
       </ng-template>
     }
@@ -239,7 +270,12 @@
                   <ng-container i18n="@@ui_ec96667ac8c5">documents</ng-container></span
                 >
                 <div class="button-row">
-                  <button hlmBtn variant="link" type="button" (click)="editClass(data.classroom)" i18n="@@ui_1f0c0a219547"
+                  <button
+                    hlmBtn
+                    variant="link"
+                    type="button"
+                    (click)="editClass(data.classroom)"
+                    i18n="@@ui_1f0c0a219547"
                     >Edit class</button
                   >
                   <button hlmBtn variant="link" type="button" [disabled]="saving()" (click)="archive(data.classroom)">
@@ -265,8 +301,10 @@
 }
 
 @if (archiveTargets().length) {
-  <studio-teacher-dialog [title]="archiveSelection() ? archiveSelectedLabel : reopenSelectedLabel"
-    [busy]="saving()" (closed)="cancelArchive()">
+  <studio-teacher-dialog
+    [title]="archiveSelection() ? archiveSelectedLabel : reopenSelectedLabel"
+    [busy]="saving()"
+    (closed)="cancelArchive()">
     @if (archiveError()) {
       <p class="message danger" role="alert">{{ archiveError() }}</p>
     }
@@ -276,7 +314,9 @@
       }
     </ul>
     <div class="button-row dialog-actions">
-      <button hlmBtn variant="outline" type="button" [disabled]="saving()" (click)="cancelArchive()">{{ ui('Cancel') }}</button>
+      <button hlmBtn variant="outline" type="button" [disabled]="saving()" (click)="cancelArchive()">{{
+        ui('Cancel')
+      }}</button>
       <button hlmBtn type="button" [disabled]="saving()" (click)="updateSelectedClasses()">
         {{ archiveSelection() ? archiveSelectedLabel : reopenSelectedLabel }}
       </button>
