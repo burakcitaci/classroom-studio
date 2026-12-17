@@ -4,7 +4,7 @@
 
 - Read the shared [working agreements](../agent-home/steering/working-agreements.md) and any scoped `AGENTS.md` before editing. Check Git status and preserve existing changes. Surface conflicting instructions before changing their scope.
 - Classroom Studio is a local teacher workspace for organizing course material and creating, revising, and exporting assessments. Use Yarn as pinned in `package.json`, Node as pinned in `.node-version`, and the existing Nx project targets. Keep `yarn.lock` consistent and use `yarn install --immutable` for fresh installs and CI.
-- Use the checked-in [Graphify map](graphify-out/GRAPH_REPORT.md) for dependency questions. Check its recorded commit and confirm findings in current source.
+- Before implementing a change, refresh the [Graphify map](graphify-out/GRAPH_REPORT.md) with `graphify update .`, query the affected area, and confirm the findings in source. Refresh it again after implementation so it reflects the final code.
 
 ## Responsibilities and dependencies
 
