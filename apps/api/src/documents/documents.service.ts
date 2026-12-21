@@ -2,6 +2,7 @@ import {
   initialSettings,
   topicTextLimit,
   type Brief,
+  type Job,
   type ClassDocumentSelection,
   type ClassLibrary,
   type ClassTopic,
@@ -29,6 +30,8 @@ interface DocumentWorkspace {
   snapshot(id: string, version: string): Promise<Revision>;
   copyDocumentSource(from: string, sourceId: string, to: string, archived: boolean): Promise<string>;
   initializeWorking(id: string, draft: StudioDocument['draft'], settings: Settings): Promise<void>;
+  adaptationJob(id: string, jobId: string): Promise<Job>;
+  recordAdaptedDocument(id: string, jobId: string, copyId: string): Promise<void>;
 }
 
 interface DocumentClassrooms {
@@ -78,7 +81,8 @@ export class DocumentsService {
   }
 
   async create(input: CreateDocumentInput) {
-    if (input.settings?.sources.length) throw new ApplicationError('invalid', 'Upload sources after creating the document.');
+    if (input.settings?.sources.length)
+      throw new ApplicationError('invalid', 'Upload sources after creating the document.');
     const settings = input.settings ?? initialSettings(input.kind);
     const { context, selection } = input;
     const plannedSettings = context ? await this.classrooms.prefill(settings, context) : settings;
@@ -94,7 +98,8 @@ export class DocumentsService {
         throw new ApplicationError('invalid', 'Choose topics from this class.');
       if (selectedTopics.length) {
         const topicNames = selectedTopics.map((topic) => topic.title).join(', ');
-        if (topicNames.length > topicTextLimit) throw new ApplicationError('invalid', 'Choose fewer topics for this document.');
+        if (topicNames.length > topicTextLimit)
+          throw new ApplicationError('invalid', 'Choose fewer topics for this document.');
         plannedSettings.brief.topics = topicNames;
         plannedSettings.brief.brief =
           settings.brief.brief ||
@@ -138,8 +143,12 @@ export class DocumentsService {
     await this.classrooms.validateContext(context, current.context?.classId === context.classId);
     return this.store.transaction(async () => {
       const locked = await this.store.document(id, true);
-      if (locked.edit !== edit) throw new ApplicationError('conflict', 'This document changed. Reload it before filing.');
-      if ((locked.context?.classId ?? null) === context.classId && (locked.context?.lessonId ?? null) === context.lessonId) {
+      if (locked.edit !== edit)
+        throw new ApplicationError('conflict', 'This document changed. Reload it before filing.');
+      if (
+        (locked.context?.classId ?? null) === context.classId &&
+        (locked.context?.lessonId ?? null) === context.lessonId
+      ) {
         return locked;
       }
       await this.store.moveDocument(id, context);
@@ -151,30 +160,61 @@ export class DocumentsService {
     await this.classrooms.validateContext(context);
     return this.store.transaction(async () => {
       const current = await this.store.document(id, true);
-      if (current.edit !== edit) throw new ApplicationError('conflict', 'This document changed. Reload it before duplicating.');
+      if (current.edit !== edit)
+        throw new ApplicationError('conflict', 'This document changed. Reload it before duplicating.');
       const data = version ? await this.store.snapshot(id, version) : current;
-      const settings: Settings = { ...data.settings, sources: [] };
-      const copy = await this.store.create(settings, context);
-      const sourceIds = new Map<string, string>();
-      const selected = new Map(data.settings.sources.map((source) => [source.id, source.role]));
-      const referenced = new Set(data.draft?.evidence.map((evidence) => evidence.sourceId));
-      for (const source of current.sources) {
-        if (source.status !== 'ready' || (!selected.has(source.id) && !referenced.has(source.id))) continue;
-        const role = selected.get(source.id);
-        const active = Boolean(role && !source.archived);
-        const copied = await this.store.copyDocumentSource(id, source.id, copy.id, !active);
-        sourceIds.set(source.id, copied);
-        if (role && active) settings.sources.push({ id: copied, role });
-      }
-      const draft = data.draft && {
-        ...data.draft,
-        evidence: data.draft.evidence.map((item) => ({
-          ...item,
-          sourceId: sourceIds.get(item.sourceId) ?? item.sourceId,
-        })),
-      };
-      await this.store.initializeWorking(copy.id, draft, settings);
-      return this.store.document(copy.id);
+      return this.copyDocument(current, data, context);
     });
+  }
+
+  async saveAdaptation(id: string, jobId: string, edit: number) {
+    return this.store.transaction(async () => {
+      const current = await this.store.document(id, true);
+      const job = await this.store.adaptationJob(id, jobId);
+      if (job.adaptedDocumentId) return this.store.document(job.adaptedDocumentId);
+      const preview = job.adaptationPreview;
+      if (job.stage !== 'succeeded' || !job.settings.adaptation || !preview) {
+        throw new ApplicationError('invalid', 'Generate a simpler wording preview before saving a copy.');
+      }
+      if (current.edit !== edit || current.edit !== preview.baseEdit) {
+        throw new ApplicationError('conflict', 'The original changed. Generate a new simpler wording preview.');
+      }
+      const context = { classId: current.context?.classId ?? null, lessonId: current.context?.lessonId ?? null };
+      await this.classrooms.validateContext(context, true);
+      const suffix = preview.settings.brief.language === 'de' ? ' – einfacher formuliert' : ' – simpler wording';
+      const draft = { ...preview.draft, title: preview.draft.title.slice(0, 180 - suffix.length) + suffix };
+      const copy = await this.copyDocument(current, { settings: preview.settings, draft }, context);
+      await this.store.recordAdaptedDocument(id, jobId, copy.id);
+      return copy;
+    });
+  }
+
+  private async copyDocument(
+    current: StudioDocument,
+    data: Pick<StudioDocument, 'settings' | 'draft'>,
+    context: DocumentContextInput,
+  ) {
+    const settings: Settings = { ...data.settings, sources: [] };
+    const copy = await this.store.create(settings, context);
+    const sourceIds = new Map<string, string>();
+    const selected = new Map(data.settings.sources.map((source) => [source.id, source.role]));
+    const referenced = new Set(data.draft?.evidence.map((evidence) => evidence.sourceId));
+    for (const source of current.sources) {
+      if (source.status !== 'ready' || (!selected.has(source.id) && !referenced.has(source.id))) continue;
+      const role = selected.get(source.id);
+      const active = Boolean(role && !source.archived);
+      const copied = await this.store.copyDocumentSource(current.id, source.id, copy.id, !active);
+      sourceIds.set(source.id, copied);
+      if (role && active) settings.sources.push({ id: copied, role });
+    }
+    const draft = data.draft && {
+      ...data.draft,
+      evidence: data.draft.evidence.map((item) => ({
+        ...item,
+        sourceId: sourceIds.get(item.sourceId) ?? item.sourceId,
+      })),
+    };
+    await this.store.initializeWorking(copy.id, draft, settings);
+    return this.store.document(copy.id);
   }
 }

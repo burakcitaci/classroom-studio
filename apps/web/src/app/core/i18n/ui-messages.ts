@@ -1,5 +1,11 @@
 // Display labels only. Persisted enum values and teacher content keep their original values.
 const labels: Record<string, string> = {
+  'Simpler wording requires a student draft with questions.': $localize`:@@simplerWordingNeedsDraft:Simpler wording requires a student draft with questions.`,
+  'Generate a simpler wording preview before saving a copy.': $localize`:@@simplerWordingNeedsPreview:Generate a simpler wording preview before saving a copy.`,
+  'The original changed. Generate a new simpler wording preview.': $localize`:@@simplerWordingConflict:The original changed. Generate a new simpler wording preview.`,
+  'Simpler wording did not match the required format. Start a new attempt.': $localize`:@@simplerWordingInvalid:Simpler wording did not match the required format. Start a new attempt.`,
+  'Simpler wording changed the question structure. Start a new attempt.': $localize`:@@simplerWordingStructure:Simpler wording changed the question structure. Start a new attempt.`,
+  'Simpler wording removed instructions. Start a new attempt.': $localize`:@@simplerWordingMissingInstructions:Simpler wording removed instructions. Start a new attempt.`,
   'Document type was not found.': $localize`:@@ui_b363a93f31da:Document type was not found.`,
   'This document type changed. Reload it before saving.': $localize`:@@ui_5ec9f237d877:This document type changed. Reload it before saving.`,
   'A document type with this name already exists.': $localize`:@@ui_93c275d6cd0f:A document type with this name already exists.`,

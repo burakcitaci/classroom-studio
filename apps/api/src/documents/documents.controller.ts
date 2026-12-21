@@ -106,6 +106,11 @@ export class DocumentsController {
     return this.documents.versions(id);
   }
 
+  @Post(':id/adaptations/:job')
+  saveAdaptation(@Param('id') id: string, @Param('job') job: string, @Body() body: unknown) {
+    return this.documents.saveAdaptation(id, check(uuid, job), check(restoreSchema, body).edit);
+  }
+
   @Post(':id/versions')
   commit(@Param('id') id: string, @Body() body: unknown) {
     const { edit, kind, acceptWarnings } = check(commitSchema, body);

@@ -51,6 +51,8 @@ For a Grade 5 geography worksheet on *Wetter und Klima*, use the steps below. En
 
 **History** lets you compare, export, or restore earlier versions. **Generation audit** shows which model ran, which excerpts it received, and any warnings. The interface and document output can each be set to English or German.
 
+To adapt a student worksheet, choose **Simpler wording → Generate simpler wording**. Studio uses the current draft and its language to simplify instructions and questions. Compare the original and revised wording in the preview, and check the unchanged answers and scoring. **Save as separate document** opens a new editable copy in the same class and topic, with its source references preserved. The original and its history stay unchanged. If you edit the original after generating, create a new preview before saving. Completed previews remain available when you reopen the panel. Ollama provides full text simplification; Demo mode demonstrates the workflow with a small set of wording substitutions.
+
 The **Classes**, **Documents**, and **Document types** lists share search, sorting, view options, and page-size controls. Select rows to download one JSON file. In **Classes**, the selection bar also lets you archive or reopen classes together.
 
 ## Run Studio with Ollama

@@ -9,7 +9,10 @@ import type { CloudReview } from './generation.service';
 
 export class GenerationRequests {
   constructor(
-    private readonly jobs: Pick<GenerationJobs, 'list' | 'detail' | 'transaction' | 'document' | 'findRequest' | 'insert'>,
+    private readonly jobs: Pick<
+      GenerationJobs,
+      'list' | 'detail' | 'transaction' | 'document' | 'findRequest' | 'insert'
+    >,
     private readonly generator: Pick<Generator, 'model' | 'listModels' | 'reviewSources' | 'revise'>,
     private readonly cloudReview?: Pick<CloudReview, 'model'>,
   ) {}
@@ -32,12 +35,21 @@ export class GenerationRequests {
         }
         return previous.audit;
       }
-      if (doc.edit !== edit) throw new ApplicationError('conflict', 'The draft changed. Reload the document before generating.');
+      if (doc.edit !== edit)
+        throw new ApplicationError('conflict', 'The draft changed. Reload the document before generating.');
+      if (
+        settings.adaptation &&
+        (!doc.draft?.sections.some((section) => section.questions.length) ||
+          doc.settings.brief.documentType?.audience === 'teacher')
+      ) {
+        throw new ApplicationError('invalid', 'Simpler wording requires a student draft with questions.');
+      }
       const existing = settings.questionId
         ? doc.draft?.sections.flatMap((section) => section.questions).find((item) => item.id === settings.questionId)
         : undefined;
-      if (settings.questionId && !existing) throw new ApplicationError('invalid', 'That question is no longer in this draft.');
-      const selected = selectSources(doc.sources, settings.sources);
+      if (settings.questionId && !existing)
+        throw new ApplicationError('invalid', 'That question is no longer in this draft.');
+      const selected = settings.adaptation ? [] : selectSources(doc.sources, settings.sources);
       if (settings.generationModel && !this.generator.listModels) {
         throw new ApplicationError('invalid', 'Enable Ollama mode before selecting a model.');
       }
@@ -66,7 +78,9 @@ export class GenerationRequests {
           ? { passes: [], geminiModel: settings.review.gemini ? this.cloudReview?.model() : undefined }
           : undefined,
       };
-      await this.jobs.insert(id, key, edit, { settings, existing }, audit);
+      const adaptationOriginal =
+        settings.adaptation && doc.draft ? { draft: doc.draft, settings: doc.settings } : undefined;
+      await this.jobs.insert(id, key, edit, { settings, existing, adaptationOriginal }, audit);
       return audit;
     });
   }

@@ -17,6 +17,56 @@ import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 
+test('Ollama simpler wording requests only wording and excludes private notes and raw evidence', async (t) => {
+  const settings = { ...initialSettings('Worksheet'), adaptation: 'simpler-wording' };
+  const original = {
+    instructions: 'Utilize the map.',
+    teacherNotes: 'PRIVATE_NOTES',
+    evidence: [{ text: 'RAW_SOURCE' }],
+    sections: [
+      {
+        id: randomUUID(),
+        title: 'Maps',
+        instructions: '',
+        questions: [
+          {
+            id: randomUUID(),
+            prompt: 'Provide an explanation of a contour line.',
+            answer: 'Equal elevation.',
+            rubric: 'Two points.',
+          },
+        ],
+      },
+    ],
+  };
+  const response = {
+    instructions: 'Use the map.',
+    sections: [
+      {
+        id: original.sections[0].id,
+        instructions: '',
+        questions: [{ id: original.sections[0].questions[0].id, prompt: 'Explain a contour line.' }],
+      },
+    ],
+  };
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(String(url), 'http://127.0.0.1:11434/api/chat');
+    const body = JSON.parse(options.body);
+    assert.doesNotMatch(JSON.stringify(body), /PRIVATE_NOTES|RAW_SOURCE/);
+    assert.match(body.messages[0].content, /Do not add hints/);
+    assert.match(body.messages[1].content, /Equal elevation/);
+    assert.equal(body.options.num_predict, 7000);
+    return Response.json({ message: { content: JSON.stringify(response) } });
+  });
+  const result = await new OllamaGenerator('http://127.0.0.1:11434', 'test-model').generate({
+    settings,
+    adaptationOriginal: original,
+    evidence: [],
+    format: [],
+  });
+  assert.deepEqual(result.output, response);
+});
+
 const transportOutput = {
   title: 'Geography',
   instructions: 'Answer the question.',
@@ -42,7 +92,9 @@ const transportOutput = {
 
 test('connecting Gemini checks model access and keeps the key out of the response', async (t) => {
   const config = new StudioConfig({ STUDIO_PROVIDER: 'ollama' });
-  const controller = new StudioController(new StudioModels(config.provider, { model: 'local-drafter' }, new ConfiguredGemini(config)));
+  const controller = new StudioController(
+    new StudioModels(config.provider, { model: 'local-drafter' }, new ConfiguredGemini(config)),
+  );
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-test');
     assert.equal(options.redirect, 'error');
@@ -145,11 +197,11 @@ test('local review applies a valid revision and skips review when there is no ev
   const context = {
     settings,
     format: [],
-    evidence: [
-      { id: randomUUID(), sourceId: randomUUID(), ordinal: 0, name: 'Notes', text: 'North.', use: 'notes' },
-    ],
+    evidence: [{ id: randomUUID(), sourceId: randomUUID(), ordinal: 0, name: 'Notes', text: 'North.', use: 'notes' }],
   };
-  const findings = [{ question: 1, issue: 'The answer is too brief.', suggestion: 'Identify the direction explicitly.' }];
+  const findings = [
+    { question: 1, issue: 'The answer is too brief.', suggestion: 'Identify the direction explicitly.' },
+  ];
   const revised = structuredClone(transportOutput);
   revised.sections[0].questions[0].answer = 'North is a cardinal direction.';
   const generator = {

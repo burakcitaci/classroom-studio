@@ -1,5 +1,6 @@
 import type { GenerationContext, Generator } from '../generation-provider';
 import type { ModelAssessment, ModelQuestion } from './assessment-output-schema';
+import { demoWording } from './simpler-wording';
 
 const ecosystem = {
   en: [
@@ -116,7 +117,12 @@ const localization = {
 export class DemoGenerator implements Generator {
   readonly model = 'Classroom templates (demo)';
 
-  async generate({ settings, evidence, existing }: GenerationContext) {
+  async generate({ settings, evidence, existing, adaptationOriginal }: GenerationContext) {
+    if (adaptationOriginal)
+      return {
+        output: demoWording(adaptationOriginal),
+        warnings: ['Demo mode uses a small set of wording substitutions. Use Ollama for full text simplification.'],
+      };
     const { brief } = settings;
     const language = brief.language;
     const labels = localization[language];

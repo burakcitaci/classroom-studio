@@ -36,7 +36,8 @@ interface ContextRow {
   lesson_title: string | null;
 }
 const documentFields = 'd.*, c.title AS class_title, l.title AS lesson_title';
-const documentFrom = 'FROM documents d LEFT JOIN classrooms c ON c.id = d.class_id LEFT JOIN lessons l ON l.id = d.lesson_id';
+const documentFrom =
+  'FROM documents d LEFT JOIN classrooms c ON c.id = d.class_id LEFT JOIN lessons l ON l.id = d.lesson_id';
 const documentQuery = 'SELECT ' + documentFields + ' ' + documentFrom;
 const contextView = (row: ContextRow) =>
   row.class_id && row.class_title
@@ -151,7 +152,8 @@ export class PostgresDocuments {
         `SELECT id, stage, created, audit->>'model' AS model,
         audit->>'error' AS error, audit->>'versionId' AS "versionId", audit->'settings'->>'questionId' AS "questionId",
         audit->>'reviewStep' AS "reviewStep", audit->'settings'->>'review' AS review,
-        audit->'settings'->>'rag' AS rag, (audit->>'preview' IS NOT NULL) AS "hasPreview"
+        audit->'settings'->>'adaptation' AS adaptation,
+        audit->'settings'->>'rag' AS rag, (audit->>'preview' IS NOT NULL OR audit->>'adaptationPreview' IS NOT NULL) AS "hasPreview"
         FROM jobs WHERE doc_id = $1 ORDER BY created DESC, position DESC`,
         id,
       ),
@@ -163,12 +165,17 @@ export class PostgresDocuments {
         error: source.error ?? undefined,
         retryable: Boolean(source.retryable),
       })),
-      jobs: rows.map(({ rag, questionId, review, reviewStep, error, versionId, ...job }) => ({
+      jobs: rows.map(({ rag, questionId, adaptation, review, reviewStep, error, versionId, ...job }) => ({
         ...job,
         reviewStep: reviewStep ?? undefined,
         error: error ?? undefined,
         versionId: versionId ?? undefined,
-        settings: { rag, questionId: questionId ?? undefined, review: review ? decode(review) : undefined },
+        settings: {
+          rag,
+          questionId: questionId ?? undefined,
+          adaptation: adaptation ?? undefined,
+          review: review ? decode(review) : undefined,
+        },
       })),
     };
   }
@@ -201,6 +208,26 @@ export class PostgresDocuments {
         materialId: source.material_id ?? undefined,
       })),
     };
+  }
+
+  async adaptationJob(id: string, jobId: string): Promise<Job> {
+    if (!uuid.safeParse(jobId).success) throw new ApplicationError('missing', 'Generation attempt was not found.');
+    const row = await this.db.one<{ audit: string }>(
+      'SELECT audit FROM jobs WHERE doc_id = $1 AND id = $2 FOR UPDATE',
+      id,
+      jobId,
+    );
+    if (!row) throw new ApplicationError('missing', 'Generation attempt was not found.');
+    return decode(row.audit);
+  }
+
+  async recordAdaptedDocument(id: string, jobId: string, copyId: string) {
+    await this.db.run(
+      "UPDATE jobs SET audit = jsonb_set(audit::jsonb, '{adaptedDocumentId}', to_jsonb($1::text))::json WHERE doc_id = $2 AND id = $3",
+      copyId,
+      id,
+      jobId,
+    );
   }
 
   async moveDocument(id: string, context: DocumentContextInput) {

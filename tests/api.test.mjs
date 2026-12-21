@@ -59,6 +59,132 @@ after(async () => {
   if (folder) await rm(folder, { recursive: true, force: true });
 });
 
+test('simpler wording previews preserve the original and save one separate copy with sources', async () => {
+  const classroom = await client.json('/classes', {
+    method: 'POST',
+    body: { title: 'Simpler wording class', subject: 'Geography', grade: '5' },
+  });
+  let original = await client.json('/documents', {
+    method: 'POST',
+    body: { kind: 'Worksheet', context: { classId: classroom.id, lessonId: null } },
+  });
+  const path = '/documents/' + original.id;
+  const note = await client.json(path + '/notes', {
+    method: 'POST',
+    body: { name: 'Weather notes', text: 'Weather describes conditions over a short time.' },
+  });
+  await client.sourcesReady(original.id, [note]);
+  original = await client.update(original, {
+    settings: {
+      ...original.settings,
+      brief: { ...original.settings.brief, brief: 'Create a worksheet about weather.' },
+      sources: [{ id: note.id, role: 'content' }],
+    },
+  });
+  const baseline = await client.attempt(original, original.settings);
+  assert.equal((await client.terminal(original.id, baseline)).stage, 'succeeded');
+  original = await client.doc(original.id);
+  const evidence = original.draft.evidence[0];
+  assert.ok(evidence);
+  const draft = {
+    title: 'Weather worksheet',
+    instructions: 'Utilize the notes in order to answer.',
+    teacherNotes: 'Keep private',
+    warnings: [],
+    evidence: [evidence],
+    sections: [
+      {
+        id: randomUUID(),
+        title: 'Weather',
+        instructions: 'Utilize complete sentences.',
+        questions: [
+          {
+            id: randomUUID(),
+            prompt: 'Provide an explanation of weather.',
+            points: 2,
+            lines: 3,
+            answer: 'Conditions over a short time.',
+            rubric: 'Two points for short-term conditions.',
+            citations: [evidence.id],
+          },
+        ],
+      },
+    ],
+  };
+  const doc = await client.update(original, {
+    draft,
+    settings: { ...original.settings, sources: [{ id: note.id, role: 'content' }] },
+  });
+  const settings = { ...doc.settings, adaptation: 'simpler-wording' };
+  const key = randomUUID();
+  const job = await client.attempt(doc, settings, key);
+  assert.equal((await client.attempt(doc, settings, key)).id, job.id);
+  const completed = await client.terminal(doc.id, job);
+  assert.equal(completed.stage, 'succeeded', completed.error);
+  assert.equal(completed.adaptationPreview.draft.sections[0].questions[0].prompt, 'Explain weather.');
+  assert.deepEqual(completed.adaptationPreview.original, draft);
+  assert.deepEqual(await client.doc(doc.id), doc);
+  assert.equal((await client.json(path + '/versions')).length, 1);
+  const summary = (await client.json(path + '/activity')).jobs.find((item) => item.id === job.id);
+  assert.equal(summary.hasPreview, true);
+  assert.equal(summary.settings.adaptation, 'simpler-wording');
+  const save = () => client.json(path + '/adaptations/' + job.id, { method: 'POST', body: { edit: doc.edit } });
+  const [copy, repeated] = await Promise.all([save(), save()]);
+  assert.equal(copy.id, repeated.id);
+  assert.notEqual(copy.id, doc.id);
+  assert.equal(copy.ready, false);
+  assert.equal(copy.context.classId, classroom.id);
+  assert.equal(copy.draft.title, 'Weather worksheet – simpler wording');
+  assert.deepEqual(copy.draft.sections[0].questions[0], {
+    ...draft.sections[0].questions[0],
+    prompt: 'Explain weather.',
+  });
+  assert.equal(copy.draft.teacherNotes, draft.teacherNotes);
+  assert.notEqual(copy.sources[0].id, note.id);
+  assert.equal(copy.draft.evidence[0].sourceId, copy.sources[0].id);
+  assert.equal(copy.settings.sources[0].id, copy.sources[0].id);
+  assert.deepEqual(await client.doc(doc.id), doc);
+  assert.equal((await save()).id, copy.id);
+  const other = await client.create();
+  assert.equal(
+    (
+      await client.send('/documents/' + other.id + '/adaptations/' + job.id, {
+        method: 'POST',
+        body: { edit: other.edit },
+      })
+    ).status,
+    404,
+  );
+
+  const next = await client.attempt(doc, settings);
+  await client.terminal(doc.id, next);
+  const changed = await client.update(doc, { draft: { ...draft, title: 'Teacher edited original' } });
+  assert.equal(
+    (await client.send(path + '/adaptations/' + next.id, { method: 'POST', body: { edit: changed.edit } })).status,
+    409,
+  );
+  assert.equal(
+    (
+      await client.send(path + '/jobs', {
+        method: 'POST',
+        key: randomUUID(),
+        body: { edit: changed.edit, settings: { ...settings, questionId: draft.sections[0].questions[0].id } },
+      })
+    ).status,
+    400,
+  );
+  assert.equal(
+    (
+      await client.send('/documents/' + other.id + '/jobs', {
+        method: 'POST',
+        key: randomUUID(),
+        body: { edit: other.edit, settings: { ...other.settings, adaptation: 'simpler-wording' } },
+      })
+    ).status,
+    400,
+  );
+});
+
 test('startup reports an occupied API port and exits without leaving its database pool open', async () => {
   const duplicate = spawn(process.execPath, ['dist/api/apps/api/src/main.js'], {
     env: {

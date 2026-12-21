@@ -44,6 +44,18 @@
         </div>
       </details>
       @if (vm.draft) {
+        @if (vm.settings.brief.documentType?.audience !== 'teacher') {
+          <button
+            hlmBtn
+            variant="outline"
+            type="button"
+            aria-haspopup="dialog"
+            [disabled]="vm.busy || vm.planEditing"
+            (click)="showSimplerWording = true"
+            i18n="@@simplerWordingTitle"
+            >Simpler wording</button
+          >
+        }
         <button hlmBtn variant="outline" type="button" aria-haspopup="dialog" (click)="vm.toggleExports()"
           ><studio-icon name="download" />{{ ui('Export') }}</button
         >
@@ -69,6 +81,9 @@
 
   @if (showDuplicate) {
     <studio-document-filing [context]="doc.context" [duplicate]="true" (closed)="showDuplicate = false" />
+  }
+  @if (showSimplerWording) {
+    <studio-simpler-wording (closed)="showSimplerWording = false" />
   }
   @if (showFiling) {
     <studio-document-filing [context]="doc.context" (closed)="showFiling = false" />
@@ -171,8 +186,6 @@
     </div>
   }
   @if (vm.tab === 'audit') {
-    <hlm-sheet [title]="copy.why" (closed)="vm.selectTab('editor')"
-      ><studio-generation-audit
-    /></hlm-sheet>
+    <hlm-sheet [title]="copy.why" (closed)="vm.selectTab('editor')"><studio-generation-audit /></hlm-sheet>
   }
 }

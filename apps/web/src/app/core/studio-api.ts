@@ -2,6 +2,7 @@ import { ui } from './i18n/ui-messages';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import type { StudioDocument } from '../../../../../libs/contracts/src';
 
 export class ApiError extends Error {
   constructor(
@@ -21,6 +22,13 @@ interface RequestOptions {
 @Injectable({ providedIn: 'root' })
 export class StudioApi {
   private readonly http = inject(HttpClient);
+
+  saveAdaptation(documentId: string, jobId: string, edit: number) {
+    return this.request<StudioDocument>('/documents/' + documentId + '/adaptations/' + jobId, {
+      method: 'POST',
+      body: { edit },
+    });
+  }
 
   printHtml(path: string): Promise<string> {
     return firstValueFrom(this.http.get('/api' + path, { responseType: 'text' }));

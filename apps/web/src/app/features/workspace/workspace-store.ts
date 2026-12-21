@@ -243,9 +243,11 @@ export class WorkspaceStore implements OnDestroy {
       });
     } else if (completed?.stage === 'succeeded') {
       this.notifications.success(
-        completed.settings.questionId
-          ? $localize`:@@replacementReady:Your replacement question is ready to review.`
-          : ui('Your draft is ready to review.'),
+        completed.settings.adaptation
+          ? $localize`:@@simplerWordingReady:Your simpler wording preview is ready.`
+          : completed.settings.questionId
+            ? $localize`:@@replacementReady:Your replacement question is ready to review.`
+            : ui('Your draft is ready to review.'),
         {
           id: 'generation-progress',
           action: { label: ui('Open editor'), onClick: () => this.selectTab('editor') },
@@ -640,6 +642,27 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
+  async saveAdaptation(job: Job): Promise<boolean> {
+    const id = this.doc?.id;
+    if (!id || this.busy) return false;
+    this.busy = true;
+    this.error = '';
+    this.publish();
+    try {
+      if (!(await this.flush()) || this.doc?.id !== id) return false;
+      const copy = await this.api.saveAdaptation(id, job.id, this.doc.edit);
+      if (this.doc?.id === id) await this.open(copy.id, 'editor', true);
+      this.notice = $localize`:@@simplerWordingSaved:Adapted worksheet saved as a separate document.`;
+      return true;
+    } catch (error) {
+      this.fail(error);
+      return false;
+    } finally {
+      this.busy = false;
+      this.publish();
+    }
+  }
+
   async editPlan() {
     if (!this.doc || this.busy || this.planEditing) return;
     const id = this.doc.id;
@@ -655,8 +678,8 @@ export class WorkspaceStore implements OnDestroy {
     this.planOriginal = null;
     this.dirty = Boolean(
       this.doc &&
-      (JSON.stringify(this.settings) !== JSON.stringify(this.doc.settings) ||
-        JSON.stringify(this.draft) !== JSON.stringify(this.doc.draft)),
+        (JSON.stringify(this.settings) !== JSON.stringify(this.doc.settings) ||
+          JSON.stringify(this.draft) !== JSON.stringify(this.doc.draft)),
     );
     if (this.dirty) this.change();
     else {
@@ -1004,18 +1027,18 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
-  async generate(question?: Question) {
+  async generate(question?: Question, adaptation = false) {
     if (!this.doc || this.active || this.busy || !this.provider) return;
-    if (!question && this.reviewBlocked) return;
+    if (!question && !adaptation && this.reviewBlocked) return;
     const review =
-      !question && this.provider === 'ollama' && this.reviewMode() !== 'standard'
+      !question && !adaptation && this.provider === 'ollama' && this.reviewMode() !== 'standard'
         ? { localModel: this.reviewerModel, gemini: this.reviewMode() === 'gemini' }
         : undefined;
     if (this.provider === 'ollama' && !this.generationModel) {
       this.fail($localize`:@@ui_b60ace3c7fbc:Choose an Ollama model before generating.`);
       return;
     }
-    if (!this.settings.brief.brief.trim()) {
+    if (!adaptation && !this.settings.brief.brief.trim()) {
       this.fail($localize`:@@ui_01d9c7043ed3:Write a short brief first.`);
       return;
     }
@@ -1030,10 +1053,11 @@ export class WorkspaceStore implements OnDestroy {
         ...saved,
         ...(this.provider === 'ollama' ? { generationModel } : {}),
         ...(question ? { questionId: question.id } : {}),
+        ...(adaptation ? { adaptation: 'simpler-wording' as const } : {}),
         ...(review ? { review } : {}),
       };
       const payload = { settings, edit: this.doc.edit };
-      const signature = JSON.stringify(settings);
+      const signature = JSON.stringify(adaptation ? payload : settings);
       const sessionKey = 'studio-attempt-' + id;
       const pending = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null') as {
         signature: string;
@@ -1053,9 +1077,11 @@ export class WorkspaceStore implements OnDestroy {
           this.trackedJob = { id: job.id };
           this.jobs = [summarizeJob(job), ...this.jobs];
         }
-        this.currentNotice = question
-          ? $localize`:@@ui_aac93893377e:Question regeneration queued. Review the result before replacing.`
-          : $localize`:@@ui_9c31fd23e911:Generation queued. You can keep working while it runs.`;
+        this.currentNotice = adaptation
+          ? $localize`:@@simplerWordingQueued:Simpler wording queued. Review the preview before saving a copy.`
+          : question
+            ? $localize`:@@ui_aac93893377e:Question regeneration queued. Review the result before replacing.`
+            : $localize`:@@ui_9c31fd23e911:Generation queued. You can keep working while it runs.`;
       } catch (error) {
         if (error instanceof ApiError && error.status < 500) sessionStorage.removeItem(sessionKey);
         throw error;
@@ -1069,6 +1095,10 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   retryGeneration() {
+    if (this.recent?.settings.adaptation) {
+      void this.generate(undefined, true);
+      return;
+    }
     const review = this.recent?.settings.review;
     if (review) {
       this.preferredReviewer.set(review.localModel);

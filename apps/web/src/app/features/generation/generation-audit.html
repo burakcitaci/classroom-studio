@@ -11,13 +11,19 @@
       <button class="audit-summary" (click)="toggleAudit(summary)" [attr.aria-expanded]="currentAudit() === summary.id">
         <span class="doc-icon"><studio-icon [name]="summary.stage === 'failed' ? 'warning' : 'spark'" /></span>
         <span class="flex-1"
-          ><strong>{{ summary.settings.questionId ? ui('Question regeneration') : ui('Draft generation') }}</strong
+          ><strong>
+            @if (summary.settings.adaptation) {
+              <ng-container i18n="@@simplerWordingTitle">Simpler wording</ng-container>
+            } @else {
+              {{ summary.settings.questionId ? ui('Question regeneration') : ui('Draft generation') }}
+            }</strong
           ><small>{{ time(summary.created) }} · {{ ui(summary.settings.rag) }} · {{ summary.model }}</small></span
         >
         <span
           hlmBadge
           [variant]="summary.stage === 'succeeded' ? 'success' : summary.stage === 'failed' ? 'destructive' : 'neutral'"
-          >{{ ui(summary.stage) }}</span><studio-icon name="down" />
+          >{{ ui(summary.stage) }}</span
+        ><studio-icon name="down" />
       </button>
       @if (currentAudit() === summary.id) {
         @if (detail(); as job) {

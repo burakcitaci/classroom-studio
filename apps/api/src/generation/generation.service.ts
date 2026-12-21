@@ -9,6 +9,7 @@ import type { VectorIndex } from '../sources/retrieval';
 import type { ModelAssessment } from './assessment/assessment-output-schema';
 import type { ReviewResponse } from './generation-review';
 import type { GenerationJob, GenerationJobs, JobClaim } from './generation-jobs';
+import { simplifyWording } from './assessment/simpler-wording';
 
 export interface CloudReview {
   model(): string | undefined;
@@ -96,6 +97,7 @@ export class GenerationService {
   }
 
   private async process(row: GenerationJob, audit: Job) {
+    if (row.input.settings.adaptation) return this.processAdaptation(row, audit);
     const input = row.input;
     const { existing } = input;
     const settings = { ...input.settings, brief: briefLimits(input.settings.brief) };
@@ -172,7 +174,7 @@ export class GenerationService {
       if (existing) {
         audit.preview = draft.sections[0].questions[0];
       } else {
-        const { questionId: _questionId, review: _review, ...snapshotSettings } = settings;
+        const { questionId: _questionId, review: _review, adaptation: _adaptation, ...snapshotSettings } = settings;
         const revision = await this.jobs.saveRevision(row, draft, snapshotSettings);
         audit.versionId = revision.id;
         if (!revision.updated) audit.warnings.push('Teacher edits were kept. Open the generated version in History.');
@@ -186,12 +188,37 @@ export class GenerationService {
 
   private async fail(row: GenerationJob, audit: Job, error: string) {
     const duration = Date.now() - Date.parse(row.started ?? row.created);
-    const failed: Job = {
-      ...audit,
-      stage: 'failed',
-      duration,
-      error,
-    };
+    const failed: Job = { ...audit, stage: 'failed', duration, error };
     if (await this.jobs.recordFailure(row, failed)) this.observer.outcome('failed', duration);
+  }
+
+  private async processAdaptation(row: GenerationJob, audit: Job) {
+    const original = row.input.adaptationOriginal;
+    if (
+      !original ||
+      audit.promptVersion !== PROMPT_VERSION ||
+      audit.model !== (row.input.settings.generationModel ?? this.generator.model)
+    ) {
+      throw new ProviderError('Generation settings changed after this request was queued. Start a new attempt.');
+    }
+    audit.stage = 'generating';
+    await this.jobs.write(row.id, audit);
+    if (this.demoDelay) await new Promise((resolve) => setTimeout(resolve, this.demoDelay));
+    const response = await this.generator.generate({
+      settings: { ...row.input.settings, brief: original.settings.brief },
+      adaptationOriginal: original.draft,
+      evidence: [],
+      format: [],
+    });
+    addUsage(audit, response.usage);
+    audit.stage = 'validating';
+    await this.jobs.write(row.id, audit);
+    const draft = simplifyWording(original.draft, response.output);
+    audit.warnings = response.warnings ?? [];
+    audit.adaptationPreview = { original: original.draft, draft, settings: original.settings, baseEdit: row.baseEdit };
+    audit.stage = 'succeeded';
+    audit.duration = Date.now() - Date.parse(row.started ?? row.created);
+    await this.jobs.write(row.id, audit);
+    this.observer.outcome('succeeded', audit.duration);
   }
 }

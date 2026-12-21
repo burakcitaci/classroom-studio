@@ -31,10 +31,14 @@ export type Settings = z.infer<typeof settingsSchema>;
 export const generationSchema = settingsSchema
   .extend({
     questionId: uuid.optional(),
+    adaptation: z.literal('simpler-wording').optional(),
     review: z.strictObject({ localModel: text(240), gemini: z.boolean() }).optional(),
   })
   .refine((value) => !value.review || !value.questionId, { message: 'Review is available for full drafts.' })
-  .refine((value) => value.brief.brief.length > 0, { message: 'Write a short brief first.' });
+  .refine((value) => !value.adaptation || (!value.questionId && !value.review), {
+    message: 'Simpler wording is a separate document preview.',
+  })
+  .refine((value) => value.adaptation || value.brief.brief.length > 0, { message: 'Write a short brief first.' });
 export type Generation = z.infer<typeof generationSchema>;
 
 export const evidenceSchema = z.strictObject({
@@ -164,14 +168,14 @@ export interface Job {
   usage?: { input?: number; output?: number };
   versionId?: string;
   preview?: Question;
+  adaptationPreview?: { original: Assessment; draft: Assessment; settings: Settings; baseEdit: number };
+  adaptedDocumentId?: string;
   review?: GenerationReview;
   reviewStep?: ReviewStep;
 }
-export interface JobSummary extends Pick<
-  Job,
-  'id' | 'stage' | 'created' | 'model' | 'error' | 'versionId' | 'reviewStep'
-> {
-  settings: Pick<Generation, 'questionId' | 'rag' | 'review'>;
+export interface JobSummary
+  extends Pick<Job, 'id' | 'stage' | 'created' | 'model' | 'error' | 'versionId' | 'reviewStep'> {
+  settings: Pick<Generation, 'questionId' | 'rag' | 'review' | 'adaptation'>;
   hasPreview: boolean;
 }
 
@@ -184,8 +188,13 @@ export function summarizeJob(job: Job): JobSummary {
     error: job.error,
     versionId: job.versionId,
     reviewStep: job.reviewStep,
-    settings: { questionId: job.settings.questionId, rag: job.settings.rag, review: job.settings.review },
-    hasPreview: Boolean(job.preview),
+    settings: {
+      questionId: job.settings.questionId,
+      rag: job.settings.rag,
+      review: job.settings.review,
+      adaptation: job.settings.adaptation,
+    },
+    hasPreview: Boolean(job.preview || job.adaptationPreview),
   };
 }
 

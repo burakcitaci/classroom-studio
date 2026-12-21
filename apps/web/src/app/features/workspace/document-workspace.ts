@@ -10,6 +10,7 @@ import { totalPoints } from '../../../../../../libs/contracts/src';
 import { DocumentFiling } from '../classrooms/document-filing';
 import { AssessmentBrief } from '../assessment/assessment-brief';
 import { AssessmentEditor } from '../assessment/assessment-editor';
+import { SimplerWording } from '../assessment/simpler-wording';
 import { GenerationAudit } from '../generation/generation-audit';
 import { VersionComparison } from '../versions/version-comparison';
 import { VersionHistory } from '../versions/version-history';
@@ -22,6 +23,7 @@ import { workspaceTabs } from './workspace-tabs';
     Icon,
     AssessmentBrief,
     AssessmentEditor,
+    SimplerWording,
     VersionHistory,
     VersionComparison,
     GenerationAudit,
@@ -63,4 +65,5 @@ export class DocumentWorkspace {
   protected readonly points = totalPoints;
   protected showFiling = false;
   protected showDuplicate = false;
+  protected showSimplerWording = false;
 }

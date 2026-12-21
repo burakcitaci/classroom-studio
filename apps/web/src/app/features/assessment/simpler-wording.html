@@ -1,0 +1,114 @@
+<hlm-sheet title="Simpler wording" i18n-title="@@simplerWordingTitle" [busy]="vm.busy" (closed)="closed.emit()">
+  <p class="muted mb-4" i18n="@@simplerWordingHelp"
+    >Simplify instructions and questions. Review the meaning before saving a separate document. Answers, scoring and the
+    original worksheet are kept.</p
+  >
+  @if (vm.provider === 'demo') {
+    <p class="muted mb-4" i18n="@@simplerWordingDemo"
+      >Demo mode makes a few wording substitutions. Use Ollama for full text simplification.</p
+    >
+  }
+  <button
+    hlmBtn
+    variant="outline"
+    type="button"
+    [disabled]="vm.busy || !!vm.active || !vm.provider || vm.planEditing"
+    (click)="vm.generate(undefined, true)"
+    i18n="@@simplerWordingGenerate"
+    >Generate simpler wording</button
+  >
+  @if (latest; as job) {
+    @if (job.stage === 'failed') {
+      <p role="alert" class="mt-4" i18n="@@simplerWordingFailed"
+        >Simpler wording failed. Generate a new preview to try again. Details are available in Generation audit.</p
+      >
+    } @else if (job.stage !== 'succeeded') {
+      <p role="status" class="mt-4" i18n="@@simplerWordingProgress"
+        >Preparing simpler wording. You can close this panel and return later.</p
+      >
+    }
+  }
+  @if (loading()) {
+    <p role="status" class="mt-4" i18n="@@simplerWordingLoading">Loading preview…</p>
+  }
+  @if (error()) {
+    <p role="alert" class="mt-4">{{ error() }}</p>
+    <button hlmBtn variant="link" (click)="loadPreview()" i18n="@@simplerWordingReload">Reload preview</button>
+  }
+  @if (preview(); as job) {
+    @if (job.adaptationPreview; as adaptation) {
+      <div class="mt-6 space-y-4">
+        <h2>{{ adaptation.original.title }}</h2>
+        <p class="muted" i18n="@@simplerWordingCheck"
+          >Check that each question still asks the same thing and that the answer and scoring remain appropriate.</p
+        >
+        @if (stale && !job.adaptedDocumentId) {
+          <p role="status" i18n="@@simplerWordingStale"
+            >The original has changed. Generate a new preview before saving.</p
+          >
+        }
+        <section hlmCard class="p-4">
+          <h3 i18n="@@simplerWordingInstructions">Worksheet instructions</h3>
+          <div class="grid gap-4 sm:grid-cols-2 mt-3">
+            <div
+              ><h4 i18n="@@simplerWordingOriginal">Original</h4
+              ><p class="whitespace-pre-wrap">{{ adaptation.original.instructions }}</p></div
+            >
+            <div
+              ><h4 i18n="@@simplerWordingAdapted">Simpler wording</h4
+              ><p class="whitespace-pre-wrap">{{ adaptation.draft.instructions }}</p></div
+            >
+          </div>
+        </section>
+        @for (section of adaptation.original.sections; track section.id; let s = $index) {
+          <section hlmCard class="p-4 space-y-4">
+            <h3>{{ section.title }}</h3>
+            @if (section.instructions || adaptation.draft.sections[s].instructions) {
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div
+                  ><h4 i18n="@@simplerWordingOriginal">Original</h4
+                  ><p class="whitespace-pre-wrap">{{ section.instructions }}</p></div
+                >
+                <div
+                  ><h4 i18n="@@simplerWordingAdapted">Simpler wording</h4
+                  ><p class="whitespace-pre-wrap">{{ adaptation.draft.sections[s].instructions }}</p></div
+                >
+              </div>
+            }
+            @for (question of section.questions; track question.id; let q = $index) {
+              <div class="border-t pt-4 space-y-3">
+                <div class="grid gap-4 sm:grid-cols-2">
+                  <div
+                    ><h4 i18n="@@simplerWordingOriginal">Original</h4
+                    ><p class="whitespace-pre-wrap">{{ question.prompt }}</p></div
+                  >
+                  <div
+                    ><h4 i18n="@@simplerWordingAdapted">Simpler wording</h4
+                    ><p class="whitespace-pre-wrap">{{ adaptation.draft.sections[s].questions[q].prompt }}</p></div
+                  >
+                </div>
+                <details>
+                  <summary i18n="@@simplerWordingScoring">Answer and scoring (unchanged)</summary>
+                  <p class="whitespace-pre-wrap mt-2">{{ question.answer }}</p>
+                  <p class="whitespace-pre-wrap">{{ question.rubric }}</p>
+                  <p i18n="@@simplerWordingPoints">Points: {{ question.points }}</p>
+                </details>
+              </div>
+            }
+          </section>
+        }
+        <button
+          hlmBtn
+          type="button"
+          [disabled]="vm.busy || !!vm.active || (stale && !job.adaptedDocumentId)"
+          (click)="save()">
+          @if (job.adaptedDocumentId) {
+            <ng-container i18n="@@simplerWordingOpen">Open saved copy</ng-container>
+          } @else {
+            <ng-container i18n="@@simplerWordingSave">Save as separate document</ng-container>
+          }
+        </button>
+      </div>
+    }
+  }
+</hlm-sheet>

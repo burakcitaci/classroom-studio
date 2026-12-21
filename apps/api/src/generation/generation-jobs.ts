@@ -11,6 +11,7 @@ import type { GenerationSourceReader } from './generation-sources';
 export interface GenerationInput {
   settings: Generation;
   existing?: Question;
+  adaptationOriginal?: { draft: Assessment; settings: Settings };
 }
 
 export interface GenerationJob {

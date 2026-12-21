@@ -11,6 +11,59 @@ import {
 import { generationParameters } from '../dist/api/apps/api/src/generation/generation-defaults.js';
 import { abiturTaskSlots } from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
+import { simplifyWording } from '../dist/api/apps/api/src/generation/assessment/simpler-wording.js';
+
+test('simpler wording preserves answers, scoring, evidence and question identity', () => {
+  const original = {
+    title: 'Weather',
+    instructions: 'Provide a response.',
+    teacherNotes: 'Private notes',
+    warnings: [],
+    evidence: [],
+    sections: [
+      {
+        id: randomUUID(),
+        title: 'Climate',
+        instructions: '',
+        questions: [
+          {
+            id: randomUUID(),
+            prompt: 'Describe the difference between weather and climate.',
+            answer: 'Weather is short term; climate is long term.',
+            rubric: 'Both time scales.',
+            points: 2,
+            lines: 3,
+            citations: [],
+          },
+        ],
+      },
+    ],
+  };
+  const wording = {
+    instructions: 'Answer the questions.',
+    sections: [
+      {
+        id: original.sections[0].id,
+        instructions: '',
+        questions: [{ id: original.sections[0].questions[0].id, prompt: 'How do weather and climate differ?' }],
+      },
+    ],
+  };
+  const adapted = simplifyWording(original, wording);
+  assert.equal(original.instructions, 'Provide a response.');
+  assert.deepEqual(adapted.sections[0].questions[0], {
+    ...original.sections[0].questions[0],
+    prompt: 'How do weather and climate differ?',
+  });
+  assert.equal(adapted.teacherNotes, original.teacherNotes);
+  assert.throws(() => simplifyWording(original, { ...wording, sections: [] }), /wording/i);
+  const wrongQuestion = structuredClone(wording);
+  wrongQuestion.sections[0].questions[0].id = randomUUID();
+  assert.throws(() => simplifyWording(original, wrongQuestion), /wording/i);
+  const injectedAnswer = structuredClone(wording);
+  injectedAnswer.sections[0].questions[0].answer = 'Changed answer';
+  assert.throws(() => simplifyWording(original, injectedAnswer), /wording/i);
+});
 
 function context() {
   const settings = initialSettings('Custom');
