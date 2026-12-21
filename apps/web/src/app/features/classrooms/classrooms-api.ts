@@ -1,6 +1,8 @@
 import { Injectable, effect, inject, resource, type Signal } from '@angular/core';
 import type {
   Classroom,
+  ClassChatRequest,
+  ClassChatReply,
   ClassroomDetail,
   ClassroomInput,
   ClassroomSummary,
@@ -16,6 +18,10 @@ import { StudioApi } from '../../core/studio-api';
 @Injectable({ providedIn: 'root' })
 export class ClassroomsApi {
   private readonly api = inject(StudioApi);
+
+  chat(input: ClassChatRequest) {
+    return this.api.request<ClassChatReply>('/classes/chat', { method: 'POST', body: input });
+  }
 
   list() {
     return this.api.request<ClassroomSummary[]>('/classes');

@@ -18,6 +18,7 @@ export default [
     files: [
       'apps/api/src/application-error.ts',
       'apps/api/src/classrooms/classrooms.service.ts',
+      'apps/api/src/classrooms/class-chat.ts',
       'apps/api/src/document-types/document-types.service.ts',
       'apps/api/src/documents/{documents.service,document-changes}.ts',
       'apps/api/src/exports/export-document.ts',

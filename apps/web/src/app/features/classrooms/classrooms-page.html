@@ -17,6 +17,9 @@
         <p i18n="@@ui_a12c4169fb5a">Organize topics, teaching materials and documents by class.</p>
       </div>
       <div class="button-row">
+        <button hlmBtn variant="outline" type="button" aria-haspopup="dialog" (click)="startChat()"
+          ><studio-icon name="spark" /> <ng-container i18n="@@chatClass">Create with AI</ng-container></button
+        >
         <button hlmBtn variant="default" type="button" (click)="newClass()"
           ><studio-icon name="plus" /> <ng-container i18n="@@ui_184f5c77d91d">Create class</ng-container></button
         >
@@ -310,6 +313,62 @@
   </studio-teacher-dialog>
 }
 
+@if (chat(); as reply) {
+  <hlm-sheet title="Create with AI" i18n-title="@@chatClass" (closed)="chat.set(null)">
+    <div class="grid gap-4 [overflow-wrap:anywhere]">
+      <p i18n="@@chatStart"
+        >Describe your class. For example, “Create a Biology class for grade 5 called Green Team.”</p
+      >
+      @if (reply.demo) {
+        <p class="muted" i18n="@@chatDemo"
+          >Demo mode recognizes simple examples. You can also use title, subject and grade labels.</p
+        >
+      }
+      <div role="log" class="grid gap-3">
+        @for (turn of turns(); track $index) {
+          <div class="justify-self-end max-w-5/6 rounded-lg bg-muted p-3 whitespace-pre-wrap">{{ turn.message }}</div>
+          <strong>{{ turn.answer }}</strong>
+        }
+      </div>
+      @if (turns().length) {
+        <p class="muted"
+          >{{ reply.draft.title || '—' }} · {{ reply.draft.subject || '—' }} · {{ reply.draft.grade || '—' }}</p
+        >
+      }
+      @if (checking()) {
+        <p role="status" i18n="@@chatWait">Checking class details…</p>
+      }
+      @if (chatError()) {
+        <p role="alert">{{ chatError() }}</p>
+      }
+      <form (ngSubmit)="sendMessage()" class="grid gap-3">
+        <label hlmField
+          ><span i18n="@@chatMessage">Your message</span>
+          <textarea
+            hlmTextarea
+            rows="3"
+            maxlength="2500"
+            name="message"
+            [(ngModel)]="chatText"
+            [disabled]="checking()"></textarea>
+        </label>
+        <div class="button-row">
+          <button hlmBtn type="submit" [disabled]="checking() || !chatText.trim()" i18n="@@chatSend">Send</button>
+          @if (!reply.missing.length) {
+            <button
+              hlmBtn
+              type="button"
+              [disabled]="checking() || !!chatText.trim()"
+              (click)="reviewClass(reply)"
+              i18n="@@chatReview"
+              >Review class</button
+            >
+          }
+        </div>
+      </form>
+    </div>
+  </hlm-sheet>
+}
 @if (form(); as entry) {
   @switch (entry.kind) {
     @case ('class') {

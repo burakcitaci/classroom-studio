@@ -43,6 +43,17 @@ export const classroomSchema = z.strictObject({
 });
 export type ClassroomInput = z.infer<typeof classroomSchema>;
 
+export const classChatSchema = z.strictObject({
+  message: z.string().trim().min(1).max(2500),
+  draft: classroomSchema.partial(),
+});
+export type ClassChatRequest = z.infer<typeof classChatSchema>;
+export interface ClassChatReply {
+  draft: Partial<ClassroomInput>;
+  missing: (keyof ClassroomInput)[];
+  demo: boolean;
+}
+
 export const lessonSchema = z.strictObject({
   title: z.string().trim().min(1, 'Enter a lesson title.').max(160),
   description: z.string().trim().max(1800).default(''),

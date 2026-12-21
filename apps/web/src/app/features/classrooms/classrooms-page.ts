@@ -1,4 +1,5 @@
 import { HlmCard } from '../../shared/helm/hlm-card';
+import { HlmSheet } from '../../shared/helm/hlm-sheet';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
@@ -26,6 +27,7 @@ import {
   type Classroom,
   type ClassroomDetail,
   type ClassroomInput,
+  type ClassChatReply,
   type ClassroomSummary,
   type DocumentSummary,
   type Lesson,
@@ -37,6 +39,7 @@ import { WorkspaceStore } from '../workspace/workspace-store';
 import { ClassroomsApi } from './classrooms-api';
 import { ClassDocuments } from './class-documents';
 import { ClassLibraryPanel } from './class-library';
+import { ApiError } from '../../core/studio-api';
 
 type Form =
   | { kind: 'class'; value: ClassroomInput; id?: string }
@@ -62,6 +65,7 @@ const example: ClassroomInput = {
   selector: 'studio-classrooms-page',
   imports: [
     HlmCard,
+    HlmSheet,
     HlmButton,
     HlmField,
     HlmInput,
@@ -90,13 +94,17 @@ export class ClassroomsPage {
   protected readonly classActions = (item: ClassroomSummary): readonly TableMenuAction[] => [
     { label: $localize`:@@classTableOpen:Open class`, icon: 'arrow', run: () => this.openClass(item.id) },
     { label: ui('Edit class'), icon: 'edit', run: () => this.editClass(item) },
-    { label: item.archived ? ui('Reopen class') : ui('Archive class'), icon: 'history', run: () => this.askToArchive([item]) },
+    {
+      label: item.archived ? ui('Reopen class') : ui('Archive class'),
+      icon: 'history',
+      run: () => this.askToArchive([item]),
+    },
   ];
   protected readonly archiveSelectedLabel = $localize`:@@archiveSelectedClasses:Archive selected classes`;
   protected readonly reopenSelectedLabel = $localize`:@@reopenSelectedClasses:Reopen selected classes`;
   protected readonly classColumns: readonly TableColumn<ClassroomSummary>[] = [
     { id: 'title', label: $localize`:@@classTableName:Class name`, value: (item) => item.title },
-    { id: 'subject', label: ui('Subject'), value: (item) => item.subject },
+    { id: 'subject', label: ui('Subject'), width: '9rem', value: (item) => item.subject },
     { id: 'grade', label: ui('Grade / year'), optional: true, width: '130px', value: (item) => item.grade },
     { id: 'schoolYear', label: ui('School year'), optional: true, width: '135px', value: (item) => item.schoolYear },
     { id: 'documents', label: ui('Documents'), alignEnd: true, width: '118px', value: (item) => item.documentCount },
@@ -130,6 +138,60 @@ export class ClassroomsPage {
   protected readonly formError = signal('');
   protected readonly saving = signal(false);
   protected readonly form = signal<Form | null>(null);
+  protected readonly chat = signal<ClassChatReply | null>(null);
+  protected readonly checking = signal(false);
+  protected readonly chatError = signal('');
+  protected readonly turns = signal<{ message: string; answer: string }[]>([]);
+  protected chatText = '';
+
+  protected startChat() {
+    this.chatText = '';
+    this.turns.set([]);
+    this.chatError.set('');
+    this.chat.set({
+      draft: { language: interfaceLocale },
+      missing: ['title', 'subject', 'grade'],
+      demo: this.workspace.provider === 'demo',
+    });
+  }
+
+  protected async sendMessage() {
+    const current = this.chat();
+    const message = this.chatText.trim();
+    if (!current || !message || this.checking()) return;
+    this.checking.set(true);
+    this.chatError.set('');
+    try {
+      const reply = await this.api.chat({ message, draft: current.draft });
+      if (this.chat() !== current) return;
+      const answer =
+        reply.missing[0] === 'title'
+          ? $localize`:@@chatTitle:What should the class be called?`
+          : reply.missing[0] === 'subject'
+            ? $localize`:@@chatSubject:What subject do you teach?`
+            : reply.missing[0] === 'grade'
+              ? $localize`:@@chatGrade:Which grade or year group is this for?`
+              : $localize`:@@chatReady:All required details are here. Review them before creating the class.`;
+      this.turns.update((rows) => [...rows, { message, answer }]);
+      this.chat.set(reply);
+      this.chatText = '';
+    } catch (error) {
+      const fallback = $localize`:@@chatError:Could not read the class details. Try a shorter message or check Ollama.`;
+      const isUnexpectedServerError = error instanceof ApiError && error.status >= 500 && error.status !== 503;
+      const isNetworkError = error instanceof ApiError && error.status === 0;
+      this.chatError.set(
+        isUnexpectedServerError || isNetworkError || !(error instanceof Error) ? fallback : ui(error.message),
+      );
+    } finally {
+      this.checking.set(false);
+    }
+  }
+
+  protected reviewClass(reply: ClassChatReply) {
+    if (reply.missing.length || this.checking()) return;
+    this.chat.set(null);
+    this.edit({ kind: 'class', value: { ...emptyClass, ...reply.draft } });
+  }
 
   protected readonly filtered = computed(() => {
     const query = this.search().trim().toLowerCase();
@@ -226,13 +288,15 @@ export class ClassroomsPage {
         try {
           const updated = await this.api.setArchived(target.id, archived);
           this.table()?.deselect(target.id);
-          this.classes.update((items) => items.map((item) => item.id === target.id ? { ...item, ...updated } : item));
+          this.classes.update((items) => items.map((item) => (item.id === target.id ? { ...item, ...updated } : item)));
         } catch {
           failures.push(target);
         }
       }
       if (failures.length) {
-        this.archiveError.set($localize`:@@classArchivePartial:Some classes could not be updated. Retry the remaining classes.`);
+        this.archiveError.set(
+          $localize`:@@classArchivePartial:Some classes could not be updated. Retry the remaining classes.`,
+        );
       }
       this.archiveTargets.set(failures);
     } finally {

@@ -57,6 +57,8 @@ const labels: Record<string, string> = {
   'Unselect the file before removing it.': $localize`:@@ui_08e705aabfb9:Unselect the file before removing it.`,
   'This file could not be processed within the limit. Upload a shorter text-only copy.': $localize`:@@ui_0ac3407cb2de:This file could not be processed within the limit. Upload a shorter text-only copy.`,
   'The index could not be built. Check Ollama and Qdrant, then retry.': $localize`:@@ui_e8e793de82d3:The index could not be built. Check Ollama and Qdrant, then retry.`,
+  'Check the class details and try again.': $localize`:@@chatInvalidDetails:Check the class details and try again.`,
+  'The class assistant could not complete the request. Check Ollama and the configured model, then retry.': $localize`:@@chatAssistantUnavailable:The class assistant could not complete the request. Check Ollama and the configured model, then retry.`,
   'Too many passages. Split the material into shorter files.': $localize`:@@ui_3e235c939172:Too many passages. Split the material into shorter files.`,
   'This file does not contain a Word document. Save it again as .docx.': $localize`:@@ui_48c807e736f2:This file does not contain a Word document. Save it again as .docx.`,
   'This Word file has too many parts. Save a text-only copy and upload that.': $localize`:@@ui_82707b30f3fe:This Word file has too many parts. Save a text-only copy and upload that.`,

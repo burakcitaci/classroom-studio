@@ -40,6 +40,8 @@ Open [Classroom Studio](http://127.0.0.1:4300) and choose **Classes → Try a sa
 
 ## Create a worksheet
 
+In **Classes**, choose **Create with AI** and describe the class. For example, “Create a Biology class for grade 5.” The assistant asks for missing details such as the class title. Choose **Review class**, check or edit the fields, then select **Create class** to save. Closing the chat discards the conversation. Ollama uses the configured local text model. Demo mode supports simple examples and labeled fields such as “Title: Green Team, Subject: Biology, Grade: 5”.
+
 For a Grade 5 geography worksheet on *Wetter und Klima*, use the steps below. Enable Ollama when you want the model to write the worksheet from your materials.
 
 1. In **Classes** (**Klassen**), create a geography class and set its grade and default document language.

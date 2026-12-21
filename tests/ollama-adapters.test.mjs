@@ -16,6 +16,20 @@ import { ConfiguredGemini } from '../dist/api/apps/api/src/providers/configured-
 import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
+import { ClassChat } from '../dist/api/apps/api/src/classrooms/class-chat.js';
+
+test('class chat checks missing fields independently of the model and preserves optional details', async () => {
+  const changes = { title: null, subject: 'Music', grade: null, language: null, description: null, schoolYear: null };
+  const chat = new ClassChat(async () => changes);
+  const first = await chat.reply({ message: 'Create a music class', draft: { language: 'de' } });
+  assert.deepEqual(first.missing, ['title', 'grade']);
+  Object.assign(changes, { title: 'Choir', subject: null, grade: '7' });
+  const next = await chat.reply({ message: 'Choir, grade 7', draft: first.draft });
+  assert.deepEqual(next.missing, []);
+  assert.deepEqual(next.draft, { language: 'de', title: 'Choir', subject: 'Music', grade: '7' });
+  changes.grade = ' ';
+  await assert.rejects(chat.reply({ message: 'change grade', draft: first.draft }), /Check the class details/);
+});
 
 test('Ollama simpler wording requests only wording and excludes private notes and raw evidence', async (t) => {
   const settings = { ...initialSettings('Worksheet'), adaptation: 'simpler-wording' };

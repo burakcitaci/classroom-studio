@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { classroomSchema, classTopicSchema, lessonSchema } from '../../../../libs/contracts/src/index';
+import { classChatSchema, classroomSchema, classTopicSchema, lessonSchema } from '../../../../libs/contracts/src/index';
+import { ClassChat } from './class-chat';
 import { check } from '../http/validation';
 import { ClassroomsService } from './classrooms.service';
 
@@ -8,7 +9,15 @@ const archiveSchema = z.strictObject({ archived: z.boolean() });
 
 @Controller('classes')
 export class ClassroomsController {
-  constructor(private readonly classrooms: ClassroomsService) {}
+  constructor(
+    private readonly classrooms: ClassroomsService,
+    private readonly chat: ClassChat,
+  ) {}
+
+  @Post('chat')
+  suggest(@Body() body: unknown) {
+    return this.chat.reply(check(classChatSchema, body));
+  }
 
   @Get()
   list() {
