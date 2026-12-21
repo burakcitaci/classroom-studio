@@ -5,6 +5,7 @@ import { roles, sourceLimit, type Source } from './sources';
 
 export * from './brief';
 export * from './classrooms';
+export * from './audit';
 export type { DocumentPage, DocumentSearch, DocumentSummary } from './document-summary';
 export * from './document-types';
 export * from './sources';

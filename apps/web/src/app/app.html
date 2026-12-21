@@ -23,6 +23,16 @@
     <button
       class="nav-item"
       type="button"
+      [class.active]="vm.section === 'audit'"
+      [attr.aria-current]="vm.section === 'audit' ? 'page' : null"
+      (click)="navigate('audit')"
+      aria-label="Audit"
+      i18n-aria-label="@@auditNav"
+      ><studio-icon name="audit" /><span i18n="@@auditNav">Audit</span></button
+    >
+    <button
+      class="nav-item"
+      type="button"
       [class.active]="vm.section === 'types'"
       [attr.aria-current]="vm.section === 'types' ? 'page' : null"
       (click)="navigate('types')"
@@ -92,6 +102,8 @@
     <nav class="breadcrumbs" aria-label="Document navigation" i18n-aria-label="@@documentNavigation">
       @if (vm.section === 'types') {
         <span class="crumb" aria-current="page" i18n="@@documentTypes">Document types</span>
+      } @else if (vm.section === 'audit') {
+        <span class="crumb" aria-current="page" i18n="@@auditNav">Audit</span>
       } @else if (vm.doc; as doc) {
         <button
           class="crumb document-back"
@@ -142,6 +154,8 @@
       <studio-skeleton />
     } @else if (vm.section === 'types') {
       <studio-document-types-manager />
+    } @else if (vm.section === 'audit') {
+      <studio-audit-page />
     } @else if (vm.section === 'classes') {
       <studio-classrooms-page
         [classId]="vm.classId"

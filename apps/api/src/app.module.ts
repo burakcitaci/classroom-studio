@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { AuditModule } from './audit/audit.module';
 import { DocumentTypesModule } from './document-types/document-types.module';
 import { ClassroomsModule } from './classrooms/classrooms.module';
 import { StudioConfigModule } from './config/studio-config.module';
@@ -18,6 +19,7 @@ import { StudioTelemetry } from './telemetry/studio-telemetry';
 
 @Module({
   imports: [
+    AuditModule,
     DocumentTypesModule,
     StudioConfigModule,
     ProvidersModule,

@@ -807,3 +807,36 @@ test('reusable document types persist and existing documents retain their guidan
   );
   assert.equal((await client.doc(doc.id)).settings.brief.documentType.title, title);
 });
+
+test('global audit lists filtered runs with usage metadata, pagination and no source evidence', async () => {
+  const document = await client.create();
+  const marker = 'Global audit fixture ' + randomUUID();
+  const settings = {
+    ...document.settings,
+    brief: { ...document.settings.brief, topics: marker, brief: 'Generate an assessment for the audit listing test.' },
+  };
+  const updated = await client.update(document, { settings });
+  const jobs = await Promise.all([client.attempt(updated, settings), client.attempt(updated, settings)]);
+  await Promise.all(jobs.map((job) => client.terminal(document.id, job)));
+
+  const query = new URLSearchParams({ query: marker, page: '1', pageSize: '1', sort: 'created', direction: 'ascending' });
+  const first = await client.json('/audit?' + query);
+  assert.equal(first.total, 2);
+  assert.equal(first.totals.runs, 2);
+  assert.equal(first.items.length, 1);
+  assert.equal(first.hasMore, true);
+  assert.match(first.items[0].title, /Global audit fixture/);
+  assert.equal(typeof first.items[0].model, 'string');
+  assert.equal(typeof first.items[0].parameters?.temperature, 'number', JSON.stringify(first.items[0]));
+  assert.equal(typeof first.items[0].settings.rag, 'string');
+  assert.deepEqual(first.items[0].reviewPasses, []);
+  assert.equal('evidence' in first.items[0], false);
+  assert.equal('brief' in first.items[0].settings, false);
+
+  query.set('page', '2');
+  const second = await client.json('/audit?' + query);
+  assert.equal(second.items.length, 1);
+  assert.equal(second.hasMore, false);
+  assert.notEqual(first.items[0].id, second.items[0].id);
+  assert.equal((await client.send('/audit?stage=unknown')).status, 400);
+});

@@ -106,7 +106,7 @@ export class WorkspaceStore implements OnDestroy {
   ollamaModels: string[] = [];
   loadingModels = false;
   modelListError = '';
-  section: 'classes' | 'documents' | 'types' = 'classes';
+  section: 'classes' | 'documents' | 'types' | 'audit' = 'classes';
   classId?: string;
   lessonId?: string;
   tab: Tab = 'brief';
@@ -349,6 +349,8 @@ export class WorkspaceStore implements OnDestroy {
     const view = query.get('view');
     if (view === 'types' && !id) {
       await this.openTypes();
+    } else if (view === 'audit' && !id) {
+      await this.openAudit();
     } else if (id || view === 'documents') {
       const tab = workspaceTabs.find((item) => item.id === view)?.id ?? 'brief';
       await this.open(id ?? undefined, tab);
@@ -374,6 +376,26 @@ export class WorkspaceStore implements OnDestroy {
     this.error = '';
     this.loading = false;
     if (writeUrl) history.pushState(null, '', '?view=types&lang=' + interfaceLocale);
+    this.publish();
+  }
+
+  async openAudit(writeUrl = false) {
+    if (!this.canLeavePlan()) return;
+    if (this.dirty && !(await this.flush())) return;
+    ++this.navigation;
+    this.notifications.dismiss('generation-progress');
+    this.trackedJob = undefined;
+    this.section = 'audit';
+    this.classId = undefined;
+    this.lessonId = undefined;
+    this.doc = undefined;
+    this.draft = null;
+    this.jobs = [];
+    this.preview = undefined;
+    this.showExports = false;
+    this.error = '';
+    this.loading = false;
+    if (writeUrl) history.pushState(null, '', '?view=audit&lang=' + interfaceLocale);
     this.publish();
   }
 

@@ -1,0 +1,123 @@
+<studio-page-header [title]="title" [description]="description">
+</studio-page-header>
+<div class="audit-totals grid gap-3 sm:grid-cols-3 mb-4">
+  <section hlmCard class="flex flex-col gap-1 p-4">
+    <span class="text-sm text-muted-foreground" i18n="@@auditTotalRuns">Matching runs</span>
+    <strong class="text-2xl tabular-nums">{{ number(page().totals.runs) }}</strong>
+  </section>
+  <section hlmCard class="flex flex-col gap-1 p-4">
+    <span class="text-sm text-muted-foreground" i18n="@@auditTotalInput">Total input tokens</span>
+    <strong class="text-2xl tabular-nums">{{ number(page().totals.input) }}</strong>
+  </section>
+  <section hlmCard class="flex flex-col gap-1 p-4">
+    <span class="text-sm text-muted-foreground" i18n="@@auditTotalOutput">Total output tokens</span>
+    <strong class="text-2xl tabular-nums">{{ number(page().totals.output) }}</strong>
+  </section>
+</div>
+
+<studio-data-table
+  [items]="tableItems()"
+  [columns]="columns"
+  [heading]="heading"
+  [searchLabel]="searchLabel"
+  [query]="search"
+  (queryChange)="search = $event; filterChanged()"
+  [rowSubtitle]="summaryLabel"
+  [rowActionsLabel]="rowActionsLabel"
+  [bulkActionsLabel]="bulkActionsLabel"
+  [pagesLabel]="pagesLabel"
+  rowIcon="audit"
+  [defaultSort]="defaultSort"
+  [remote]="remotePage()"
+  [pagingDisabled]="loading()"
+  [cells]="cells"
+  [filters]="filters"
+  [status]="status"
+  [empty]="empty"
+  [rowActions]="rowActions"
+  [bulkActions]="bulkActions"
+  (pageRequest)="changePage($event)"
+  (rowOpen)="open($event)" />
+
+<ng-template #filters>
+  <select
+    hlmNativeSelect
+    [attr.aria-label]="filterStageLabel"
+    [(ngModel)]="stage"
+    (ngModelChange)="filterChanged()">
+    @for (option of stages; track option.value) {
+      <option [value]="option.value">{{ option.label }}</option>
+    }
+  </select>
+  @if (hasFilters) {
+    <button hlmBtn variant="ghost" size="sm" type="button" (click)="clearFilters()">
+      <ng-container i18n="@@ui_412226715c56">Clear filters</ng-container>
+    </button>
+  }
+</ng-template>
+
+<ng-template #cells let-item let-column="column">
+  @switch (column) {
+    @case ('model') {
+      <span class="data-table-truncate" [title]="item.model">{{ item.model }}</span>
+    }
+    @case ('stage') {
+      <span hlmBadge [variant]="item.stage === 'succeeded' ? 'success' : item.stage === 'failed' ? 'destructive' : 'neutral'">
+        {{ ui(item.stage) }}
+      </span>
+    }
+    @case ('created') {
+      <time class="tabular-nums" [attr.datetime]="item.created">{{ time(item.created) }}</time>
+    }
+    @case ('duration') {
+      <span class="tabular-nums">{{ duration(item.duration) }}</span>
+    }
+    @case ('input') {
+      <span class="tabular-nums">{{ item.usage?.input === undefined ? '—' : number(item.usage.input) }}</span>
+    }
+    @case ('output') {
+      <span class="tabular-nums">{{ item.usage?.output === undefined ? '—' : number(item.usage.output) }}</span>
+    }
+  }
+</ng-template>
+
+<ng-template #bulkActions let-items>
+  <button
+    hlmBtn
+    variant="outline"
+    type="button"
+    size="sm"
+    class="data-table-bulk-button"
+    [disabled]="exporting()"
+    (click)="exportRecords(items)">
+    <studio-icon name="download" /><span i18n="@@auditExportSelected">Export JSON</span>
+  </button>
+</ng-template>
+
+<ng-template #status>
+  @if (loading()) {
+    <p class="empty-library" role="status" i18n="@@auditLoading">Loading audit records…</p>
+  } @else if (error()) {
+    <div class="message danger" role="alert">
+      {{ error() }}
+      <button type="button" hlmBtn variant="outline" size="sm" (click)="retryPage()">
+        <ng-container i18n="@@ui_042c862e4467">Try again</ng-container>
+      </button>
+    </div>
+  }
+</ng-template>
+
+<ng-template #empty>
+  @if (!loading() && !error()) {
+    <div class="empty-library">
+      <span class="empty-icon"><studio-icon [name]="hasFilters ? 'search' : 'audit'" /></span>
+      <h3>{{ hasFilters ? noMatches : noRuns }}</h3>
+      <p>{{ hasFilters ? tryDifferent : emptyDescription }}</p>
+      @if (hasFilters) {
+        <button type="button" hlmBtn variant="outline" size="sm" (click)="clearFilters()">
+          <ng-container i18n="@@ui_412226715c56">Clear filters</ng-container>
+        </button>
+      }
+    </div>
+  }
+</ng-template>

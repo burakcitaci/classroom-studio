@@ -10,6 +10,7 @@ import { DocumentWorkspace } from './features/workspace/document-workspace';
 import { WorkspaceStore } from './features/workspace/workspace-store';
 import { Icon } from './shared/icon/icon';
 import { DocumentTypesManager } from './features/document-types/document-types-manager';
+import { AuditPage } from './features/audit/audit-page';
 import { TeacherDialog } from './shared/teacher-dialog/teacher-dialog';
 import { SaveIndicator, Skeleton, designCopy } from './shared/studio-ui';
 import { NgTemplateOutlet } from '@angular/common';
@@ -25,6 +26,7 @@ import { NgTemplateOutlet } from '@angular/common';
     Icon,
     StudioToaster,
     DocumentTypesManager,
+    AuditPage,
     TeacherDialog,
     SaveIndicator,
     Skeleton,
@@ -48,9 +50,10 @@ export class App implements OnInit {
   protected readonly pendingLocale = signal<InterfaceLocale | null>(null);
   protected readonly classTrail = signal<{ classTitle: string; lessonTitle?: string } | null>(null);
 
-  protected navigate(section: 'classes' | 'documents' | 'types') {
+  protected navigate(section: 'classes' | 'documents' | 'types' | 'audit') {
     this.mobileMenu.set(false);
     if (section === 'types') void this.vm.openTypes(true);
+    else if (section === 'audit') void this.vm.openAudit(true);
     else if (section === 'classes') void this.vm.openClass(undefined, undefined, true);
     else void this.vm.open(undefined, 'brief', true);
   }

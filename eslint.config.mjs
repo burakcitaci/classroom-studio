@@ -17,6 +17,7 @@ export default [
   {
     files: [
       'apps/api/src/application-error.ts',
+      'apps/api/src/audit/audit.service.ts',
       'apps/api/src/classrooms/classrooms.service.ts',
       'apps/api/src/classrooms/class-chat.ts',
       'apps/api/src/document-types/document-types.service.ts',
