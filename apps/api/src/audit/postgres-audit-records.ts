@@ -4,13 +4,18 @@ import { decode } from '../persistence/studio-store';
 import type { AuditRecords } from './audit.service';
 
 interface AuditRow
-  extends Omit<AuditRecord, 'documentId' | 'title' | 'settings' | 'parameters' | 'usage' | 'reviewPasses'> {
+  extends Omit<
+    AuditRecord,
+    'documentId' | 'title' | 'settings' | 'parameters' | 'usage' | 'reviewPasses' | 'error' | 'warnings'
+  > {
   document_id: string;
   title: string;
   parameters: string;
   usage: string | null;
   kind: string;
   document_type: string | null;
+  error: string | null;
+  warnings: string;
   subject: string;
   grade: string;
   language: string;
@@ -58,6 +63,7 @@ export class PostgresAuditRecords implements AuditRecords {
     const [rows, totals] = await Promise.all([
       this.store.all<AuditRow>(
         `SELECT j.id, j.doc_id AS document_id, ${title} AS title, j.created, j.stage,
+          j.audit->>'error' AS error, COALESCE(j.audit->'warnings', '[]'::json) AS warnings,
           j.audit->>'model' AS model, j.audit->>'promptVersion' AS "promptVersion",
           NULLIF(j.audit->>'duration', '')::double precision AS duration,
           j.audit->'parameters' AS parameters, j.audit->'usage' AS usage,
@@ -110,6 +116,8 @@ export class PostgresAuditRecords implements AuditRecords {
         title: row.title,
         created: row.created,
         stage: row.stage,
+        error: row.error ?? undefined,
+        warnings: decode<string[]>(row.warnings),
         model: row.model,
         promptVersion: row.promptVersion,
         duration: row.duration ?? undefined,

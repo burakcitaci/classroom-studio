@@ -46,6 +46,14 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(page.getByRole('table').getByText('succeeded', { exact: true })).toBeVisible();
 
   await table.getByRole('button', { name: new RegExp(marker) }).click();
+  const detailSheet = page.getByRole('dialog');
+  await expect(detailSheet).toBeVisible();
+  await expect(detailSheet.getByRole('heading', { name: 'Token usage', exact: true })).toBeVisible();
+  await expect(detailSheet.getByRole('heading', { name: 'Assessment settings', exact: true })).toBeVisible();
+  await expect(detailSheet.getByText('The provider did not report token usage.', { exact: true })).toBeVisible();
+  await expect(detailSheet.getByText('Generation parameters', { exact: true })).toBeVisible();
+  await expect(detailSheet.getByRole('heading', { name: 'Retrieval settings', exact: true })).toBeVisible();
+  await expect(detailSheet.getByText('Classroom templates (demo)', { exact: true })).toBeVisible();
+  await detailSheet.getByRole('button', { name: 'See document', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Generation audit', exact: true })).toBeVisible();
-  await expect(page.getByText('Generation parameters', { exact: true })).toBeVisible();
 });

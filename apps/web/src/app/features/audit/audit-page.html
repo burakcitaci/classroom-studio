@@ -37,7 +37,7 @@
   [rowActions]="rowActions"
   [bulkActions]="bulkActions"
   (pageRequest)="changePage($event)"
-  (rowOpen)="open($event)" />
+  (rowOpen)="showDetails($event)" />
 
 <ng-template #filters>
   <select
@@ -55,6 +55,13 @@
     </button>
   }
 </ng-template>
+
+@if (selectedRecord(); as record) {
+  <studio-audit-detail-sheet
+    [record]="record"
+    (closed)="closeDetails()"
+    (seeDocument)="openDocument(record)" />
+}
 
 <ng-template #cells let-item let-column="column">
   @switch (column) {

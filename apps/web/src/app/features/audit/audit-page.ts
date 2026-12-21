@@ -15,6 +15,7 @@ import { PageHeader } from '../../shared/studio-ui';
 import { Icon } from '../../shared/icon/icon';
 import { formatTimestamp } from '../../shared/format-timestamp';
 import { Notifications } from '../../core/notifications';
+import { AuditDetailSheet } from './audit-detail-sheet';
 
 const emptyPage: AuditPageData = {
   items: [],
@@ -27,7 +28,7 @@ const emptyPage: AuditPageData = {
 
 @Component({
   selector: 'studio-audit-page',
-  imports: [DataTable, FormsModule, HlmBadge, HlmButton, HlmCard, HlmNativeSelect, PageHeader, Icon],
+  imports: [DataTable, FormsModule, HlmBadge, HlmButton, HlmCard, HlmNativeSelect, PageHeader, Icon, AuditDetailSheet],
   templateUrl: './audit-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -44,7 +45,8 @@ export class AuditPage implements OnInit, OnDestroy {
   protected readonly rowActionsLabel = $localize`:@@auditRowActions:Audit record actions`;
   protected readonly bulkActionsLabel = $localize`:@@auditBulkActions:Selected audit record actions`;
   protected readonly pagesLabel = $localize`:@@auditPages:Audit pages`;
-  protected readonly openLabel = $localize`:@@auditOpenDocument:Open document audit`;
+  protected readonly detailsLabel = $localize`:@@auditDetailsAction:View audit details`;
+  protected readonly seeDocumentLabel = $localize`:@@auditSeeDocument:See document`;
   protected readonly filterStageLabel = $localize`:@@auditFilterStage:Filter by stage`;
   protected readonly noRuns = $localize`:@@auditNoRuns:No generation attempts yet`;
   protected readonly noMatches = $localize`:@@auditNoMatches:No matching audit records`;
@@ -94,8 +96,10 @@ export class AuditPage implements OnInit, OnDestroy {
   ];
   protected readonly defaultSort = { column: 'created', direction: 'descending' } as const;
   protected readonly rowActions = (item: AuditRecord): readonly TableMenuAction[] => [
-    { label: this.openLabel, icon: 'arrow', run: () => this.open(item) },
+    { label: this.detailsLabel, icon: 'audit', run: () => this.showDetails(item) },
+    { label: this.seeDocumentLabel, icon: 'arrow', run: () => this.openDocument(item) },
   ];
+  protected readonly selectedRecord = signal<AuditRecord | undefined>(undefined);
   protected readonly page = signal<AuditPageData>(emptyPage);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
@@ -205,7 +209,16 @@ export class AuditPage implements OnInit, OnDestroy {
     return !!this.search.trim() || this.stage !== 'all';
   }
 
-  protected open(item: AuditRecord) {
+  protected showDetails(item: AuditRecord) {
+    this.selectedRecord.set(item);
+  }
+
+  protected closeDetails() {
+    this.selectedRecord.set(undefined);
+  }
+
+  protected openDocument(item: AuditRecord) {
+    this.closeDetails();
     void this.workspace.open(item.documentId, 'audit', true);
   }
 

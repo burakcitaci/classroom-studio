@@ -28,6 +28,8 @@ export interface AuditRecord {
   title: string;
   created: string;
   stage: AuditStage;
+  error?: string;
+  warnings: string[];
   model: string;
   promptVersion: string;
   duration?: number;

@@ -830,6 +830,7 @@ test('global audit lists filtered runs with usage metadata, pagination and no so
   assert.equal(typeof first.items[0].parameters?.temperature, 'number', JSON.stringify(first.items[0]));
   assert.equal(typeof first.items[0].settings.rag, 'string');
   assert.deepEqual(first.items[0].reviewPasses, []);
+  assert.ok(Array.isArray(first.items[0].warnings));
   assert.equal('evidence' in first.items[0], false);
   assert.equal('brief' in first.items[0].settings, false);
 
