@@ -19,6 +19,7 @@ test('class subject and grade columns stay separated on narrow screens', async (
 });
 
 test('class chat asks for missing fields and creates only after review', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?lang=en');
   const creates = [];
   page.on('request', (request) => {
@@ -31,21 +32,29 @@ test('class chat asks for missing fields and creates only after review', async (
     await dialog.getByLabel('Your message').fill(message);
     await dialog.getByRole('button', { name: 'Send', exact: true }).click();
   };
-  await send('Create a class');
+  await send('Create a Biology class for grade 5');
   await expect(dialog.getByText('What should the class be called?')).toBeVisible();
-  await send('Green Team');
-  await expect(dialog.getByText('What subject do you teach?')).toBeVisible();
-  await send('Biology');
-  await expect(dialog.getByText('Which grade or year group is this for?')).toBeVisible();
+  await expect(dialog.getByText('Needed', { exact: true })).toHaveCount(1);
+  await send('Create a Biology class for grade 5');
+  await expect(dialog.getByText('What should the class be called?')).toHaveCount(2);
   await expect(dialog.getByRole('button', { name: 'Review class' })).toHaveCount(0);
-  await send('Grade 5');
+  await send('Green Team');
+  await expect(dialog.getByText('Needed', { exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Review class' }).click();
   await expect(dialog.getByLabel('Class title')).toHaveValue('Green Team');
+  await dialog.getByLabel('Class title').fill('Green Team 5');
+  await dialog.getByRole('button', { name: 'Back to chat' }).click();
+  await expect(dialog.getByRole('log')).toContainText('What should the class be called?');
+  await expect(dialog.getByText('Green Team 5', { exact: true })).toBeVisible();
+  await send('Grade: 6, Language: German');
+  await dialog.getByRole('button', { name: 'Review class' }).click();
   await expect(dialog.getByLabel('Subject')).toHaveValue('Biology');
-  await expect(dialog.getByLabel('Grade / year group')).toHaveValue('5');
+  await expect(dialog.getByLabel('Grade / year group')).toHaveValue('6');
+  await expect(dialog.getByLabel('Default document language')).toHaveValue('de');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   expect(creates).toEqual([]);
   await dialog.getByRole('button', { name: 'Create class', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Green Team', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Green Team 5', exact: true })).toBeVisible();
   expect(creates).toHaveLength(1);
 });
 
@@ -57,7 +66,8 @@ test('class chat shows actionable errors from the local model', async ({ page })
       contentType: 'application/json',
       body: JSON.stringify({
         statusCode: 503,
-        message: 'The class assistant could not complete the request. Check Ollama and the configured model, then retry.',
+        message:
+          'The class assistant could not complete the request. Check Ollama and the configured model, then retry.',
         error: 'Service Unavailable',
       }),
     }),
@@ -73,6 +83,14 @@ test('class chat shows actionable errors from the local model', async ({ page })
 
 test('plans a class and a lesson, reuses lesson context and finds the document again', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(
+    '**/api/classes',
+    async (route) => {
+      if (route.request().method() === 'GET') return route.fulfill({ json: [] });
+      await route.continue();
+    },
+    { times: 1 },
+  );
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create class', exact: true })).toBeVisible();

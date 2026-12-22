@@ -1,6 +1,10 @@
 {
   "locale": "de",
   "translations": {
+    "chatConversation": "Gespräch zur Klasse",
+    "chatDraftFields": "Pflichtangaben zur Klasse",
+    "chatMissing": "Fehlt",
+    "chatBack": "Zurück zum Chat",
     "chatClass": "Mit KI erstellen",
     "chatStart": "Beschreibe deine Klasse. Zum Beispiel „Erstelle eine Klasse für Biologie, Jahrgang 5, namens Team Grün.“",
     "chatTitle": "Wie soll die Klasse heißen?",

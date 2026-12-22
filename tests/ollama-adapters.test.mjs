@@ -18,11 +18,38 @@ import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js'
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 import { ClassChat } from '../dist/api/apps/api/src/classrooms/class-chat.js';
 
+test('demo chat accepts direct follow-ups without turning a repeated request into a title', async () => {
+  const chat = new ClassChat();
+  const message = 'Create a Biology class for grade 5';
+  const initial = await chat.reply({ message, draft: {} });
+  assert.deepEqual(initial.missing, ['title']);
+  const repeat = await chat.reply({ message, draft: initial.draft, followUp: true });
+  assert.deepEqual(repeat, initial);
+  const complete = await chat.reply({ message: 'Biology Lab', draft: repeat.draft, followUp: true });
+  assert.deepEqual(complete.missing, []);
+  assert.equal(complete.draft.title, 'Biology Lab');
+  assert.equal(complete.draft.subject, 'Biology');
+  const first = await chat.reply({ message: 'Title: History Club', draft: {} });
+  assert.deepEqual(first.missing, ['subject', 'grade']);
+  const subject = await chat.reply({ message: 'Music', draft: first.draft, followUp: true });
+  assert.deepEqual(subject.missing, ['grade']);
+  const grade = await chat.reply({ message: '7', draft: subject.draft, followUp: true });
+  assert.deepEqual(grade.missing, []);
+});
+
 test('class chat checks missing fields independently of the model and preserves optional details', async () => {
   const changes = { title: null, subject: 'Music', grade: null, language: null, description: null, schoolYear: null };
   const chat = new ClassChat(async () => changes);
   const first = await chat.reply({ message: 'Create a music class', draft: { language: 'de' } });
   assert.deepEqual(first.missing, ['title', 'grade']);
+  changes.title = 'Model guessed a title';
+  const repeated = await chat.reply({
+    message: 'Create a music class',
+    draft: first.draft,
+    previousMessage: 'Create a music class',
+    followUp: true,
+  });
+  assert.deepEqual(repeated, first);
   Object.assign(changes, { title: 'Choir', subject: null, grade: '7' });
   const next = await chat.reply({ message: 'Choir, grade 7', draft: first.draft });
   assert.deepEqual(next.missing, []);

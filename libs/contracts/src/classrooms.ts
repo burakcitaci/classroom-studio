@@ -42,15 +42,18 @@ export const classroomSchema = z.strictObject({
   language: z.enum(['en', 'de']).default('en'),
 });
 export type ClassroomInput = z.infer<typeof classroomSchema>;
+export const requiredClassFields = ['title', 'subject', 'grade'] as const;
 
 export const classChatSchema = z.strictObject({
   message: z.string().trim().min(1).max(2500),
   draft: classroomSchema.partial(),
+  followUp: z.boolean().optional(),
+  previousMessage: z.string().trim().min(1).max(2500).optional(),
 });
 export type ClassChatRequest = z.infer<typeof classChatSchema>;
 export interface ClassChatReply {
   draft: Partial<ClassroomInput>;
-  missing: (keyof ClassroomInput)[];
+  missing: (typeof requiredClassFields)[number][];
   demo: boolean;
 }
 

@@ -1,6 +1,10 @@
 {
   "locale": "en",
   "translations": {
+    "chatConversation": "Class conversation",
+    "chatDraftFields": "Required class details",
+    "chatMissing": "Needed",
+    "chatBack": "Back to chat",
     "chatClass": "Create with AI",
     "chatStart": "Describe your class. For example, “Create a Biology class for grade 5 called Green Team.”",
     "chatTitle": "What should the class be called?",

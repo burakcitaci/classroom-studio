@@ -314,34 +314,54 @@
 }
 
 @if (chat(); as reply) {
-  <hlm-sheet title="Create with AI" i18n-title="@@chatClass" (closed)="chat.set(null)">
-    <div class="grid gap-4 [overflow-wrap:anywhere]">
-      <p i18n="@@chatStart"
-        >Describe your class. For example, “Create a Biology class for grade 5 called Green Team.”</p
-      >
-      @if (reply.demo) {
-        <p class="muted" i18n="@@chatDemo"
-          >Demo mode recognizes simple examples. You can also use title, subject and grade labels.</p
+  <hlm-sheet title="Create with AI" i18n-title="@@chatClass" (closed)="closeChat()">
+    <div class="class-chat-panel [overflow-wrap:anywhere]">
+      <section hlmCard class="grid gap-2 p-3" aria-labelledby="class-chat-details">
+        <h3 id="class-chat-details" i18n="@@chatDraftFields">Required class details</h3>
+        <dl class="grid gap-2 grid-cols-3">
+          @for (field of chatFields; track field.key) {
+            <div class="min-w-0">
+              <dt class="text-sm text-muted-foreground">{{ field.label }}</dt>
+              <dd>
+                @if (reply.draft[field.key]; as value) {
+                  <span class="font-medium">{{ value }}</span>
+                } @else {
+                  <span hlmBadge variant="neutral" i18n="@@chatMissing">Needed</span>
+                }
+              </dd>
+            </div>
+          }
+        </dl>
+      </section>
+      <div
+        #chatMessages
+        role="log"
+        aria-label="Class conversation"
+        i18n-aria-label="@@chatConversation"
+        tabindex="0"
+        class="class-chat-log grid gap-3 content-start">
+        <p class="justify-self-start rounded-lg bg-muted p-3" i18n="@@chatStart"
+          >Describe your class. For example, “Create a Biology class for grade 5 called Green Team.”</p
         >
-      }
-      <div role="log" class="grid gap-3">
+        @if (reply.demo && !turns().length) {
+          <p class="muted" i18n="@@chatDemo"
+            >Demo mode recognizes simple examples. You can also use title, subject and grade labels.</p
+          >
+        }
         @for (turn of turns(); track $index) {
-          <div class="justify-self-end max-w-5/6 rounded-lg bg-muted p-3 whitespace-pre-wrap">{{ turn.message }}</div>
-          <strong>{{ turn.answer }}</strong>
+          <div class="justify-self-end max-w-5/6 rounded-lg bg-[var(--surface-selected)] p-3 whitespace-pre-wrap">{{
+            turn.message
+          }}</div>
+          <p class="justify-self-start max-w-5/6 rounded-lg bg-muted p-3">{{ turn.answer }}</p>
         }
       </div>
-      @if (turns().length) {
-        <p class="muted"
-          >{{ reply.draft.title || '—' }} · {{ reply.draft.subject || '—' }} · {{ reply.draft.grade || '—' }}</p
-        >
-      }
       @if (checking()) {
         <p role="status" i18n="@@chatWait">Checking class details…</p>
       }
       @if (chatError()) {
-        <p role="alert">{{ chatError() }}</p>
+        <p id="class-chat-error" role="alert">{{ chatError() }}</p>
       }
-      <form (ngSubmit)="sendMessage()" class="grid gap-3">
+      <form (ngSubmit)="sendMessage()" class="grid gap-3 border-t border-border pt-3">
         <label hlmField
           ><span i18n="@@chatMessage">Your message</span>
           <textarea
@@ -350,10 +370,18 @@
             maxlength="2500"
             name="message"
             [(ngModel)]="chatText"
-            [disabled]="checking()"></textarea>
+            [readOnly]="checking()"
+            [attr.aria-describedby]="chatError() ? 'class-chat-error' : null"></textarea>
         </label>
         <div class="button-row">
-          <button hlmBtn type="submit" [disabled]="checking() || !chatText.trim()" i18n="@@chatSend">Send</button>
+          <button
+            hlmBtn
+            [variant]="reply.missing.length || chatText.trim() ? 'default' : 'outline'"
+            type="submit"
+            [disabled]="checking() || !chatText.trim()"
+            i18n="@@chatSend"
+            >Send</button
+          >
           @if (!reply.missing.length) {
             <button
               hlmBtn
@@ -417,7 +445,9 @@
                 placeholder="Grade 5"
             /></label>
           </div>
-          <details class="more" [open]="!!entry.id || !!entry.value.description || !!entry.value.schoolYear">
+          <details
+            class="more"
+            [open]="!!entry.id || !!entry.chatDraft || !!entry.value.description || !!entry.value.schoolYear">
             <summary i18n="@@ui_86c0a35ec883">More options</summary>
             <div class="field-grid">
               <label hlmField
@@ -452,6 +482,17 @@
             </label>
           </details>
           <div class="button-row dialog-actions">
+            @if (entry.chatDraft) {
+              <button
+                hlmBtn
+                variant="ghost"
+                type="button"
+                [disabled]="saving()"
+                (click)="backToChat(entry)"
+                i18n="@@chatBack"
+                >Back to chat</button
+              >
+            }
             <button
               hlmBtn
               variant="outline"

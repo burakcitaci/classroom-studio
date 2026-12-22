@@ -9,11 +9,14 @@ import { Skeleton } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
+  ElementRef,
   effect,
   inject,
+  Injector,
   input,
   linkedSignal,
   output,
@@ -23,6 +26,8 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  classroomSchema,
+  requiredClassFields,
   type Brief,
   type Classroom,
   type ClassroomDetail,
@@ -42,7 +47,7 @@ import { ClassLibraryPanel } from './class-library';
 import { ApiError } from '../../core/studio-api';
 
 type Form =
-  | { kind: 'class'; value: ClassroomInput; id?: string }
+  | { kind: 'class'; value: ClassroomInput; id?: string; chatDraft?: ClassChatReply }
   | { kind: 'lesson'; classId: string; value: LessonInput; id: string };
 
 const emptyClass: ClassroomInput = {
@@ -142,6 +147,13 @@ export class ClassroomsPage {
   protected readonly checking = signal(false);
   protected readonly chatError = signal('');
   protected readonly turns = signal<{ message: string; answer: string }[]>([]);
+  private readonly chatMessages = viewChild<ElementRef<HTMLElement>>('chatMessages');
+  private readonly injector = inject(Injector);
+  protected readonly chatFields = [
+    { key: 'title', label: $localize`:@@ui_069ae159597f:Class title` },
+    { key: 'subject', label: $localize`:@@ui_8d183dbdcea3:Subject` },
+    { key: 'grade', label: $localize`:@@ui_1cf55c989eac:Grade / year group` },
+  ] as const;
   protected chatText = '';
 
   protected startChat() {
@@ -150,9 +162,25 @@ export class ClassroomsPage {
     this.chatError.set('');
     this.chat.set({
       draft: { language: interfaceLocale },
-      missing: ['title', 'subject', 'grade'],
+      missing: [...requiredClassFields],
       demo: this.workspace.provider === 'demo',
     });
+  }
+
+  protected closeChat() {
+    this.chat.set(null);
+    this.checking.set(false);
+    this.chatError.set('');
+  }
+
+  private scrollChat() {
+    afterNextRender(
+      () => {
+        const log = this.chatMessages()?.nativeElement;
+        if (log) log.scrollTop = log.scrollHeight;
+      },
+      { injector: this.injector },
+    );
   }
 
   protected async sendMessage() {
@@ -162,7 +190,13 @@ export class ClassroomsPage {
     this.checking.set(true);
     this.chatError.set('');
     try {
-      const reply = await this.api.chat({ message, draft: current.draft });
+      const previousMessage = this.turns().at(-1)?.message;
+      const reply = await this.api.chat({
+        message,
+        draft: current.draft,
+        followUp: !!previousMessage,
+        previousMessage,
+      });
       if (this.chat() !== current) return;
       const answer =
         reply.missing[0] === 'title'
@@ -175,7 +209,10 @@ export class ClassroomsPage {
       this.turns.update((rows) => [...rows, { message, answer }]);
       this.chat.set(reply);
       this.chatText = '';
+      this.checking.set(false);
+      this.scrollChat();
     } catch (error) {
+      if (this.chat() !== current) return;
       const fallback = $localize`:@@chatError:Could not read the class details. Try a shorter message or check Ollama.`;
       const isUnexpectedServerError = error instanceof ApiError && error.status >= 500 && error.status !== 503;
       const isNetworkError = error instanceof ApiError && error.status === 0;
@@ -183,14 +220,31 @@ export class ClassroomsPage {
         isUnexpectedServerError || isNetworkError || !(error instanceof Error) ? fallback : ui(error.message),
       );
     } finally {
-      this.checking.set(false);
+      if (this.chat() === current) this.checking.set(false);
     }
   }
 
   protected reviewClass(reply: ClassChatReply) {
     if (reply.missing.length || this.checking()) return;
     this.chat.set(null);
-    this.edit({ kind: 'class', value: { ...emptyClass, ...reply.draft } });
+    this.edit({ kind: 'class', value: { ...emptyClass, ...reply.draft }, chatDraft: reply });
+  }
+
+  protected backToChat(form: Extract<Form, { kind: 'class' }>) {
+    if (!form.chatDraft || this.saving()) return;
+    const { title, subject, grade, ...optional } = form.value;
+    const draft = {
+      ...optional,
+      title: title.trim() || undefined,
+      subject: subject.trim() || undefined,
+      grade: grade.trim() || undefined,
+    };
+    const missing = requiredClassFields.filter(
+      (field) => !classroomSchema.shape[field].safeParse(draft[field]).success,
+    );
+    this.close();
+    this.chat.set({ ...form.chatDraft, draft, missing });
+    this.scrollChat();
   }
 
   protected readonly filtered = computed(() => {
