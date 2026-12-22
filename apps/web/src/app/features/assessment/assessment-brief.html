@@ -13,10 +13,6 @@
           } @else {
             <span hlmBadge i18n="@@editingPlan">Editing plan</span>
           }
-          @if (vm.draft) {
-            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="vm.savingPlan" (click)="vm.selectTab('editor')"
-              i18n="@@examOpenEditor">Open exam editor →</button>
-          }
         </div>
       </div>
       <fieldset class="plan-fields" [disabled]="!vm.planEditing || vm.busy">

@@ -5,18 +5,16 @@
           id="draft-review-notes"
           tabindex="-1"
           aria-labelledby="draft-review-heading">
-          <div class="exam-review-header"><h3 id="draft-review-heading"
-            ><studio-icon name="warning" /><span i18n="@@reviewNotesHeading">Exam quality checks</span>
-            <span class="count" i18n="@@examOpenChecks">{{ vm.openExamChecks }} open</span></h3
-          >
-          <label class="check-label"
-            ><input hlmCheckbox type="checkbox" [ngModel]="vm.openExamChecks === 0" (ngModelChange)="vm.acknowledgeExamChecks($event)" />
-            <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - vm.openExamChecks }}/{{ assessment.warnings.length }}) before approving exam</span></label
-          >
-          </div>
-          <p i18n="@@reviewNotesHelp"
-            >Review the checks on this exam draft before approving it.</p
-          >
+          <h3 id="draft-review-heading">
+            <studio-icon name="warning" />
+            <span i18n="@@reviewNotesHeading">Exam quality checks</span>
+            <span class="count" i18n="@@examOpenChecks">{{ vm.openExamChecks }} open</span>
+          </h3>
+          <p i18n="@@reviewNotesHelp">Review the checks on this exam draft before approving it.</p>
+          <label class="check-label exam-acknowledgement">
+            <input hlmCheckbox type="checkbox" [ngModel]="vm.openExamChecks === 0" (ngModelChange)="vm.acknowledgeExamChecks($event)" />
+            <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - vm.openExamChecks }}/{{ assessment.warnings.length }}) before approving exam</span>
+          </label>
           <ul>
             @for (warning of assessment.warnings; track $index) {
               <li class="exam-check-row">
@@ -52,11 +50,15 @@
         </p>
       </div>
       <div class="button-row editor-snapshot-actions">
-        <button hlmBtn type="button" variant="outline" (click)="vm.saveVersion('Teacher')" [disabled]="vm.busy"
-          i18n="@@ui_80cb5875f9de">Save version</button>
-        <button hlmBtn type="button" variant="outline" (click)="openPrintPreview()" [disabled]="vm.busy"
-          [attr.aria-busy]="loadingPrintPreview()" aria-haspopup="dialog" [title]="vm.previewTitle"
-          i18n="@@examPreviewLayout">Preview print layout</button>
+        <button hlmBtn type="button" variant="outline" size="sm" (click)="vm.saveVersion('Teacher')" [disabled]="vm.busy">
+          <studio-icon name="history" />
+          <ng-container i18n="@@ui_80cb5875f9de">Save version</ng-container>
+        </button>
+        <button hlmBtn type="button" variant="outline" size="sm" (click)="openPrintPreview()" [disabled]="vm.busy"
+          [attr.aria-busy]="loadingPrintPreview()" aria-haspopup="dialog" [title]="vm.previewTitle">
+          <studio-icon name="preview" />
+          <ng-container i18n="@@examPreviewLayout">Preview print layout</ng-container>
+        </button>
       </div>
     </div>
 
@@ -82,22 +84,26 @@
             These actions apply to task {{ taskNumber(task) }}. Choose another active task below.
           </span>
           @if (deliverable() !== 'key') {
-            <button hlmBtn type="button" variant="outline" [disabled]="vm.busy || !!vm.active"
+            <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
               aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'wording')">
               <studio-icon name="spark" />
               <ng-container i18n="@@examSimplifyTask">Simplify task wording</ng-container>
             </button>
           }
           @if (deliverable() !== 'student' && vm.settings.inclusions?.teacher !== false) {
-            <button hlmBtn type="button" variant="outline" [disabled]="vm.busy || !!vm.active"
-              aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'rubric')"
-              i18n="@@examRegenerateRubric">Regenerate rubric bullets</button>
+            <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+              aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'rubric')">
+              <studio-icon name="refresh" />
+              <ng-container i18n="@@examRegenerateRubric">Regenerate rubric bullets</ng-container>
+            </button>
           }
         </div>
       } @else if (!examPlan && vm.settings.brief.documentType?.audience !== 'teacher') {
-        <button hlmBtn type="button" variant="outline" aria-haspopup="dialog"
-          [disabled]="vm.busy || vm.planEditing" (click)="showWorksheetWording = true"
-          i18n="@@simplerWordingTitle">Simpler wording</button>
+        <button hlmBtn type="button" variant="outline" size="sm" aria-haspopup="dialog"
+          [disabled]="vm.busy || vm.planEditing" (click)="showWorksheetWording = true">
+          <studio-icon name="spark" />
+          <ng-container i18n="@@simplerWordingTitle">Simpler wording</ng-container>
+        </button>
       }
     </div>
 

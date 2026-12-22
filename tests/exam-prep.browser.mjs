@@ -175,6 +175,11 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
         instructions.top > Math.max(views.bottom, taskActions.bottom),
     };
   })).toEqual({ versionsBesideTitle: true, actionsBesideViews: true, instructionsFullWidth: true });
+  const editorActions = editorCard.locator('.editor-snapshot-actions button, .exam-task-toolbar button');
+  await expect(editorActions).toHaveCount(4);
+  expect(await editorActions.evaluateAll((buttons) => buttons.every((button) =>
+    button.getAttribute('data-size') === 'sm' && button.querySelector('studio-icon') && button.textContent.trim(),
+  ))).toBe(true);
   await editorCard.screenshot({ path: info.outputPath('editor-controls.png'), animations: 'disabled' });
   const checks = page.locator('#draft-review-notes');
   await expect(checks).not.toContainText('Der Schüler');
@@ -217,10 +222,10 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
   await expect(plan.getByLabel('Role for Berlin map.txt')).toBeVisible();
   await plan.getByLabel('Role for Berlin map.txt').selectOption({ label: 'Student stimulus (M1)' });
   await expect(plan.getByRole('button', { name: 'Generate exam draft' })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Open exam editor →' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open exam editor →' })).toHaveCount(0);
 });
 
-test('document header stays mounted without a document refetch across keyboard and URL tab changes', async ({ page }) => {
+test('document header stays mounted without a document refetch across keyboard and URL tab changes', async ({ page }, info) => {
   const { url } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
   const doc = await (await page.request.get(url)).json();
   const saved = await page.request.patch(url, { data: {
@@ -284,12 +289,13 @@ test('document header stays mounted without a document refetch across keyboard a
     }));
     expect(dimensions.slice(0, 3)).toEqual(Array(3).fill(dimensions[0]));
     expect(dimensions[0][1]).toBe(dimensions[0][2]);
-    expect(dimensions[3][1]).toBeGreaterThan(dimensions[0][1]);
+    expect(dimensions[3][1]).toBe(dimensions[0][1]);
     expect(dimensions[3][0]).toBe(dimensions[0][0]);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(navigation.getByRole('button')).toHaveCount(0);
 
+  await header.screenshot({ path: info.outputPath('document-header.png'), animations: 'disabled' });
   const persistentNodes = await header.locator('h1, .metadata, .document-action').elementHandles();
   const calls = [];
   page.on('request', (request) => {

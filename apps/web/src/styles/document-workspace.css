@@ -1005,20 +1005,26 @@ studio-assessment-editor > .review-warnings {
   margin-bottom: 20px;
 }
 
-.exam-review-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
+.exam-acknowledgement {
+  margin-top: 12px;
 }
 
-studio-assessment-editor .review-warnings li {
-  padding: 8px 12px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--border);
-  background: var(--card);
-  margin-top: 8px;
+.exam-acknowledgement input:not(:checked) {
+  appearance: none;
+  border: 1px solid var(--warning-ink);
+  border-radius: 3px;
+  background: transparent;
+}
+
+#draft-review-notes ul {
+  list-style: none;
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
+#draft-review-notes .exam-check-row {
+  border-top: 1px solid var(--warning-border);
+  padding-block: 8px;
 }
 
 .exam-segments {
