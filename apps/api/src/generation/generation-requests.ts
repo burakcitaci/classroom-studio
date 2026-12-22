@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Generation, Job } from '../../../../libs/contracts/src/index';
 import { ApplicationError } from '../application-error';
 import { selectSources } from '../sources/source-selection';
-import { generationParameters, PROMPT_VERSION } from './generation-defaults';
+import { generationParameters, generationPromptVersion } from './generation-defaults';
 import type { GenerationJobs } from './generation-jobs';
 import type { Generator } from './generation-provider';
 import type { CloudReview } from './generation.service';
@@ -68,7 +68,7 @@ export class GenerationRequests {
         stage: 'queued',
         created: new Date().toISOString(),
         model: settings.generationModel ?? this.generator.model,
-        promptVersion: PROMPT_VERSION,
+        promptVersion: generationPromptVersion(settings),
         parameters: generationParameters(settings),
         settings,
         sources: selected.map(({ id, name, type }) => ({ id, name, type })),

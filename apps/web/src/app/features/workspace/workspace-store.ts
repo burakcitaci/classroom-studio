@@ -1175,10 +1175,10 @@ export class WorkspaceStore implements OnDestroy {
         body: { edit: this.doc.edit, kind, acceptWarnings },
       });
       if (this.doc?.id !== id) return;
-      this.revisions = [version, ...this.revisions];
+      this.revisions = [version, ...this.revisions.filter((revision) => revision.id !== version.id)];
       this.notice =
         $localize`:@@ui_03283ea975df:Version ` +
-        version.number +
+        (version.versionLabel ?? version.number) +
         (kind === 'Ready' ? $localize`:@@ui_618a29e28acf: is ready.` : ui(' saved.'));
       await this.refresh();
     } catch (error) {
@@ -1213,7 +1213,7 @@ export class WorkspaceStore implements OnDestroy {
       this.selectTab('editor');
       this.notifications.success(
         $localize`:@@ui_03283ea975df:Version ` +
-          version.number +
+          (version.versionLabel ?? version.number) +
           $localize`:@@ui_958dbd450c0b: restored as a new working revision.`,
         {
           id: 'restore',

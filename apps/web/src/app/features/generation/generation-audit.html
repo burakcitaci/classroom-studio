@@ -2,8 +2,7 @@
   ><div class="section-head"
     ><div
       ><div class="eyebrow muted" i18n="@@ui_477c9d8abd14">GENERATION RECORD</div
-      ><h2 i18n="@@ui_59fbfec3650c">Generation audit</h2>
-      <p i18n="@@ui_5fe706f84e5d">Inspect every attempt, the materials it used and its outcome.</p></div
+      ><p i18n="@@ui_5fe706f84e5d">Inspect every attempt, the materials it used and its outcome.</p></div
     ><span class="count">{{ vm.jobs.length }}</span></div
   >
   @for (summary of vm.jobs; track summary.id) {
@@ -185,9 +184,9 @@
               </ul>
             }
             @if (revisionFor(job); as version) {
-              <button hlmBtn variant="outline" size="sm" class="mt-4" (click)="vm.viewVersion(version)"
+              <button hlmBtn variant="outline" size="sm" class="mt-4" (click)="vm.viewVersion(version); versionOpened.emit()"
                 ><ng-container i18n="@@ui_7d2549e6e274">Open resulting version</ng-container>
-                {{ version.number }}</button
+                {{ (version.versionLabel ?? version.number) }}</button
               >
             }
           </div>

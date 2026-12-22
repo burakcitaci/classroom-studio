@@ -131,6 +131,7 @@ export interface StudioDocument extends Working {
 export interface Revision {
   id: string;
   number: number;
+  versionLabel?: string;
   name?: string;
   nameEdit?: number;
   kind: 'AI' | 'Teacher' | 'Ready' | 'Restored';

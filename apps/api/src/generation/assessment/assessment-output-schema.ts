@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { questionBodySchema } from '../../../../../libs/contracts/src/index';
 
 const modelQuestion = questionBodySchema.extend({ citations: z.array(z.number().int().positive()).max(8) });
+export const replacementQuestionSchema = modelQuestion.omit({ points: true });
 export const modelAssessmentSchema = z.strictObject({
   title: z.string().trim().min(1).max(180),
   instructions: z.string().max(2500),

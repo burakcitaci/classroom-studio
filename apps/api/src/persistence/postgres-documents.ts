@@ -49,6 +49,7 @@ interface RevisionRow {
   name_edit: number;
   id: string;
   number: number;
+  version_label: string | null;
   kind: Revision['kind'];
   created: string;
   settings: string;
@@ -282,21 +283,36 @@ export class PostgresDocuments {
     return this.revision(row);
   }
 
-  async addSnapshot(id: string, kind: Revision['kind'], draft: Assessment, settings: Settings, jobId?: string) {
+  async latestSnapshot(id: string) {
+    const row = await this.db.one<RevisionRow>('SELECT * FROM revisions WHERE doc_id = $1 ORDER BY number DESC LIMIT 1', id);
+    return row && this.revision(row);
+  }
+
+  async markSnapshotReady(id: string, version: string) {
+    await this.db.run("UPDATE revisions SET kind = 'Ready' WHERE doc_id = $1 AND id = $2", id, version);
+  }
+
+  async addSnapshot(id: string, kind: Revision['kind'], draft: Assessment, settings: Settings, jobId?: string, bump: 'major' | 'minor' = 'major') {
     return this.transaction(async () => {
       await this.document(id, true);
       const revision = randomUUID();
+      const latest = await this.db.one<Pick<RevisionRow, 'number' | 'version_label'>>(
+        'SELECT number, version_label FROM revisions WHERE doc_id = $1 ORDER BY number DESC LIMIT 1', id,
+      );
+      const [major, minor = 0] = (latest?.version_label ?? String(latest?.number ?? 0)).split('.').map(Number);
+      const label = latest && bump === 'minor' ? major + '.' + (minor + 1) : String(major + 1);
       await this.db.run(
-        `INSERT INTO revisions (id, doc_id, number, kind, created, draft, settings, job_id) VALUES ($1, $2, (SELECT COALESCE(MAX(number), 0) + 1 FROM revisions WHERE doc_id = $3),
-        $4, $5, $6, $7, $8)`,
+        `INSERT INTO revisions (id, doc_id, number, kind, created, draft, settings, job_id, version_label)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
         revision,
         id,
-        id,
+        (latest?.number ?? 0) + 1,
         kind,
         now(),
         encode(draft),
         encode(settings),
         jobId ?? null,
+        label,
       );
       return this.snapshot(id, revision);
     });
@@ -306,6 +322,7 @@ export class PostgresDocuments {
     return {
       id: row.id,
       number: row.number,
+      versionLabel: row.version_label ?? String(row.number),
       name: row.name,
       nameEdit: row.name_edit,
       kind: row.kind,

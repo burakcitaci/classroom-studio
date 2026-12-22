@@ -1,6 +1,8 @@
 {
   "locale": "de",
   "translations": {
+    "replacementRepeated": "Das Modell hat die ursprüngliche Frage wiederholt. Versuche es mit einer anderen Aufgabe zum selben Thema und einem neuen Beispiel.",
+    "replacementOutputLimit": "Ollama hat das Ausgabelimit für diese Ersatzfrage erreicht. Versuche es mit einer kürzeren Frage.",
     "simplerWordingChangeCount": "Geänderte Textstellen: {$INTERPOLATION}",
     "simplerWordingNoChanges": "Diese Vorschau enthält keine Änderungen, die gespeichert werden können.",
     "simplerWordingSaving": "Separates Dokument wird gespeichert…",

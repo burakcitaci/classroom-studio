@@ -1,6 +1,8 @@
 {
   "locale": "en",
   "translations": {
+    "replacementRepeated": "The replacement repeated the original question. Write a different task on the same topic using a new example.",
+    "replacementOutputLimit": "Ollama reached the output limit for this replacement question. Try a more concise question.",
     "simplerWordingChangeCount": "Wording changes: {$INTERPOLATION}",
     "simplerWordingNoChanges": "This preview has no wording changes to save.",
     "simplerWordingSaving": "Saving separate document…",

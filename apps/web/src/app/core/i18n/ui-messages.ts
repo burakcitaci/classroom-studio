@@ -1,5 +1,7 @@
 // Display labels only. Persisted enum values and teacher content keep their original values.
 const labels: Record<string, string> = {
+  'The replacement repeated the original question. Write a different task on the same topic using a new example.': $localize`:@@replacementRepeated:The replacement repeated the original question. Write a different task on the same topic using a new example.`,
+  'Ollama reached the output limit for this replacement question. Try a more concise question.': $localize`:@@replacementOutputLimit:Ollama reached the output limit for this replacement question. Try a more concise question.`,
   'This preview has no wording changes to save.': $localize`:@@simplerWordingNoChanges:This preview has no wording changes to save.`,
   'Simpler wording requires a student draft with questions.': $localize`:@@simplerWordingNeedsDraft:Simpler wording requires a student draft with questions.`,
   'Generate a simpler wording preview before saving a copy.': $localize`:@@simplerWordingNeedsPreview:Generate a simpler wording preview before saving a copy.`,

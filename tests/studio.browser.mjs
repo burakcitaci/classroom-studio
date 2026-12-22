@@ -108,7 +108,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await previewSheet.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByLabel('I reviewed the notes').check();
   await page.getByRole('button', { name: 'Mark as ready' }).click();
-  await expect(page.getByText('Version 3 is ready.')).toBeVisible();
+  await expect(page.getByText('Version 2 is ready.')).toBeVisible();
   const exportButton = page.getByRole('button', { name: 'Export', exact: true });
   await exportButton.click();
   const exportDialog = page.getByRole('dialog', { name: 'Export document' });
@@ -149,7 +149,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(exportDialog).toBeHidden();
   await expect(exportButton).toBeFocused();
 
-  await page.getByRole('button', { name: 'Why these questions?', exact: true }).click();
+  await page.getByRole('button', { name: 'Generation audit', exact: true }).click();
   await page.getByRole('button', { name: /Draft generation.*Graph.*succeeded/ }).click();
   await expect(page.getByText('assessment-v9')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open resulting version 1' })).toBeVisible();
@@ -172,6 +172,20 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.getByLabel('Question text').first()).toHaveValue(oldPrompt);
   await page.getByRole('button', { name: 'Replace question' }).click();
   await expect(page.getByLabel('Question text').first()).not.toHaveValue(oldPrompt);
+  const replacement = await page.getByLabel('Question text').first().inputValue();
+  await expect.poll(async () => {
+    const id = new URL(page.url()).searchParams.get('document');
+    const versions = await (await page.request.get('/api/documents/' + id + '/versions')).json();
+    return versions[0]?.draft.sections[0].questions[0].prompt;
+  }).toBe(replacement);
+  await page.getByRole('tab', { name: 'History', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Preview version \d+\.1$/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Generation audit', exact: true }).click();
+  const audit = page.getByRole('dialog', { name: 'Generation audit', exact: true });
+  await expect(audit.getByText('Question regeneration', { exact: true })).toBeVisible();
+  await expect(audit.getByText('Draft generation', { exact: true }).first()).toBeVisible();
+  await audit.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(page.getByRole('tab', { name: 'History', exact: true })).toHaveAttribute('aria-selected', 'true');
   expect(faults).toEqual([]);
 });
 

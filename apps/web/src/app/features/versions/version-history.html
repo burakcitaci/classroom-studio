@@ -15,7 +15,7 @@
             <strong class="version-custom-name">{{ version.name }}</strong>
           }
           <strong
-            ><ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ version.number }} ·
+            ><ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ (version.versionLabel ?? version.number) }} ·
             {{ version.draft.title }}</strong
           ><small
             >{{ time(version.created) }} · {{ points(version.draft) }}
@@ -24,7 +24,7 @@
         >
         <span hlmBadge [variant]="version.kind === 'Ready' ? 'success' : 'neutral'">{{ ui(version.kind) }}</span>
         <button hlmBtn variant="outline" size="sm" (click)="vm.viewVersion(version)"
-          ><ng-container i18n="@@ui_933d4419bb90">Preview version</ng-container> {{ version.number }}</button
+          ><ng-container i18n="@@ui_933d4419bb90">Preview version</ng-container> {{ (version.versionLabel ?? version.number) }}</button
         >
         <div class="history-actions button-row"
           ><button
@@ -32,7 +32,7 @@
             variant="ghost"
             size="sm"
             (click)="editName(version)"
-            [attr.aria-label]="copy.renameVersion + ' ' + version.number"
+            [attr.aria-label]="copy.renameVersion + ' ' + (version.versionLabel ?? version.number)"
             ><studio-icon name="edit" />{{ copy.renameVersion }}</button
           ><button hlmBtn variant="ghost" size="sm" [disabled]="vm.busy" (click)="vm.restore(version)">{{
             ui('Restore as working draft')
@@ -59,7 +59,7 @@
       ><div class="section-head"
         ><div
           ><div class="eyebrow muted"
-            ><ng-container i18n="@@ui_b33892fbddef">VERSION</ng-container> {{ version.number }} ·
+            ><ng-container i18n="@@ui_b33892fbddef">VERSION</ng-container> {{ (version.versionLabel ?? version.number) }} ·
             {{ ui(version.kind).toUpperCase() }}</div
           >
           <h2>{{ version.name || version.draft.title }}</h2><p>{{ version.draft.instructions }}</p></div
@@ -143,7 +143,7 @@
           [(ngModel)]="nameDraft"
           maxlength="120"
           [disabled]="savingName"
-          [placeholder]="ui('Version') + ' ' + version.number"
+          [placeholder]="ui('Version') + ' ' + (version.versionLabel ?? version.number)"
       /></label>
       <div class="button-row dialog-actions"
         ><button hlmBtn variant="outline" type="button" [disabled]="savingName" (click)="renaming = undefined">{{

@@ -58,7 +58,7 @@ export class VersionComparison {
           ...found,
           label:
             $localize`:@@ui_03283ea975df:Version ` +
-            found.number +
+            (found.versionLabel ?? found.number) +
             (found.name ? ' · ' + found.name : '') +
             ' · ' +
             found.kind,

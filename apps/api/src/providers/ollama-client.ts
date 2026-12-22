@@ -18,6 +18,7 @@ interface ChatRequest {
   schema: z.ZodType;
   name: string;
   outputLimit: number;
+  limitMessage?: string;
 }
 
 function isRepetitionAbort(error: unknown) {
@@ -51,7 +52,7 @@ export class OllamaClient {
     return details.success && !details.data.remote_host && details.data.capabilities.includes('completion');
   }
 
-  async complete({ model, instructions, input, schema, name, outputLimit }: ChatRequest) {
+  async complete({ model, instructions, input, schema, name, outputLimit, limitMessage }: ChatRequest) {
     const body = {
       model,
       stream: false,
@@ -98,7 +99,9 @@ export class OllamaClient {
     }
     const response = chatResponse.parse(reply);
     if (response.done_reason === 'length') {
-      throw new ProviderError(name + ' reached the output limit. Try a shorter assessment or fewer materials.');
+      throw new ProviderError(
+        limitMessage ?? name + ' reached the output limit. Try a shorter assessment or fewer materials.',
+      );
     }
     const usage = { input: response.prompt_eval_count, output: response.eval_count };
     let output: unknown;

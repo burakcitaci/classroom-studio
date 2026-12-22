@@ -881,3 +881,39 @@ test('global audit titles never fall back to the teacher prompt', async () => {
   assert.doesNotMatch(row.title, /Private audit brief/);
   assert.equal((await client.json('/audit?query=' + encodeURIComponent(privatePrompt))).total, 0);
 });
+
+test('saving a single question advances the minor version and a new draft advances the whole version', async () => {
+  const created = await client.create();
+  const path = '/documents/' + created.id;
+  const settings = { ...created.settings, brief: { ...created.settings.brief, brief: 'Create a geography quiz.' } };
+  const draft = {
+    title: 'Version numbering quiz', instructions: '', teacherNotes: '', evidence: [], warnings: [],
+    sections: [{ id: randomUUID(), title: 'Maps', instructions: '', questions: [{
+      id: randomUUID(), prompt: 'Name a cardinal direction.', points: 2, lines: 2, answer: 'North.',
+      rubric: 'Two points for a valid direction.', citations: [],
+    }] }],
+  };
+  let doc = await client.update(created, { settings, draft });
+  const save = () => client.json(path + '/versions', { method: 'POST', body: { edit: doc.edit, kind: 'Teacher' } });
+  for (const label of ['1', '2', '3']) assert.equal((await save()).versionLabel, label);
+  for (const [label, prompt] of [['3.1', 'What is the opposite of north?'], ['3.2', 'What is the opposite of east?']]) {
+    draft.sections[0].questions[0].prompt = prompt;
+    doc = await client.update(doc, { draft });
+    assert.equal((await save()).versionLabel, label);
+  }
+  const beforeReady = await client.json(path + '/versions');
+  const ready = await client.json(path + '/versions', {
+    method: 'POST', body: { edit: doc.edit, kind: 'Ready' },
+  });
+  assert.equal(ready.id, beforeReady[0].id);
+  assert.equal(ready.versionLabel, '3.2');
+  assert.equal(ready.kind, 'Ready');
+  assert.equal((await client.json(path + '/versions')).length, beforeReady.length);
+  assert.equal((await client.doc(doc.id)).ready, true);
+  doc = await client.doc(doc.id);
+  const generation = await client.attempt(doc, settings);
+  assert.equal((await client.terminal(doc.id, generation)).stage, 'succeeded');
+  const versions = await client.json(path + '/versions');
+  assert.deepEqual(versions.map(row => row.versionLabel), ['4', '3.2', '3.1', '3', '2', '1']);
+  assert.equal(versions[3].draft.sections[0].questions[0].prompt, 'Name a cardinal direction.');
+});

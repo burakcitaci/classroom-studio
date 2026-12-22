@@ -69,9 +69,9 @@ test('workspace tabs support arrow keys and audit drawer restores focus', async 
   await page.keyboard.press('Home');
   await expect(tabs.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowRight');
-  const audit = page.getByRole('button', { name: 'Why these questions?', exact: true });
+  const audit = page.getByRole('button', { name: 'Generation audit', exact: true });
   await audit.click();
-  await expect(page.getByRole('dialog', { name: 'Why these questions?', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Generation audit', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Generation audit', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(audit).toBeFocused();

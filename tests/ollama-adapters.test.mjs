@@ -28,6 +28,37 @@ import { ConfiguredGemini } from '../dist/api/apps/api/src/providers/configured-
 import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
+
+test('Ollama regenerates one question with a smaller budget and retries a duplicate', async (t) => {
+  const existing = { id: randomUUID(), ...transportOutput.sections[0].questions[0], citations: [] };
+  const settings = { ...initialSettings(), questionId: existing.id };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    const { points, id, ...question } = existing;
+    const output = {
+      ...question,
+      prompt: requests.length === 1 ? existing.prompt : 'Which cardinal direction is opposite to south?',
+    };
+    return Response.json({ message: { content: JSON.stringify(output) }, prompt_eval_count: 100, eval_count: 40 });
+  });
+  const result = await new OllamaGenerator('http://127.0.0.1:11434', 'test-model').generate({
+    settings,
+    existing,
+    evidence: [],
+    format: [],
+  });
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0].options.num_predict, 3000);
+  assert.ok(requests[0].format.properties.prompt);
+  assert.equal(requests[0].format.properties.sections, undefined);
+  assert.equal(requests[0].format.properties.points, undefined);
+  assert.match(JSON.parse(requests[1].messages[1].content).feedback, /repeated the original/);
+  assert.equal(result.output.sections[0].questions[0].points, existing.points);
+  assert.notEqual(result.output.sections[0].questions[0].prompt, existing.prompt);
+  assert.deepEqual(result.usage, { input: 200, output: 80 });
+});
 import { ClassChat } from '../dist/api/apps/api/src/classrooms/class-chat.js';
 
 test('demo chat accepts direct follow-ups without turning a repeated request into a title', async () => {

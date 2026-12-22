@@ -266,7 +266,7 @@ test('Abitur task slots and output budget are explicit, without changing ordinar
   assert.deepEqual(Object.keys(schema.shape.sections.shape), ['area1', 'area2', 'area3']);
   assert.deepEqual(Object.keys(schema.shape.sections.shape.area1.shape.questions.shape), ['task1', 'task2']);
   assert.equal(generationParameters(settings).numPredict, 10000);
-  assert.equal(generationParameters({ ...settings, questionId: randomUUID() }).numPredict, 5500);
+  assert.equal(generationParameters({ ...settings, questionId: randomUUID() }).numPredict, 3000);
   assert.equal(generationParameters(initialSettings()).numPredict, 5500);
 });
 

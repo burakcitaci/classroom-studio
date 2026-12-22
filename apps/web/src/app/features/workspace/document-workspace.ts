@@ -65,5 +65,12 @@ export class DocumentWorkspace {
   protected readonly points = totalPoints;
   protected showFiling = false;
   protected showDuplicate = false;
+  protected showAudit = false;
+  protected readonly auditTitle = $localize`:@@ui_59fbfec3650c:Generation audit`;
+
+  protected closeAudit() {
+    this.showAudit = false;
+    if (this.vm.tab === 'audit') this.vm.selectTab('editor');
+  }
   protected showSimplerWording = false;
 }

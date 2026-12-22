@@ -213,6 +213,6 @@ test('review notes stay visible, draft saving is allowed and readiness points to
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();
   await notes.getByLabel('I reviewed the notes').check();
   await page.getByRole('button', { name: 'Mark as ready', exact: true }).click();
-  await expect(page.getByText('Version 2 is ready.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Version 1 is ready.', { exact: true })).toBeVisible();
   expect((await (await page.request.get('/api/documents/' + created.id)).json()).ready).toBe(true);
 });

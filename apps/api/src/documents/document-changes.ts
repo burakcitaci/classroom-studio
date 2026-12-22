@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   readinessIssues,
   type Assessment,
@@ -15,7 +16,9 @@ export interface DocumentChangeStore {
   document(id: string, lock?: boolean): Promise<StudioDocument>;
   replaceWorking(id: string, edit: number, draft: Assessment | null, settings: Settings): Promise<boolean>;
   markReady(id: string): Promise<void>;
+  markSnapshotReady(id: string, version: string): Promise<void>;
   snapshots(id: string): Promise<Revision[]>;
+  latestSnapshot(id: string): Promise<Revision | undefined>;
   snapshot(id: string, version: string): Promise<Revision>;
   addSnapshot(
     id: string,
@@ -23,6 +26,7 @@ export interface DocumentChangeStore {
     draft: Assessment,
     settings: Settings,
     jobId?: string,
+    bump?: 'major' | 'minor',
   ): Promise<Revision>;
   findMatchingSnapshot(id: string, draft: Assessment, settings: Settings): Promise<{ id: string } | undefined>;
   updateSnapshotName(id: string, version: string, name: string, nameEdit: number): Promise<boolean>;
@@ -94,7 +98,15 @@ export class DocumentChanges {
           throw new ApplicationError('invalid', message, { message, issues });
         }
       }
-      const revision = await this.store.addSnapshot(id, kind, current.draft, current.settings);
+      const previous = await this.store.latestSnapshot(id);
+      if (kind === 'Ready' && previous &&
+        isDeepStrictEqual(previous.draft, current.draft) && isDeepStrictEqual(previous.settings, current.settings)) {
+        await this.store.markSnapshotReady(id, previous.id);
+        await this.store.markReady(id);
+        return { ...previous, kind: 'Ready' as const };
+      }
+      const minor = previous && onlyOneQuestionChanged(previous, current.draft, current.settings);
+      const revision = await this.store.addSnapshot(id, kind, current.draft, current.settings, undefined, minor ? 'minor' : 'major');
       if (kind === 'Ready') await this.store.markReady(id);
       return revision;
     });
@@ -140,4 +152,21 @@ export class DocumentChanges {
     }
     return this.store.snapshot(id, version);
   }
+}
+
+function onlyOneQuestionChanged(previous: Revision, current: Assessment, settings: Settings): boolean {
+  const { sections: before, evidence: _oldEvidence, warnings: _oldWarnings, ...oldFields } = previous.draft;
+  const { sections: after, evidence: _newEvidence, warnings: _newWarnings, ...newFields } = current;
+  if (!isDeepStrictEqual(previous.settings, settings) || !isDeepStrictEqual(oldFields, newFields) ||
+      before.length !== after.length) return false;
+  let changes = 0;
+  for (const [index, section] of before.entries()) {
+    const { questions: oldQuestions, ...oldSection } = section;
+    const { questions: newQuestions, ...newSection } = after[index];
+    if (!isDeepStrictEqual(oldSection, newSection) || oldQuestions.length !== newQuestions.length) return false;
+    for (const [position, question] of oldQuestions.entries()) {
+      if (!isDeepStrictEqual(question, newQuestions[position]) && ++changes > 1) return false;
+    }
+  }
+  return changes === 1;
 }

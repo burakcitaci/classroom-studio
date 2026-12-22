@@ -236,7 +236,8 @@ export class AssessmentEditor {
     }
   }
 
-  protected replaceQuestion(job: Job) {
+  protected async replaceQuestion(job: Job) {
+    if (this.vm.busy) return;
     const section = this.vm.draft?.sections.find((row) => row.questions.some((q) => q.id === job.settings.questionId));
     if (!section || !job.preview || !this.vm.draft) return;
     const current = section.questions.findIndex((question) => question.id === job.settings.questionId);
@@ -247,7 +248,7 @@ export class AssessmentEditor {
     );
     this.vm.draft.warnings = [...new Set([...this.vm.draft.warnings, ...job.warnings])].slice(0, 24);
     this.previewJob.set(undefined);
-    this.vm.notice = $localize`:@@ui_6c0dbf121b69:Question replaced in the working draft.`;
     this.vm.change();
+    await this.vm.saveVersion('Teacher');
   }
 }

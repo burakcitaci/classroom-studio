@@ -95,7 +95,7 @@
           @if (version.name) {
             {{ version.name }} ·
           }
-          <ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ version.number }} · {{ version.draft.title }}
+          <ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ (version.versionLabel ?? version.number) }} · {{ version.draft.title }}
         } @else {
           <ng-container i18n="@@exportWorkingDraft">Working draft</ng-container> · {{ vm.draft?.title }}
         }
@@ -154,11 +154,9 @@
         >
       }
     </div>
-    @if (selectedTab === 'editor') {
-      <button hlmBtn variant="ghost" size="sm" type="button" aria-haspopup="dialog" (click)="vm.selectTab('audit')"
-        ><studio-icon name="audit" />{{ copy.why }}</button
-      >
-    }
+    <button hlmBtn variant="outline" size="sm" type="button" aria-haspopup="dialog" (click)="showAudit = true"
+      ><studio-icon name="audit" />{{ auditTitle }}</button
+    >
   </nav>
   @for (panel of tabs; track panel.id) {
     <div
@@ -185,7 +183,7 @@
       }
     </div>
   }
-  @if (vm.tab === 'audit') {
-    <hlm-sheet [title]="copy.why" (closed)="vm.selectTab('editor')"><studio-generation-audit /></hlm-sheet>
+  @if (showAudit || vm.tab === 'audit') {
+    <hlm-sheet [title]="auditTitle" (closed)="closeAudit()"><studio-generation-audit (versionOpened)="closeAudit()" /></hlm-sheet>
   }
 }

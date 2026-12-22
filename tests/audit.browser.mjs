@@ -66,6 +66,16 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(page.getByRole('button', { name: /^Draft generation/ })).toHaveAttribute('aria-expanded', 'true');
   await page.reload();
   await expect(page.getByRole('button', { name: /^Draft generation/ })).toHaveAttribute('aria-expanded', 'true');
+  await page.getByRole('dialog').getByRole('button', { name: 'Close dialog' }).click();
+  await page.getByRole('button', { name: 'Generation audit', exact: true }).click();
+  const run = page.getByRole('button', { name: /^Draft generation/ });
+  await run.click();
+  await page.getByText('Brief and options', { exact: true }).click();
+  const activity = (response) => response.url().endsWith('/api/documents/' + document.id + '/activity');
+  await page.waitForResponse(activity);
+  await page.waitForResponse(activity);
+  await expect(run).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByText(settings.brief.brief, { exact: true })).toBeVisible();
 });
 
 test('audit refresh keeps the last results and retry requests the failed page', async ({ page }) => {

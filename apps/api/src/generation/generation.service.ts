@@ -1,5 +1,5 @@
 import type { Brief, Job } from '../../../../libs/contracts/src/index';
-import { PROMPT_VERSION } from './generation-defaults';
+import { generationPromptVersion, PROMPT_VERSION } from './generation-defaults';
 import type { GenerationContext, Generator } from './generation-provider';
 import { addUsage, reviewDraft } from './generation-review';
 import { prepareGenerationSources } from './generation-sources';
@@ -114,7 +114,7 @@ export class GenerationService {
     if (
       audit.model !== (settings.generationModel ?? this.generator.model) ||
       (settings.generationModel && !this.generator.listModels) ||
-      audit.promptVersion !== PROMPT_VERSION
+      audit.promptVersion !== generationPromptVersion(settings)
     ) {
       throw new ProviderError('Generation settings changed after this request was queued. Start a new attempt.');
     }

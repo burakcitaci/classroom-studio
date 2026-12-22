@@ -64,7 +64,7 @@
               <p><strong i18n="@@ui_a16a4eda7cb2">Answer</strong> {{ job.preview?.answer }}</p
               ><p><strong i18n="@@ui_a6e081bd4fc6">Scoring</strong> {{ job.preview?.rubric }}</p>
               <div class="button-row"
-                ><button hlmBtn variant="default" size="sm" (click)="replaceQuestion(job)" i18n="@@ui_03aa2f263b0f"
+                ><button hlmBtn variant="default" size="sm" [disabled]="vm.busy" (click)="replaceQuestion(job)" i18n="@@ui_03aa2f263b0f"
                   >Replace question</button
                 >
                 <button hlmBtn variant="outline" size="sm" (click)="previewJob.set(undefined)" i18n="@@ui_baa5503537a8"

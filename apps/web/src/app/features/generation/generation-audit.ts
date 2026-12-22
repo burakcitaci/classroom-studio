@@ -4,7 +4,7 @@ import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { EmptyState, designCopy } from '../../shared/studio-ui';
 import { ui } from '../../core/i18n/ui-messages';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, output, signal } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { roleLabels, type Job, type JobSummary } from '../../../../../../libs/contracts/src';
@@ -17,6 +17,7 @@ import { formatTimestamp } from '../../shared/format-timestamp';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class GenerationAudit {
+  readonly versionOpened = output<void>();
   protected readonly copy = designCopy;
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
@@ -24,7 +25,9 @@ export class GenerationAudit {
   protected get vm() {
     return this.workspace.view;
   }
-  protected readonly currentAudit = linkedSignal(() => this.vm.auditJobId ?? '');
+  // Workspace polling republishes the view even when the deep link is unchanged.
+  private readonly linkedRun = computed(() => this.vm.auditJobId ?? '');
+  protected readonly currentAudit = linkedSignal(() => this.linkedRun());
   protected readonly detail = signal<Job | undefined>(undefined);
   protected readonly error = signal('');
   private readonly selectedState = computed(() => {

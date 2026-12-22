@@ -83,9 +83,9 @@ function taskInstruction({ settings, existing }: GenerationContext, fixedMarks: 
   if (fixedSlots)
     return 'Fill every required area and task slot in the schema. Each area needs its own meaningful heading and distinct tasks. Choose question marks that sum to the requested total if supplied. Keep answers and rubrics concrete and concise.';
   if (existing && settings.brief.documentType?.audience === 'teacher')
-    return 'Return exactly one improved solution and rubric for the same reference task. Keep its exact point value and task wording.';
+    return 'Improve the solution and rubric for the same reference task. Keep the original question wording.';
   if (existing)
-    return 'Return exactly one replacement question in one section. Keep its exact point value. Change the question scenario.';
+    return 'Write a different question that tests the same learning goal. Use a new scenario, example, or values. Do not copy or paraphrase the original question.';
   const { totalPoints } = settings.brief;
   return totalPoints !== null
     ? 'Create a complete assessment. The points of all questions must sum to exactly ' + totalPoints + '.'

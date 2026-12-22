@@ -24,7 +24,7 @@
         }
         @for (version of vm.revisions; track version.id) {
           <option [value]="version.id"
-            ><ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ version.number
+            ><ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ (version.versionLabel ?? version.number)
             }}{{ version.name ? ' · ' + version.name : '' }} · {{ ui(version.kind) }}</option
           >
         }
@@ -39,7 +39,7 @@
         }
         @for (version of vm.revisions; track version.id) {
           <option [value]="version.id"
-            ><ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ version.number
+            ><ng-container i18n="@@ui_2da600bf9404">Version</ng-container> {{ (version.versionLabel ?? version.number)
             }}{{ version.name ? ' · ' + version.name : '' }} · {{ ui(version.kind) }}</option
           >
         }
