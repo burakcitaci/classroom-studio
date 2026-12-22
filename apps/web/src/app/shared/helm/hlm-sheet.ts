@@ -11,6 +11,7 @@ import { TeacherDialog } from '../teacher-dialog/teacher-dialog';
       [description]="description()"
       [busy]="busy()"
       (closed)="closed.emit()">
+      <ng-content select="[dialog-description-action]" ngProjectAs="[dialog-description-action]" />
       <ng-content />
     </studio-teacher-dialog>
   `,

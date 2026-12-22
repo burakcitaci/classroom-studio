@@ -53,7 +53,14 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(detailSheet.getByText('Generation parameters', { exact: true })).toBeVisible();
   await expect(detailSheet.getByRole('heading', { name: 'Retrieval settings', exact: true })).toBeVisible();
   await expect(detailSheet.getByText('Classroom templates (demo)', { exact: true })).toBeVisible();
-  await detailSheet.getByRole('button', { name: 'See document', exact: true }).click();
+  const seeDocument = detailSheet.locator('.dialog-heading').getByRole('button', { name: 'See document', exact: true });
+  await expect(seeDocument).toBeVisible();
+  const edgeGap = await seeDocument.evaluate((button) => {
+    const card = button.closest('.drawer-panel').querySelector('section');
+    return Math.abs(button.getBoundingClientRect().right - card.getBoundingClientRect().right);
+  });
+  expect(edgeGap).toBeLessThan(1);
+  await seeDocument.click();
   await expect(page.getByRole('heading', { name: 'Generation audit', exact: true })).toBeVisible();
   await expect(page).toHaveURL(new RegExp('run=' + job.id));
   await expect(page.getByRole('button', { name: /^Draft generation/ })).toHaveAttribute('aria-expanded', 'true');

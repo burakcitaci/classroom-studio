@@ -49,19 +49,19 @@
           >
         }
         @if (adaptation.original.instructions || adaptation.draft.instructions) {
-        <section hlmCard class="p-4">
-          <h3 i18n="@@simplerWordingInstructions">Worksheet instructions</h3>
-          <div class="grid gap-4 sm:grid-cols-2 mt-3">
-            <div
-              ><h4 i18n="@@simplerWordingOriginal">Original</h4
-              ><p class="whitespace-pre-wrap">{{ adaptation.original.instructions }}</p></div
-            >
-            <div
-              ><h4 i18n="@@simplerWordingAdapted">Simpler wording</h4
-              ><p class="whitespace-pre-wrap">{{ adaptation.draft.instructions }}</p></div
-            >
-          </div>
-        </section>
+          <section hlmCard class="p-4">
+            <h3 i18n="@@simplerWordingInstructions">Worksheet instructions</h3>
+            <div class="grid gap-4 sm:grid-cols-2 mt-3">
+              <div
+                ><h4 i18n="@@simplerWordingOriginal">Original</h4
+                ><p class="whitespace-pre-wrap">{{ adaptation.original.instructions }}</p></div
+              >
+              <div
+                ><h4 i18n="@@simplerWordingAdapted">Simpler wording</h4
+                ><p class="whitespace-pre-wrap">{{ adaptation.draft.instructions }}</p></div
+              >
+            </div>
+          </section>
         }
         @for (section of adaptation.original.sections; track section.id; let s = $index) {
           <section hlmCard class="p-4 space-y-4">
@@ -101,26 +101,28 @@
           </section>
         }
         <div class="sticky bottom-0 z-10 grid gap-2 border-t border-border bg-card py-3">
-        @if (!changes() && !job.adaptedDocumentId) {
-          <p role="status" class="muted" i18n="@@simplerWordingNoChanges">This preview has no wording changes to save.</p>
-        }
-        @if (saveError()) {
-          <p class="message danger" role="alert">{{ saveError() }}</p>
-        }
-        <button
-          hlmBtn
-          type="button"
-          class="w-full sm:w-fit"
-          [disabled]="saving() || vm.busy || !!vm.active || (!job.adaptedDocumentId && (stale || !changes()))"
-          (click)="save()">
-          @if (saving()) {
-            <ng-container i18n="@@simplerWordingSaving">Saving separate document…</ng-container>
-          } @else if (job.adaptedDocumentId) {
-            <ng-container i18n="@@simplerWordingOpen">Open saved copy</ng-container>
-          } @else {
-            <ng-container i18n="@@simplerWordingSave">Save as separate document</ng-container>
+          @if (!changes() && !job.adaptedDocumentId) {
+            <p role="status" class="muted" i18n="@@simplerWordingNoChanges"
+              >This preview has no wording changes to save.</p
+            >
           }
-        </button>
+          @if (saveError()) {
+            <p class="message danger" role="alert">{{ saveError() }}</p>
+          }
+          <button
+            hlmBtn
+            type="button"
+            class="w-full sm:w-fit"
+            [disabled]="saving() || vm.busy || !!vm.active || (!job.adaptedDocumentId && (stale || !changes()))"
+            (click)="save()">
+            @if (saving()) {
+              <ng-container i18n="@@simplerWordingSaving">Saving separate document…</ng-container>
+            } @else if (job.adaptedDocumentId) {
+              <ng-container i18n="@@simplerWordingOpen">Open saved copy</ng-container>
+            } @else {
+              <ng-container i18n="@@simplerWordingSave">Save as separate document</ng-container>
+            }
+          </button>
         </div>
       </div>
     }

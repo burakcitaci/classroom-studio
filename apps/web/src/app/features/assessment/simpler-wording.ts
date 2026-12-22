@@ -85,7 +85,8 @@ export class SimplerWording {
     this.saveError.set('');
     try {
       if (await this.vm.saveAdaptation(job)) this.closed.emit();
-      else this.saveError.set(this.vm.error || $localize`:@@simplerWordingSaveFailed:Could not save the copy. Try again.`);
+      else
+        this.saveError.set(this.vm.error || $localize`:@@simplerWordingSaveFailed:Could not save the copy. Try again.`);
     } finally {
       this.saving.set(false);
     }

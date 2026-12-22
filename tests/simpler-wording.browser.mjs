@@ -61,8 +61,11 @@ test('simpler wording can be previewed, reopened and saved separately without ch
   await trigger.click();
   await expect(sheet.getByText('Explain weather.', { exact: true })).toBeVisible();
   await expect(sheet.getByText('Wording changes: 2')).toBeVisible();
-  await page.route('**/api/documents/' + original.id + '/adaptations/*',
-    route => route.fulfill({ status: 503, json: { message: 'Save temporarily unavailable.' } }), { times: 1 });
+  await page.route(
+    '**/api/documents/' + original.id + '/adaptations/*',
+    (route) => route.fulfill({ status: 503, json: { message: 'Save temporarily unavailable.' } }),
+    { times: 1 },
+  );
   await sheet.getByRole('button', { name: 'Save as separate document' }).click();
   await expect(sheet.getByRole('alert')).toHaveText('Save temporarily unavailable.');
   await sheet.getByRole('button', { name: 'Save as separate document' }).click();
@@ -82,9 +85,9 @@ test('an unchanged preview cannot be saved from the drawer or the API', async ({
   const doc = await worksheet(page);
   doc.draft.instructions = 'Use the notes.';
   doc.draft.sections[0].questions[0].prompt = 'Explain weather.';
-  const update = await page.request.patch('/api/documents/' + doc.id, { data: {
-    edit: doc.edit, draft: doc.draft, settings: doc.settings,
-  } });
+  const update = await page.request.patch('/api/documents/' + doc.id, {
+    data: { edit: doc.edit, draft: doc.draft, settings: doc.settings },
+  });
   expect(update.ok()).toBe(true);
   const current = await update.json();
   await page.reload();

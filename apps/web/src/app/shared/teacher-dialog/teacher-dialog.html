@@ -5,12 +5,7 @@
       [class.drawer-panel]="placement() === 'drawer'"
       [class.navigation-panel]="placement() === 'navigation'">
       <div class="dialog-heading">
-        <div>
-          <h2 brnDialogTitle>{{ title() }}</h2>
-          @if (description()) {
-            <p brnDialogDescription>{{ description() }}</p>
-          }
-        </div>
+        <h2 brnDialogTitle>{{ title() }}</h2>
         <button
           brnDialogClose
           hlmBtn
@@ -22,6 +17,12 @@
           [disabled]="busy()">
           <studio-icon name="x" />
         </button>
+        @if (description()) {
+          <div class="dialog-description flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p brnDialogDescription>{{ description() }}</p>
+            <ng-content select="[dialog-description-action]" />
+          </div>
+        }
       </div>
       <ng-content />
       <div class="dialog-footer"><ng-content select="[dialog-footer]" /></div>
