@@ -10,7 +10,7 @@ const summary = (job) => ({
 });
 
 test('a poll started before generation cannot clear and replay its notification', async ({ page }) => {
-  const doc = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
+  const doc = await (await page.request.post('/api/documents', { data: { kind: 'Quiz' } })).json();
   expect(
     (
       await page.request.patch('/api/documents/' + doc.id, {
@@ -61,7 +61,7 @@ test('a poll started before generation cannot clear and replay its notification'
 });
 
 test('a delayed generation response does not repeat the writing notification', async ({ page }) => {
-  const doc = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
+  const doc = await (await page.request.post('/api/documents', { data: { kind: 'Quiz' } })).json();
   expect(
     (
       await page.request.patch('/api/documents/' + doc.id, {

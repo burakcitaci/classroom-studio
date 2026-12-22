@@ -76,7 +76,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.locator('.teacher-fields .evidence summary').first().click();
   await expect(page.locator('.teacher-fields blockquote').first()).toBeVisible();
 
-  await page.getByLabel('Bearbeitungshinweise (student instructions)').fill('Answer every question in your own words.');
+  await page.getByLabel('General student instructions (Bearbeitungshinweise)').fill('Answer every question in your own words.');
   await page.getByLabel('Task stem for students (Aufgabenstellung)').first().fill('Write an example of a food chain and name its producer.');
   await page.getByLabel('Expected answers (Erwartungshorizont)', { exact: true }).first().fill('PRIVATE_ANSWER_BROWSER');
   await page.getByLabel('Point breakdown and scoring guidance').first().fill('PRIVATE_RUBRIC_BROWSER');
@@ -168,7 +168,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.getByRole('heading', { name: 'Version history' })).toBeVisible();
   await page.locator('.snapshot').getByRole('button', { name: 'Restore as working draft' }).click();
   await expect(page.getByText('Version 1 restored as a new working revision.')).toBeVisible();
-  await expect(page.getByLabel('Bearbeitungshinweise (student instructions)')).not.toHaveValue('Answer every question in your own words.');
+  await expect(page.getByLabel('General student instructions (Bearbeitungshinweise)')).not.toHaveValue('Answer every question in your own words.');
   const oldPrompt = await page.getByLabel('Task stem for students (Aufgabenstellung)').first().inputValue();
   await page.getByRole('button', { name: 'Regenerate question' }).first().click();
   await page.getByRole('button', { name: 'Preview regenerated question' }).first().click();

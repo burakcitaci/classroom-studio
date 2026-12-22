@@ -135,7 +135,7 @@ test('student package keeps the original illustrated stimulus byte for byte', as
   expect((await page.request.get(url + '/export?copy=teacher&format=package')).status()).toBe(400);
 });
 
-test('exam plan and editor replace legacy grading copy and keep the compact workflow', async ({ page }) => {
+test('exam plan and editor replace legacy grading copy and keep the compact workflow', async ({ page }, info) => {
   const { url } = await seed(page);
   const oldPlan = 'Du bist ein erfahrener Gymnasiallehrer und Abiturprüfer. Die eingereichte Schülerantwort ist zu bewerten. ### Eingabedaten';
   const doc = await (await page.request.get(url)).json();
@@ -157,7 +157,25 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
   expect(await page.locator('.document-header h1').evaluate((heading) => heading.offsetHeight / parseFloat(getComputedStyle(heading).lineHeight))).toBeLessThanOrEqual(2.1);
   await expect(page.locator('.document-header-actions > .document-action, .document-header-actions > details > summary')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Simpler wording', exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Bearbeitungshinweise (student instructions)')).toHaveValue(/^Bearbeitungszeit: 240 Minuten/);
+  await expect(page.getByLabel('General student instructions (Bearbeitungshinweise)')).toHaveValue(/^Bearbeitungszeit: 240 Minuten/);
+  const editorCard = page.locator('.editor-head');
+  expect(await editorCard.evaluate((card) => {
+    const rect = (selector) => card.querySelector(selector).getBoundingClientRect();
+    const intro = rect('.editor-intro');
+    const versions = rect('.editor-snapshot-actions');
+    const views = rect('.exam-segments');
+    const taskActions = rect('.exam-task-toolbar');
+    const instructions = rect('.editor-instructions textarea');
+    return {
+      versionsBesideTitle: versions.left >= intro.right && Math.abs(versions.top - intro.top) <= 1,
+      actionsBesideViews: taskActions.left >= views.right &&
+        Math.abs((taskActions.top + taskActions.bottom) - (views.top + views.bottom)) <= 2,
+      instructionsFullWidth: Math.abs(instructions.left - views.left) <= 1 &&
+        Math.abs(instructions.right - versions.right) <= 1 &&
+        instructions.top > Math.max(views.bottom, taskActions.bottom),
+    };
+  })).toEqual({ versionsBesideTitle: true, actionsBesideViews: true, instructionsFullWidth: true });
+  await editorCard.screenshot({ path: info.outputPath('editor-controls.png'), animations: 'disabled' });
   const checks = page.locator('#draft-review-notes');
   await expect(checks).not.toContainText('Der Schüler');
   await expect(checks.getByRole('button', { name: 'Locate in Task 1' })).toBeVisible();
@@ -227,12 +245,17 @@ test('document header stays mounted without a document refetch across keyboard a
   await expect(header.locator('.metadata')).toContainText('Eigener Typ · Deutsch · Geographie · Abitur (Q-Phase) · 80 Punkte');
   await expect(approve).toBeDisabled();
   await expect(actions).toHaveCount(4);
-  expect(await actions.allTextContents()).toEqual(expect.arrayContaining([
-    expect.stringContaining('Erstellungsprotokoll'),
-    expect.stringContaining('Dokumentationen'),
-    expect.stringContaining('Exportieren'),
-    expect.stringContaining('Prüfung freigeben'),
-  ]));
+  const iconActions = header.locator('.document-action[data-size="icon"]');
+  await expect(iconActions).toHaveCount(3);
+  const iconLabels = await iconActions.evaluateAll((nodes) => nodes.map((node) => ({
+    label: node.getAttribute('aria-label'),
+    tooltip: node.getAttribute('title'),
+    text: node.textContent.trim(),
+    icons: node.querySelectorAll('studio-icon').length,
+  })));
+  expect(iconLabels).toEqual(['Erstellungsprotokoll', 'Dokumentationen', 'Exportieren'].map((label) => ({
+    label, tooltip: label, text: '', icons: 1,
+  })));
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await header.evaluate((element) => {
@@ -254,12 +277,15 @@ test('document header stays mounted without a document refetch across keyboard a
       const style = getComputedStyle(node);
       const rect = node.getBoundingClientRect();
       return [
-        Math.round(rect.top), Math.round(rect.height), style.paddingBlock, style.fontSize,
-        style.fontWeight, style.borderTopWidth, style.borderRadius, style.columnGap,
-        getComputedStyle(node.querySelector('studio-icon')).width,
+        Math.round(rect.top + rect.height / 2), Math.round(rect.height), Math.round(rect.width),
+        style.paddingBlock, style.fontSize, style.fontWeight, style.borderTopWidth,
+        style.borderRadius, style.columnGap, getComputedStyle(node.querySelector('studio-icon')).width,
       ];
     }));
-    expect(dimensions).toEqual(Array(4).fill(dimensions[0]));
+    expect(dimensions.slice(0, 3)).toEqual(Array(3).fill(dimensions[0]));
+    expect(dimensions[0][1]).toBe(dimensions[0][2]);
+    expect(dimensions[3][1]).toBeGreaterThan(dimensions[0][1]);
+    expect(dimensions[3][0]).toBe(dimensions[0][0]);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(navigation.getByRole('button')).toHaveCount(0);

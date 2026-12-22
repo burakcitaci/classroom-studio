@@ -17,12 +17,16 @@
       </span>
     </div>
     <div class="document-header-actions" role="group" aria-label="Document header actions" i18n-aria-label="@@examHeaderActions">
-      <button hlmBtn class="document-action" type="button" variant="outline" aria-haspopup="dialog"
-        (click)="auditRequested.emit()"><studio-icon name="audit" />{{ auditTitle }}</button>
+      <button hlmBtn class="document-action" type="button" variant="outline" size="icon"
+        [attr.aria-label]="auditTitle" [title]="auditTitle" aria-haspopup="dialog" (click)="auditRequested.emit()">
+        <studio-icon name="audit" />
+      </button>
       <details #documentMenu class="overflow-menu">
-        <summary data-slot="button" data-variant="outline" data-size="default" class="document-action" aria-label="Document actions" i18n-aria-label="@@examDocumentMenu"
-          ><ng-container i18n="@@examDocumentation">Document actions</ng-container> <studio-icon name="down"
-        /></summary>
+        <summary data-slot="button" data-variant="outline" data-size="icon" class="document-action"
+          aria-label="Document actions" i18n-aria-label="@@examDocumentMenu"
+          title="Document actions" i18n-title="@@examDocumentMenu">
+          <studio-icon name="docs" />
+        </summary>
         <div class="menu-popover">
             <button hlmBtn variant="ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy"
               (click)="closeMenu(documentMenu); changeTypeRequested.emit()" i18n="@@examChangeType">Change document type</button>
@@ -51,10 +55,12 @@
         </div>
       </details>
         <details #exportMenu class="overflow-menu exam-export-menu">
-          <summary data-slot="button" data-variant="outline" data-size="default" class="document-action"
+          <summary data-slot="button" data-variant="outline" data-size="icon" class="document-action"
+            [attr.aria-label]="ui('Export')" [title]="ui('Export')"
             [attr.aria-disabled]="!vm.draft ? 'true' : null"
-            [attr.tabindex]="!vm.draft ? -1 : null"
-            (click)="guardExport($event)"><studio-icon name="download" />{{ ui('Export') }} <studio-icon name="down" /></summary>
+            [attr.tabindex]="!vm.draft ? -1 : null" (click)="guardExport($event)">
+            <studio-icon name="download" />
+          </summary>
           <div class="menu-popover">
             @if (vm.exportCopies.includes('student')) {
               <button hlmBtn variant="ghost" type="button" (click)="closeMenu(exportMenu); vm.export('student', vm.settings.sources.some(isStimulus) ? 'package' : 'docx')"

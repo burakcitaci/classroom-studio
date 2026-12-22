@@ -794,7 +794,7 @@
     "examSourceActions": "Materialaktionen",
     "examDeliverableView": "Ansicht der Prüfungsunterlagen",
     "examCombinedView": "Gemeinsame Vorbereitung",
-    "examStudentView": "Schülerblatt",
+    "examStudentView": "Aufgabenblatt",
     "examKeyView": "Erwartungshorizont",
     "examExportStudent": "Schülerblatt",
     "examExportKey": "Erwartungshorizont",
@@ -902,6 +902,9 @@
     "examDocumentation": "Dokumentationen",
     "examApproved": "Freigegeben",
     "examDocumentTabs": "Dokumentbereiche",
-    "examTabSaveHelp": "Änderungen werden gespeichert…"
+    "examTabSaveHelp": "Änderungen werden gespeichert…",
+    "examEditorKicker": "Entwurf · Prüfungs- und Erwartungshorizont-Editor",
+    "examEditorSummary": "Bearbeite Aufgaben, Punkteverteilung und erwartete Antworten. Exportiere Aufgabenblatt und Erwartungshorizont getrennt.",
+    "examTaskActionScope": "Diese Aktionen gelten für Aufgabe {$INTERPOLATION}. Wähle unten eine andere aktive Aufgabe aus."
   }
 }

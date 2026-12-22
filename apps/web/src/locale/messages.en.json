@@ -793,9 +793,9 @@
     "examActiveSources": "{$INTERPOLATION} active",
     "examSourceActions": "Source actions",
     "examDeliverableView": "Deliverable view",
-    "examCombinedView": "Combined prep",
-    "examStudentView": "Student paper",
-    "examKeyView": "Erwartungshorizont",
+    "examCombinedView": "Combined Prep",
+    "examStudentView": "Schülerblatt (Exam)",
+    "examKeyView": "Erwartungshorizont (Key)",
     "examExportStudent": "Student paper (Schülerblatt)",
     "examExportKey": "Erwartungshorizont (Teacher key)",
     "examApprove": "Approve exam",
@@ -808,7 +808,7 @@
     "examPrepb8ad5d5f97b7": "3. Generation rules & model",
     "examPrep0697ddb2bc1c": "Prüfungsentwurf & Erwartungshorizont",
     "examPrep29d589c5fd06": "I confirm the exam quality checks",
-    "examPrep6fd9abeecad0": "Bearbeitungshinweise (student instructions)",
+    "examPrep6fd9abeecad0": "General student instructions (Bearbeitungshinweise)",
     "examPrepdda93f7107d8": "Task stem for students (Aufgabenstellung)",
     "examPrep2acd294c79e0": "Expected answers (Erwartungshorizont)",
     "examPrep58c642b99773": "Point breakdown and scoring guidance",
@@ -902,6 +902,9 @@
     "examDocumentation": "Document actions",
     "examApproved": "Approved",
     "examDocumentTabs": "Document workspace",
-    "examTabSaveHelp": "Saving changes…"
+    "examTabSaveHelp": "Saving changes…",
+    "examEditorKicker": "Working draft · Exam & rubric editor",
+    "examEditorSummary": "Edit tasks, point splits, and expected answers. Export the student sheet and teacher key separately.",
+    "examTaskActionScope": "These actions apply to task {$INTERPOLATION}. Choose another active task below."
   }
 }

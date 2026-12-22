@@ -36,7 +36,7 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   await expect(navigation).toBeVisible();
   expect((await navigation.getByRole('tab').allTextContents()).map((label) => label.trim())).toEqual(['Plan', 'Editor', 'History']);
   await expect(page.locator('.document-header .exam-export-menu > summary')).toBeVisible();
-  await page.getByLabel('Bearbeitungshinweise (student instructions)').fill('LATEST_PREVIEW_INSTRUCTIONS');
+  await page.getByLabel('General student instructions (Bearbeitungshinweise)').fill('LATEST_PREVIEW_INSTRUCTIONS');
   const previewButton = page.getByRole('button', { name: 'Preview print layout', exact: true });
   const editorUrl = page.url();
   await previewButton.click();
@@ -155,12 +155,12 @@ test('readiness links to the missing field and undo restore recovers unsnapshott
   await page.getByRole('button', { name: 'Approve exam' }).click();
   await page.getByRole('button', { name: 'Question 1 needs an answer.' }).click();
   await expect(page.getByLabel('Expected answers (Erwartungshorizont)', { exact: true })).toBeFocused();
-  await page.getByLabel('Bearbeitungshinweise (student instructions)').fill('Later edits');
+  await page.getByLabel('General student instructions (Bearbeitungshinweise)').fill('Later edits');
   await page.getByRole('tab', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Restore as working draft' }).click();
-  await expect(page.getByLabel('Bearbeitungshinweise (student instructions)')).toHaveValue('Original instructions');
+  await expect(page.getByLabel('General student instructions (Bearbeitungshinweise)')).toHaveValue('Original instructions');
   await page.getByRole('button', { name: 'Undo restore' }).click();
-  await expect(page.getByLabel('Bearbeitungshinweise (student instructions)')).toHaveValue('Later edits');
+  await expect(page.getByLabel('General student instructions (Bearbeitungshinweise)')).toHaveValue('Later edits');
 });
 
 test('review notes stay visible, draft saving is allowed and readiness points to acknowledgment', async ({ page }) => {
@@ -203,13 +203,13 @@ test('review notes stay visible, draft saving is allowed and readiness points to
   for (const warning of warnings) await expect(notes.getByText(warning, { exact: true })).toBeVisible();
   await expect(notes.getByLabel(/Acknowledge checks/)).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Approve exam', exact: true })).toBeDisabled();
-  await page.getByRole('radio', { name: 'Student paper' }).check();
+  await page.getByRole('radio', { name: 'Schülerblatt (Exam)' }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toBeVisible();
   await expect(page.getByLabel('Expected answers (Erwartungshorizont)')).toHaveCount(0);
-  await page.getByRole('radio', { name: 'Erwartungshorizont', exact: true }).check();
+  await page.getByRole('radio', { name: 'Erwartungshorizont (Key)', exact: true }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toHaveCount(0);
   await expect(page.getByLabel('Expected answers (Erwartungshorizont)')).toBeVisible();
-  await page.getByRole('radio', { name: 'Combined prep' }).check();
+  await page.getByRole('radio', { name: 'Combined Prep' }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toBeVisible();
   await expect(page.getByLabel('Expected answers (Erwartungshorizont)')).toBeVisible();
   expect(await (await page.request.get('/api/documents/' + created.id + '/versions')).json()).toEqual([]);

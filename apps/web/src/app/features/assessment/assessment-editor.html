@@ -42,6 +42,73 @@
           </ul>
         </section>
       }
+  <section hlmCard class="editor-head" aria-labelledby="exam-editor-heading">
+    <div class="editor-head-top">
+      <div class="editor-intro">
+        <div class="exam-step" i18n="@@examEditorKicker">Working draft · Exam & rubric editor</div>
+        <h2 id="exam-editor-heading" i18n="@@examPrep0697ddb2bc1c">Prüfungsentwurf & Erwartungshorizont</h2>
+        <p class="muted" i18n="@@examEditorSummary">
+          Edit tasks, point splits, and expected answers. Export the student sheet and teacher key separately.
+        </p>
+      </div>
+      <div class="button-row editor-snapshot-actions">
+        <button hlmBtn type="button" variant="outline" (click)="vm.saveVersion('Teacher')" [disabled]="vm.busy"
+          i18n="@@ui_80cb5875f9de">Save version</button>
+        <button hlmBtn type="button" variant="outline" (click)="openPrintPreview()" [disabled]="vm.busy"
+          [attr.aria-busy]="loadingPrintPreview()" aria-haspopup="dialog" [title]="vm.previewTitle"
+          i18n="@@examPreviewLayout">Preview print layout</button>
+      </div>
+    </div>
+
+    <div class="editor-view-tools">
+      <fieldset class="exam-segments">
+        <legend class="sr-only" i18n="@@examDeliverableView">Deliverable view</legend>
+        <label class="check-label">
+          <input type="radio" name="exam-view" [checked]="deliverable() === 'combined'" (change)="deliverable.set('combined')" />
+          <ng-container i18n="@@examCombinedView">Combined Prep</ng-container>
+        </label>
+        <label class="check-label">
+          <input type="radio" name="exam-view" [checked]="deliverable() === 'student'" (change)="deliverable.set('student')" />
+          <ng-container i18n="@@examStudentView">Schülerblatt (Exam)</ng-container>
+        </label>
+        <label class="check-label">
+          <input type="radio" name="exam-view" [checked]="deliverable() === 'key'" (change)="deliverable.set('key')" />
+          <ng-container i18n="@@examKeyView">Erwartungshorizont (Key)</ng-container>
+        </label>
+      </fieldset>
+      @if (examPlan && activeTask; as task) {
+        <div class="button-row exam-task-toolbar">
+          <span id="exam-active-task-help" class="sr-only" i18n="@@examTaskActionScope">
+            These actions apply to task {{ taskNumber(task) }}. Choose another active task below.
+          </span>
+          @if (deliverable() !== 'key') {
+            <button hlmBtn type="button" variant="outline" [disabled]="vm.busy || !!vm.active"
+              aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'wording')">
+              <studio-icon name="spark" />
+              <ng-container i18n="@@examSimplifyTask">Simplify task wording</ng-container>
+            </button>
+          }
+          @if (deliverable() !== 'student' && vm.settings.inclusions?.teacher !== false) {
+            <button hlmBtn type="button" variant="outline" [disabled]="vm.busy || !!vm.active"
+              aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'rubric')"
+              i18n="@@examRegenerateRubric">Regenerate rubric bullets</button>
+          }
+        </div>
+      } @else if (!examPlan && vm.settings.brief.documentType?.audience !== 'teacher') {
+        <button hlmBtn type="button" variant="outline" aria-haspopup="dialog"
+          [disabled]="vm.busy || vm.planEditing" (click)="showWorksheetWording = true"
+          i18n="@@simplerWordingTitle">Simpler wording</button>
+      }
+    </div>
+
+    @if (deliverable() !== 'key') {
+      <label hlmField class="editor-instructions">
+        <ng-container i18n="@@examPrep6fd9abeecad0">General student instructions (Bearbeitungshinweise)</ng-container>
+        <textarea hlmTextarea rows="2" maxlength="2500"
+          [ngModel]="studentInstructions" (ngModelChange)="setInstructions(assessment, $event)"></textarea>
+      </label>
+    }
+  </section>
   <div class="editor-layout">
     <div class="stack editor-main">
       @if (vm.examPreflight() && vm.examReadiness.length) {
@@ -104,98 +171,25 @@
           }
         </div>
       }
-      <section hlmCard class="editor-head">
-        <div class="section-head"
-          ><div
-            ><div class="eyebrow muted" i18n="@@ui_84134912801c">WORKING DRAFT</div
-            ><h2 i18n="@@examPrep0697ddb2bc1c">Prüfungsentwurf & Erwartungshorizont</h2>
-            <p i18n="@@ui_434846ac7551">Edits save as you work. Save a version to keep a snapshot.</p></div
-          ><span hlmBadge variant="success"
-            >{{ points(assessment) }} <ng-container i18n="@@ui_25d11081583e">total points</ng-container></span
-          ></div
-        >
-        <div class="button-row">
-          <button
-            hlmBtn
-            variant="outline"
-            size="sm"
-            (click)="vm.saveVersion('Teacher')"
-            [disabled]="vm.busy"
-            i18n="@@ui_80cb5875f9de"
-            >Save version</button
-          >
-
-          <button
-            hlmBtn
-            variant="outline"
-            size="sm"
-            type="button"
-            (click)="openPrintPreview()"
-            [disabled]="vm.busy"
-            [attr.aria-busy]="loadingPrintPreview()"
-            aria-haspopup="dialog"
-            [title]="vm.previewTitle">
-            <studio-icon name="preview" /><ng-container i18n="@@examPreviewLayout">Preview print layout</ng-container>
-          </button>
-          <button
-            hlmBtn
-            variant="outline"
-            size="sm"
-            class="rail-toggle"
-            [attr.aria-expanded]="showRail()"
-            aria-controls="editor-summary"
-            (click)="showRail.set(!showRail())"
-            ><studio-icon name="audit" />{{ copy.summary }}</button
-          >
-        </div>
-        @if (examPlan && activeTask; as task) {
-          <div class="button-row exam-task-toolbar">
-            <label hlmField>
-              <ng-container i18n="@@examActiveTask">Active task</ng-container>
-              <select hlmInput [ngModel]="task.id" (ngModelChange)="activeTaskId.set($event)">
-                @for (question of questions; track question.id) {
-                  <option [value]="question.id">Q{{ taskNumber(question) }}</option>
-                }
-              </select>
-            </label>
-            @if (deliverable() !== 'key') {
-              <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
-                (click)="vm.generate(task, false, 'wording')" i18n="@@examSimplifyTask">Simplify task wording</button>
-            }
-            @if (deliverable() !== 'student' && vm.settings.inclusions?.teacher !== false) {
-              <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
-                (click)="vm.generate(task, false, 'rubric')" i18n="@@examRegenerateRubric">Regenerate rubric bullets</button>
-            }
-          </div>
-        } @else if (!examPlan && vm.settings.brief.documentType?.audience !== 'teacher') {
-          <button hlmBtn type="button" size="sm" variant="outline" class="mt-3" aria-haspopup="dialog"
-            [disabled]="vm.busy || vm.planEditing" (click)="showWorksheetWording = true"
-            i18n="@@simplerWordingTitle">Simpler wording</button>
-        }
-        <fieldset class="exam-segments mt-4">
-          <legend class="sr-only" i18n="@@examDeliverableView">Deliverable view</legend>
-          <label class="check-label"><input type="radio" name="exam-view" [checked]="deliverable() === 'combined'" (change)="deliverable.set('combined')" />
-            <ng-container i18n="@@examCombinedView">Combined prep</ng-container></label>
-          <label class="check-label"><input type="radio" name="exam-view" [checked]="deliverable() === 'student'" (change)="deliverable.set('student')" />
-            <ng-container i18n="@@examStudentView">Student paper</ng-container></label>
-          <label class="check-label"><input type="radio" name="exam-view" [checked]="deliverable() === 'key'" (change)="deliverable.set('key')" />
-            <ng-container i18n="@@examKeyView">Erwartungshorizont</ng-container></label>
-        </fieldset>
-        <label hlmField class="mt-5"
-          ><ng-container i18n="@@ui_3859bdaa8c6f">Document title</ng-container
-          ><input hlmInput maxlength="180" [(ngModel)]="assessment.title" (ngModelChange)="vm.change()"
-        /></label>
-        @if (deliverable() !== 'key') {
-<label hlmField
-          ><ng-container i18n="@@examPrep6fd9abeecad0">Bearbeitungshinweise (student instructions)</ng-container
-          ><textarea
-            hlmTextarea
-            rows="2"
-            maxlength="2500"
-            [ngModel]="studentInstructions"
-            (ngModelChange)="setInstructions(assessment, $event)"></textarea>
+      <section hlmCard class="editor-document-fields">
+        <label hlmField>
+          <ng-container i18n="@@ui_3859bdaa8c6f">Document title</ng-container>
+          <input hlmInput maxlength="180" [(ngModel)]="assessment.title" (ngModelChange)="vm.change()" />
         </label>
-}
+        @if (examPlan && activeTask; as task) {
+          <label hlmField>
+            <ng-container i18n="@@examActiveTask">Active task</ng-container>
+            <select hlmInput [ngModel]="task.id" (ngModelChange)="activeTaskId.set($event)">
+              @for (question of questions; track question.id) {
+                <option [value]="question.id">Q{{ taskNumber(question) }}</option>
+              }
+            </select>
+          </label>
+        }
+        <button hlmBtn type="button" variant="outline" size="sm" class="rail-toggle"
+          [attr.aria-expanded]="showRail()" aria-controls="editor-summary" (click)="showRail.set(!showRail())">
+          <studio-icon name="audit" />{{ copy.summary }}
+        </button>
       </section>
       @for (section of assessment.sections; track section.id; let sectionIndex = $index) {
         <section hlmCard>
