@@ -38,6 +38,43 @@ export function isLegacyGradingPrompt(text: string) {
 }
 
 
+export function examQualityCheck(warning: string, language: Brief['language']) {
+  if (!/\b(?:schülerantwort(?:en)?|der schüler|die schülerin)\b/i.test(warning)) return warning;
+  const task = warning.match(/\b(?:Q|Teilaufgabe|Aufgabe|Task|Question)\s*#?(\d+)\b/i)?.[1];
+  if (language === 'de') {
+    const prefix = task ? 'Teilaufgabe ' + task + ': ' : '';
+    if (/argument|nachbarquartier/i.test(warning))
+      return prefix + 'Erwartete Gegenargumente und Folgen im Erwartungshorizont ergänzen.';
+    if (/\bM3\b/i.test(warning))
+      return prefix + 'Prüfe, ob die Aufgabenstellung und der Erwartungshorizont beide auf M3 verweisen.';
+    return prefix + 'Prüfe, ob der Erwartungshorizont die erwarteten Antworten und Punktkriterien vollständig beschreibt.';
+  }
+  return (task ? 'Task ' + task + ': ' : '') +
+    'Check that the marking key covers the expected answers and the criteria for awarding points.';
+}
+
+export function examStudentInstructions(instructions: string, brief: Brief, prompts: string[], materials: number) {
+  if (!isExamPlan(brief)) return instructions;
+  const compact = (value: string) => value.trim().replace(/\s+/g, ' ').toLowerCase();
+  const current = compact(instructions);
+  const containsTask = prompts.some((prompt) => {
+    const stem = compact(prompt);
+    return stem.length >= 16 && current.includes(stem) ||
+      current.length >= 24 && stem.startsWith(current.replace(/[.…]+$/, ''));
+  });
+  if (current && !containsTask) {
+    return instructions;
+  }
+  if (brief.language === 'de') {
+    const duration = brief.duration ? 'Bearbeitungszeit: ' + brief.duration + ' Minuten. ' : '';
+    const sources = materials > 0 ? ' Achten Sie auf klare Materialbezüge (M1' + (materials > 1 ? '–M' + materials : '') + ').' : '';
+    return duration + 'Alle Aufgaben sind verpflichtend.' + sources + ' Strukturieren Sie Ihre Argumentation.';
+  }
+  const duration = brief.duration ? 'Time allowed: ' + brief.duration + ' minutes. ' : '';
+  const sources = materials > 0 ? ' Refer to the relevant materials (M1' + (materials > 1 ? '–M' + materials : '') + ').' : '';
+  return duration + 'Answer all tasks.' + sources + ' Organize your reasoning clearly.';
+}
+
 export function afbTargets(brief: Brief) {
   const levels = ['I', 'II', 'III'] as const;
   const explicitPoints = new Map(

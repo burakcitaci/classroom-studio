@@ -157,6 +157,7 @@ test('saving a reusable type does not create a document; creation selects it fro
 test('teachers can save and reuse their own document guidance from Brief & Sources', async ({ page }) => {
   const doc = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
   await page.goto('/?document=' + doc.id + '&view=brief&lang=en');
+  await page.getByLabel('Document actions').click();
   await page.getByRole('button', { name: 'Manage document types', exact: true }).click();
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Start with Erwartungshorizont', exact: true }).click();
@@ -169,9 +170,12 @@ test('teachers can save and reuse their own document guidance from Brief & Sourc
   await expect(page.getByRole('button', { name: 'Marking guide browser test', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const typePicker = page.locator('studio-assessment-brief select').first();
+  await page.getByLabel('Document actions').click();
+  await page.getByRole('button', { name: 'Change document type', exact: true }).click();
+  const typePicker = page.getByRole('dialog').getByRole('combobox', { name: 'Document type', exact: true });
   await expect(typePicker).toHaveValue('Exam');
   await typePicker.selectOption({ label: 'Marking guide browser test' });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByLabel('Mandatory task sequence (Aufgabenstellung)').fill('Geography, grade 5: continents.');
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
   await expect(page.getByText('Plan saved.', { exact: true })).toBeVisible();
@@ -181,6 +185,7 @@ test('teachers can save and reuse their own document guidance from Brief & Sourc
   expect(saved.settings.brief.documentType.title).toBe('Marking guide browser test');
   expect(saved.settings.brief.documentType.audience).toBe('teacher');
   expect(saved.settings.brief.documentType.guidance).toContain('exact model answers');
+  await page.getByLabel('Document actions').click();
   await page.getByRole('button', { name: 'Manage document types', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Marking guide browser test', exact: true })).toBeVisible();
 });

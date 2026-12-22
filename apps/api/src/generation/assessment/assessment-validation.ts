@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { assessmentSchema, type Assessment } from '../../../../../libs/contracts/src/index';
+import { assessmentSchema, examQualityCheck, examStudentInstructions, type Assessment } from '../../../../../libs/contracts/src/index';
 import type { GenerationContext } from '../generation-provider';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
 import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
@@ -196,7 +196,7 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
   if (new Set(prompts).size !== prompts.length) {
     throw new InvalidAssessmentError('The model repeated a question. Try a new draft with distinct tasks.');
   }
-  const warnings = [...output.warnings];
+  const warnings = output.warnings.map((warning) => examQualityCheck(warning, settings.brief.language));
   const citationId = (index: number) => {
     const item = evidence[index - 1];
     if (!item) throw new InvalidAssessmentError('The model cited material outside the supplied excerpts. Retry generation.');
@@ -214,6 +214,10 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
   const usedIds = new Set<string>();
   return assessmentSchema.parse({
     ...output,
+    instructions: existing ? output.instructions : examStudentInstructions(
+      output.instructions, settings.brief, questions.map((question) => question.prompt),
+      settings.sources.filter((source) => source.role === 'stimulus').length,
+    ),
     warnings,
     evidence: [...format, ...evidence],
     sections: output.sections.map((section) => {

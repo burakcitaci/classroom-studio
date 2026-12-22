@@ -36,7 +36,7 @@ async function seed(page, { draft = true, warnings = [] } = {}) {
 
 test('task-scoped suggestions preview and apply only the requested fields', async ({ page }) => {
   const { url, question, working } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
-  await page.getByRole('button', { name: 'Suggest rubric fix' }).click();
+  await page.getByRole('button', { name: 'Fix with AI' }).click();
   await page.getByRole('button', { name: 'Preview rubric fix' }).click();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect(page.getByLabel('Expected answer criterion')).not.toHaveValue('');
@@ -48,7 +48,7 @@ test('task-scoped suggestions preview and apply only the requested fields', asyn
   expect(edited).toMatchObject({ id: question.id, prompt: question.prompt, answer: question.answer, points: 6, lines: 2 });
   expect(untouched).toEqual(working.sections[0].questions[1]);
 
-  await page.locator('.question').first().getByRole('button', { name: 'Simplify task wording' }).click();
+  await page.getByRole('button', { name: 'Simplify task wording' }).click();
   await page.getByRole('button', { name: 'Preview task wording' }).click();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect.poll(async () => {
@@ -86,10 +86,10 @@ test('generation honors the selected deliverables and citation setting', async (
     name: 'Map notes.txt', mimeType: 'text/plain', buffer: Buffer.from('A map includes a title, a compass rose, a scale and a legend.'),
   });
   await expect(page.getByText('Indexed', { exact: true })).toBeVisible();
-  await page.getByLabel('Task citations where sources support the draft').uncheck();
-  await page.getByLabel('Erwartungshorizont with point breakdown').uncheck();
-  await expect(page.getByLabel('Student tasks and instructions')).toBeDisabled();
-  await page.getByRole('button', { name: 'Generate draft', exact: true }).click();
+  await page.getByLabel('Source-grounded citations per expected-answer bullet').uncheck();
+  await page.getByLabel('Teacher Erwartungshorizont with point breakdown').uncheck();
+  await expect(page.getByLabel('Student exam sheet (clean tasks + materials)')).toBeDisabled();
+  await page.getByRole('button', { name: 'Generate exam draft', exact: true }).click();
   await expect.poll(async () => {
     const doc = await (await page.request.get(url)).json();
     return doc.draft?.sections.flatMap((section) => section.questions).length;
@@ -122,7 +122,8 @@ test('student package keeps the original illustrated stimulus byte for byte', as
   await page.getByLabel('Role for Private key.txt').selectOption('answerKey');
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Export student paper' }).click();
+  await page.locator('.exam-export-menu > summary').click();
+  await page.getByRole('button', { name: 'Student paper (Schülerblatt)' }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe('classroom-studio-student.zip');
   const files = unzipSync(await readFile(await file.path()));
@@ -132,4 +133,71 @@ test('student package keeps the original illustrated stimulus byte for byte', as
   const paper = unzipSync(files['student-paper.docx']);
   expect(Buffer.from(paper['word/document.xml']).toString()).not.toContain('PRIVATE_SOURCE');
   expect((await page.request.get(url + '/export?copy=teacher&format=package')).status()).toBe(400);
+});
+
+test('exam plan and editor replace legacy grading copy and keep the compact workflow', async ({ page }) => {
+  const { url } = await seed(page);
+  const oldPlan = 'Du bist ein erfahrener Gymnasiallehrer und Abiturprüfer. Die eingereichte Schülerantwort ist zu bewerten. ### Eingabedaten';
+  const doc = await (await page.request.get(url)).json();
+  const task = doc.draft.sections[0].questions[0];
+  const saved = await page.request.patch(url, { data: {
+    edit: doc.edit,
+    settings: { ...doc.settings, brief: { ...doc.settings.brief, brief: oldPlan, grade: 'Grade 5', language: 'de', duration: 240 } },
+    draft: {
+      ...doc.draft,
+      title: 'Abiturprüfung zur Stadtentwicklung und Gentrifizierung in europäischen Metropolen: Untersuchungsraum Berlin-Neukölln',
+      instructions: task.prompt,
+      warnings: ['Teilaufgabe 1: Der Schüler hat die Phasen gut beschrieben.'],
+    },
+  } });
+  expect(saved.ok()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await expect(page.locator('.document-header h1')).toBeVisible();
+  expect(await page.locator('.document-header h1').evaluate((heading) => heading.offsetHeight / parseFloat(getComputedStyle(heading).lineHeight))).toBeLessThanOrEqual(2.1);
+  await expect(page.locator('.document-header-actions').getByRole('button')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Simpler wording', exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Bearbeitungshinweise (student instructions)')).toHaveValue(/^Bearbeitungszeit: 240 Minuten/);
+  const checks = page.locator('#draft-review-notes');
+  await expect(checks).not.toContainText('Der Schüler');
+  await expect(checks.getByRole('button', { name: 'Locate in Task 1' })).toBeVisible();
+  await checks.getByRole('button', { name: 'Locate in Task 1' }).click();
+  await expect(page.locator('.question').first()).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Approve exam' })).toBeDisabled();
+  await checks.getByLabel(/Acknowledge checks/).check();
+  await expect(page.getByRole('button', { name: 'Approve exam' })).toBeEnabled();
+
+  await page.locator('.exam-export-menu > summary').click();
+  const popupPromise = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Combined PDF' }).click();
+  const popup = await popupPromise;
+  await expect(popup.locator('.copy')).toHaveText(['Schülerfassung', 'Lehrkraftfassung']);
+  await expect(popup.locator('.teacher-print-copy')).toContainText('PRIVATE_GUIDE');
+  await popup.close();
+
+  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
+  const plan = page.getByRole('tabpanel', { name: 'Plan', exact: true });
+  const sequence = plan.getByLabel('Mandatory task sequence (Aufgabenstellung)');
+  await expect(sequence).toHaveValue('');
+  await expect(sequence).toHaveAttribute('placeholder', /Berlin-Neukölln/);
+  await expect(plan.getByLabel('Document type', { exact: true })).toHaveCount(0);
+  await expect(plan.getByLabel('Topics', { exact: true })).toHaveCount(0);
+  await expect(plan.getByRole('button', { name: 'Paste notes' })).toBeHidden();
+  await expect(plan.getByRole('button', { name: 'Generate exam draft' })).toBeDisabled();
+
+  await plan.getByRole('button', { name: 'Edit plan', exact: true }).click();
+  await plan.getByRole('button', { name: 'Abitur · 80 points · 240 min' }).click();
+  await expect(sequence).toHaveValue(/Teilaufgabe 3/);
+  await expect(plan.locator('.exam-afb-grid')).toContainText('35 pts');
+  await plan.getByRole('button', { name: 'Save plan', exact: true }).click();
+  await expect(page.locator('.document-header .metadata')).toContainText('Abitur (Q-Phase)');
+  await plan.getByLabel('Upload source files').setInputFiles({
+    name: 'Berlin map.txt', mimeType: 'text/plain', buffer: Buffer.from('Berlin-Neukoelln is in the southeast of central Berlin.'),
+  });
+  await expect(plan.getByText('Indexed', { exact: true })).toBeVisible();
+  await plan.getByRole('checkbox', { name: 'Use Berlin map.txt' }).uncheck();
+  await expect(plan.getByLabel('Role for Berlin map.txt')).toBeVisible();
+  await plan.getByLabel('Role for Berlin map.txt').selectOption({ label: 'Student stimulus (M1)' });
+  await expect(plan.getByRole('button', { name: 'Generate exam draft' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Open exam editor →' })).toBeVisible();
 });

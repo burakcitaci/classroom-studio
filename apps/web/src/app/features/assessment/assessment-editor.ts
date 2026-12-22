@@ -10,6 +10,9 @@ import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
 import {
   afbTargets,
+  examQualityCheck,
+  examStudentInstructions,
+  isExamPlan,
   readinessIssues,
   questionSchema,
   totalPoints,
@@ -26,6 +29,7 @@ import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop 
 import { designCopy } from '../../shared/studio-ui';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
+import { SimplerWording } from './simpler-wording';
 
 type Section = Assessment['sections'][number];
 
@@ -45,6 +49,7 @@ type Section = Assessment['sections'][number];
     CdkDragHandle,
     CdkDropList,
     HlmSheet,
+    SimplerWording,
   ],
   templateUrl: './assessment-editor.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -84,19 +89,63 @@ export class AssessmentEditor {
     return this.vm.draft?.sections.flatMap((section) => section.questions) ?? [];
   }
 
+  protected readonly activeTaskId = signal('');
+  protected showWorksheetWording = false;
+
+  protected get examPlan() {
+    return isExamPlan(this.vm.settings.brief);
+  }
+
+  protected get activeTask() {
+    return this.questions.find((question) => question.id === this.activeTaskId()) ?? this.questions[0];
+  }
+
+  protected taskNumber(question: Question) {
+    return this.questions.indexOf(question) + 1;
+  }
+
+  protected get studentInstructions() {
+    if (!this.vm.draft) return '';
+    return examStudentInstructions(
+      this.vm.draft.instructions,
+      this.vm.settings.brief,
+      this.questions.map((question) => question.prompt),
+      this.vm.settings.sources.filter((source) => source.role === 'stimulus').length,
+    );
+  }
+
+  protected setInstructions(assessment: Assessment, instructions: string) {
+    assessment.instructions = instructions;
+    this.vm.change();
+  }
+
+  protected citationLabel(evidence: Evidence) {
+    const index = this.vm.settings.sources.filter((source) => source.role === 'stimulus').findIndex(({ id }) => id === evidence.sourceId);
+    return index >= 0 ? 'M' + (index + 1) : evidence.name;
+  }
+
   protected get sourceGroups() {
-    const groups = new Map<string, { name: string; links: { evidence: Evidence; question: Question; number: number }[] }>();
-    this.questions.forEach((question, index) => {
+    const groups = new Map<string, {
+      name: string;
+      passages: Map<number, { evidence: Evidence; questions: Question[] }>;
+    }>();
+    for (const question of this.questions) {
       for (const evidence of evidenceFor(this.vm.draft, question)) {
-        const group = groups.get(evidence.sourceId) ?? { name: evidence.name, links: [] };
-        group.links.push({ evidence, question, number: index + 1 });
+        const group = groups.get(evidence.sourceId) ?? { name: evidence.name, passages: new Map() };
+        const passage = group.passages.get(evidence.ordinal) ?? { evidence, questions: [] };
+        if (!passage.questions.includes(question)) passage.questions.push(question);
+        group.passages.set(evidence.ordinal, passage);
         groups.set(evidence.sourceId, group);
       }
-    });
-    return [...groups.values()];
+    }
+    return [...groups.values()].map(({ name, passages }) => ({
+      name,
+      passages: [...passages.values()].sort((a, b) => a.evidence.ordinal - b.evidence.ordinal),
+    }));
   }
 
   protected openCitation(evidenceId: string, questionId: string) {
+    this.activeTaskId.set(questionId);
     const passage = document.getElementById('evidence-' + questionId + '-' + evidenceId);
     if (passage instanceof HTMLDetailsElement) passage.open = true;
     const target = passage?.querySelector('summary') ?? document.getElementById('task-' + questionId);
@@ -139,6 +188,15 @@ export class AssessmentEditor {
   private readonly notifications = inject(Notifications);
   protected readonly dismissedChecks = signal<ReadonlySet<string>>(new Set());
 
+  protected qualityCheck(warning: string) {
+    return examQualityCheck(warning, this.vm.settings.brief.language);
+  }
+
+  protected get openCheckCount() {
+    if (this.warningsReviewed) return 0;
+    return (this.vm.draft?.warnings ?? []).filter((warning) => !this.dismissedChecks().has(warning)).length;
+  }
+
   protected warningTask(warning: string) {
     const number = Number(warning.match(/\b(?:Q|question|task|aufgabe|teilaufgabe|frage)\s*#?(\d+)\b/i)?.[1]);
     return this.questions[number - 1];
@@ -155,7 +213,9 @@ export class AssessmentEditor {
 
   private readonly reviewedWarnings = signal<string | null>(null);
   protected get warningsReviewed() {
-    return this.reviewedWarnings() === JSON.stringify(this.vm.draft?.warnings ?? []);
+    const warnings = this.vm.draft?.warnings ?? [];
+    return this.reviewedWarnings() === JSON.stringify(warnings) ||
+      warnings.every((warning) => this.dismissedChecks().has(warning));
   }
   protected acknowledgeWarnings(checked: boolean) {
     this.reviewedWarnings.set(checked ? JSON.stringify(this.vm.draft?.warnings ?? []) : null);
@@ -325,7 +385,7 @@ export class AssessmentEditor {
 
   protected fixWarning(warning: string) {
     const question = this.warningTask(warning);
-    if (question) void this.vm.generate(question, false, 'rubric', warning);
+    if (question) void this.vm.generate(question, false, 'rubric', this.qualityCheck(warning));
   }
 
   protected async replaceQuestion(job: Job) {
@@ -334,9 +394,12 @@ export class AssessmentEditor {
     if (!section || !job.preview || !this.vm.draft) return;
     const current = section.questions.findIndex((question) => question.id === job.settings.questionId);
     const previous = section.questions[current];
-    if (job.settings.taskEdit && (!job.taskBase || JSON.stringify(questionSchema.parse(job.taskBase)) !== JSON.stringify(questionSchema.parse(previous)))) {
-      this.notifications.error($localize`:@@examTaskPreviewStale:This task changed. Run the task edit again before applying it.`);
-      return;
+    if (job.settings.taskEdit) {
+      const currentTask = questionSchema.safeParse(previous);
+      if (!currentTask.success || !job.taskBase || JSON.stringify(questionSchema.parse(job.taskBase)) !== JSON.stringify(currentTask.data)) {
+        this.notifications.error($localize`:@@examTaskPreviewStale:This task changed. Run the task edit again before applying it.`);
+        return;
+      }
     }
     let updated = structuredClone(job.preview);
     if (job.settings.taskEdit === 'wording') {

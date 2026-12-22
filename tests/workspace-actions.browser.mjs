@@ -35,9 +35,9 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   const navigation = page.getByRole('navigation', { name: 'Document workspace' });
   await expect(navigation).toBeVisible();
   expect(await navigation.getByRole('tab').allTextContents()).toEqual(['Plan', 'Editor', 'History']);
-  await expect(page.locator('.document-header').getByRole('button', { name: 'Export', exact: true })).toBeVisible();
+  await expect(page.locator('.document-header .exam-export-menu > summary')).toBeVisible();
   await page.getByLabel('Bearbeitungshinweise (student instructions)').fill('LATEST_PREVIEW_INSTRUCTIONS');
-  const previewButton = page.getByRole('button', { name: 'Preview', exact: true });
+  const previewButton = page.getByRole('button', { name: 'Preview print layout', exact: true });
   const editorUrl = page.url();
   await previewButton.click();
   const sheet = page.getByRole('dialog', { name: 'Preview the student copy' });
@@ -201,7 +201,7 @@ test('review notes stay visible, draft saving is allowed and readiness points to
   await page.goto('/?document=' + created.id + '&view=editor&lang=en');
   const notes = page.locator('#draft-review-notes');
   for (const warning of warnings) await expect(notes.getByText(warning, { exact: true })).toBeVisible();
-  await expect(notes.getByLabel('I confirm the exam quality checks')).not.toBeChecked();
+  await expect(notes.getByLabel(/Acknowledge checks/)).not.toBeChecked();
   await expect(page.getByRole('button', { name: 'Approve exam', exact: true })).toBeDisabled();
   await page.getByRole('radio', { name: 'Student paper' }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toBeVisible();
@@ -215,7 +215,7 @@ test('review notes stay visible, draft saving is allowed and readiness points to
   expect(await (await page.request.get('/api/documents/' + created.id + '/versions')).json()).toEqual([]);
   await page.getByRole('button', { name: 'Save version', exact: true }).click();
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();
-  await notes.getByLabel('I confirm the exam quality checks').check();
+  await notes.getByLabel(/Acknowledge checks/).check();
   await page.getByRole('button', { name: 'Approve exam', exact: true }).click();
   await expect(page.getByText('Version 1 is ready.', { exact: true })).toBeVisible();
   expect((await (await page.request.get('/api/documents/' + created.id)).json()).ready).toBe(true);

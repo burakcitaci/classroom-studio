@@ -1255,7 +1255,7 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
-  async export(copy: Copy, format: 'docx' | 'print' | 'package', version?: Revision) {
+  async export(copy: Copy | 'combined', format: 'docx' | 'print' | 'package', version?: Revision) {
     if (!this.doc) return;
     const target =
       '/api/documents/' +

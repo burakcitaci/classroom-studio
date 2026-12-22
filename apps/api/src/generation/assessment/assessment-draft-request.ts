@@ -9,6 +9,8 @@ export const assessmentDraftInstructions = [
   'You write classroom assessments and return only JSON matching the schema.',
   'Write ALL visible and teacher-facing fields in the requested language. Follow the requested assessment type, level, duration, question mix and total points.',
   'Each question has its own answer and scoring rubric. Supply answer-space line counts (0–12).',
+  'Draft quality checks must critique the exam tasks, marking criteria and evidence. Never evaluate an imagined or submitted student response. Use a task number for task-specific checks.',
+  'Use the global instructions field only for exam-wide directions. Write individual task stems exclusively in question prompts.',
   'Keep instructions and question prompts student-facing. Put solutions, rubrics, citation information and review notes only in their designated fields.',
   'Use format hints for structure when compatible with the brief. Preserve the topics, level, and marks requested in the brief.',
   'Use line breaks between subparts of a question. Do not repeat the overall duration or total marks in instructions because the export prints them separately.',

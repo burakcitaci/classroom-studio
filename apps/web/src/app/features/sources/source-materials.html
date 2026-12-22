@@ -7,9 +7,8 @@
           >Add stimulus materials and teacher references for exam content or format.</p
         ></div
       >
-      <span class="step-icon"><studio-icon name="paperclip" /></span
+      <span hlmBadge i18n="@@examStagedMaterials">{{ vm.selectedSourceCount }} staged</span
     ></div>
-    <p class="muted" i18n="@@sourceSlots">Active sources {{ vm.activeSourceCount }} of {{ vm.sourceLimit }}</p>
     <div
       class="dropzone"
       [class.drag]="drag"
@@ -17,7 +16,7 @@
       (dragleave)="drag = false"
       (drop)="drop($event)">
       <studio-icon name="upload" /><div
-        ><strong>{{ vm.uploading ? ui('Uploading…') : ui('Drop files here or browse') }}</strong
+        ><strong>@if (vm.uploading) { {{ ui('Uploading…') }} } @else { <ng-container i18n="@@examDropMaterials">Drop materials or browse</ng-container> }</strong
         ><p i18n="@@ui_c7d0b945e461">PDF, DOCX or TXT · up to 10 MB per file</p></div
       >
       <input
@@ -39,6 +38,115 @@
         >Browse files</button
       >
     </div>
+    <div class="source-list">
+      @for (source of vm.activeSources; track source.id) {
+        <div class="source-card">
+          <div class="source-main">
+            <label class="source-include"
+              ><input hlmCheckbox
+                #includeSource
+                type="checkbox"
+                [checked]="!!vm.role(source.id)"
+                [attr.aria-label]="ui('Use ') + source.name"
+                (change)="vm.selectSource(source, includeSource.checked)"
+            /></label>
+            <span class="doc-icon"><studio-icon name="docs" /></span>
+            <div class="flex-1 min-w-0"
+              ><strong>{{ source.name }}</strong
+              ><small>
+                <span
+                  hlmBadge
+                  [variant]="
+                    source.status === 'ready' ? 'success' : source.status === 'error' ? 'destructive' : 'neutral'
+                  "
+                  >{{
+                    source.status === 'error'
+                      ? ui('Needs attention')
+                      : source.type === 'note'
+                        ? ui('Pasted notes')
+                        : source.status === 'ready'
+                          ? ui('Indexed')
+                          : ui(source.status)
+                  }}</span
+                >
+                @if (materialLabel(source.id); as material) {
+                  <span hlmBadge>{{ material }}</span>
+                }
+                @if (source.chunks) {
+                  {{ source.chunks }} <ng-container i18n="@@ui_193e547f4e80">passages</ng-container>
+                }
+              </small></div
+            >
+          </div>
+          @let selectedRole = vm.role(source.id);
+          <label hlmField class="source-role">
+            <span class="sr-only"><ng-container i18n="@@ui_58d3223584b2">Role for</ng-container> {{ source.name }}</span>
+            <select hlmNativeSelect [ngModel]="selectedRole ?? ''" (ngModelChange)="chooseRole(source, $event)">
+              <option value="" i18n="@@examRoleUnset">Not staged</option>
+              @for (choice of sourceRoles(selectedRole); track choice) {
+                <option [value]="choice">
+                  @switch (choice) {
+                    @case ('format') { <ng-container i18n="@@examRoleFormat">Format template</ng-container> }
+                    @case ('stimulus') { {{ ui(roleLabels[choice]) }} ({{ stimulusLabel(source.id) }}) }
+                    @default { {{ ui(roleLabels[choice]) }} }
+                  }
+                </option>
+              }
+            </select>
+          </label>
+          @if (source.error) {
+            <div class="source-error"
+              >{{ ui(source.error) }}
+              @if (source.retryable) {
+                <button hlmBtn variant="link" (click)="vm.retrySource(source)" i18n="@@ui_a6492b91548c"
+                  >Retry indexing</button
+                >
+              } @else {
+                <button hlmBtn variant="link" (click)="vm.removeSource(source)" i18n="@@ui_efda07f4d343"
+                  >Remove unreadable file</button
+                >
+              }
+            </div>
+          }
+          <details class="overflow-menu source-actions">
+            <summary data-slot="button" aria-label="Source actions" i18n-aria-label="@@examSourceActions">⋯</summary>
+            <div class="menu-popover">
+            @if (doc.context && source.status === 'ready') {
+              <button hlmBtn variant="link"
+                type="button"
+                [disabled]="materialsBusy() || vm.busy"
+                (click)="share(source)"
+                i18n="@@shareMaterial"
+                >Save to class materials</button
+              >
+            }
+            @if (source.status === 'ready' || source.retryable) {
+              <button hlmBtn variant="link"
+                type="button"
+                [disabled]="vm.busy || vm.uploading"
+                (click)="vm.archiveSource(source)"
+                i18n="@@archiveSource"
+                >Archive source</button
+              >
+            }
+            </div>
+          </details>
+            @if (source.preview) {
+              <button hlmBtn variant="link"
+                class="source-preview"
+                (click)="openSource = openSource === source.id ? undefined : source.id"
+                [attr.aria-expanded]="openSource === source.id"
+                >{{ openSource === source.id ? ui('Hide extracted text') : ui('Preview extracted text') }}</button
+              >
+            }
+          @if (source.preview && openSource === source.id) {
+            <blockquote>{{ source.preview }}</blockquote>
+          }
+        </div>
+      }
+    </div>
+    <details class="more source-secondary">
+      <summary i18n="@@examSourceSecondary">More ways to add materials</summary>
     <button hlmBtn variant="outline" size="sm" class="mt-3" (click)="vm.noteDraft.open = !vm.noteDraft.open"
       ><studio-icon name="plus" /> <ng-container i18n="@@ui_662579651e8d">Paste notes</ng-container></button
     >
@@ -99,114 +207,6 @@
         <p class="message danger" role="alert">{{ materialsError() }}</p>
       }
     }
-    <div class="source-list">
-      @for (source of vm.activeSources; track source.id) {
-        <div class="source-card">
-          <div class="source-main">
-            <label class="source-include"
-              ><input hlmCheckbox
-                #includeSource
-                type="checkbox"
-                [checked]="!!vm.role(source.id)"
-                [attr.aria-label]="ui('Use ') + source.name"
-                (change)="vm.selectSource(source, includeSource.checked)"
-            /></label>
-            <span class="doc-icon"><studio-icon name="docs" /></span>
-            <div class="flex-1 min-w-0"
-              ><strong>{{ source.name }}</strong
-              ><small>
-                <span
-                  hlmBadge
-                  [variant]="
-                    source.status === 'ready' ? 'success' : source.status === 'error' ? 'destructive' : 'neutral'
-                  "
-                  >{{
-                    source.status === 'error'
-                      ? ui('Needs attention')
-                      : source.type === 'note'
-                        ? ui('Pasted notes')
-                        : source.status === 'ready'
-                          ? ui('Indexed')
-                          : ui(source.status)
-                  }}</span
-                >
-                @if (materialLabel(source.id); as material) {
-                  <span hlmBadge>{{ material }}</span>
-                }
-                @if (source.chunks) {
-                  {{ source.chunks }} <ng-container i18n="@@ui_193e547f4e80">passages</ng-container>
-                }
-              </small></div
-            >
-          </div>
-          @if (vm.role(source.id); as selectedRole) {
-            <label hlmField class="source-role"
-              ><span class="sr-only"
-                ><ng-container i18n="@@ui_58d3223584b2">Role for</ng-container> {{ source.name }}</span
-              >
-              <select hlmNativeSelect [ngModel]="selectedRole" (ngModelChange)="vm.changeRole(source.id, $event)">
-                @for (choice of sourceRoles(selectedRole); track choice) {
-                  <option [value]="choice">
-                    @if (choice === 'format') {
-                      <ng-container i18n="@@examRoleFormat">Format template</ng-container>
-                    } @else {
-                      {{ ui(roleLabels[choice]) }}
-                    }
-                  </option>
-                }
-              </select>
-            </label>
-          }
-          @if (source.error) {
-            <div class="source-error"
-              >{{ ui(source.error) }}
-              @if (source.retryable) {
-                <button hlmBtn variant="link" (click)="vm.retrySource(source)" i18n="@@ui_a6492b91548c"
-                  >Retry indexing</button
-                >
-              } @else {
-                <button hlmBtn variant="link" (click)="vm.removeSource(source)" i18n="@@ui_efda07f4d343"
-                  >Remove unreadable file</button
-                >
-              }
-            </div>
-          }
-          <details class="overflow-menu source-actions">
-            <summary data-slot="button" aria-label="Source actions" i18n-aria-label="@@examSourceActions">⋯</summary>
-            <div class="menu-popover">
-            @if (doc.context && source.status === 'ready') {
-              <button hlmBtn variant="link"
-                type="button"
-                [disabled]="materialsBusy() || vm.busy"
-                (click)="share(source)"
-                i18n="@@shareMaterial"
-                >Save to class materials</button
-              >
-            }
-            @if (source.status === 'ready' || source.retryable) {
-              <button hlmBtn variant="link"
-                type="button"
-                [disabled]="vm.busy || vm.uploading"
-                (click)="vm.archiveSource(source)"
-                i18n="@@archiveSource"
-                >Archive source</button
-              >
-            }
-            @if (source.preview) {
-              <button hlmBtn variant="link"
-                class="source-preview"
-                (click)="openSource = openSource === source.id ? undefined : source.id"
-                [attr.aria-expanded]="openSource === source.id"
-                >{{ openSource === source.id ? ui('Hide extracted text') : ui('Preview extracted text') }}</button
-              >
-            }
-            </div>
-          </details>
-          @if (source.preview && openSource === source.id) {
-            <blockquote>{{ source.preview }}</blockquote>
-          }
-        </div>
-      }
-    </div>
+    </details>
   </section>
 }

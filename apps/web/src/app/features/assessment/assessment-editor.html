@@ -7,11 +7,11 @@
           aria-labelledby="draft-review-heading">
           <div class="exam-review-header"><h3 id="draft-review-heading"
             ><studio-icon name="warning" /><span i18n="@@reviewNotesHeading">Exam quality checks</span>
-            <span class="count">{{ assessment.warnings.length }}</span></h3
+            <span class="count" i18n="@@examOpenChecks">{{ openCheckCount }} open</span></h3
           >
           <label class="check-label"
             ><input hlmCheckbox type="checkbox" [ngModel]="warningsReviewed" (ngModelChange)="acknowledgeWarnings($event)" />
-            <span i18n="@@examPrep29d589c5fd06">I confirm the exam quality checks</span></label
+            <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - openCheckCount }}/{{ assessment.warnings.length }}) before approving exam</span></label
           >
           </div>
           <p i18n="@@reviewNotesHelp"
@@ -20,14 +20,14 @@
           <ul>
             @for (warning of assessment.warnings; track $index) {
               <li class="exam-check-row">
-                <span>{{ warning }}</span>
+                <span>{{ qualityCheck(warning) }}</span>
                 <div class="button-row">
-                  @if (warningTask(warning)) {
+                  @if (warningTask(warning); as task) {
                     <button hlmBtn type="button" size="sm" variant="outline" (click)="locateWarning(warning)"
-                      i18n="@@examLocateTask">Locate task</button>
+                      i18n="@@examLocateNumberedTask">Locate in Task {{ taskNumber(task) }}</button>
                     @if (vm.settings.inclusions?.teacher !== false) {
                       <button hlmBtn type="button" size="sm" variant="outline" (click)="fixWarning(warning)"
-                        [disabled]="vm.busy || !!vm.active" i18n="@@examFixRubric">Suggest rubric fix</button>
+                        [disabled]="vm.busy || !!vm.active" i18n="@@examFixRubric">Fix with AI</button>
                     }
                   }
                   @if (dismissedChecks().has(warning)) {
@@ -108,7 +108,7 @@
         <div class="section-head"
           ><div
             ><div class="eyebrow muted" i18n="@@ui_84134912801c">WORKING DRAFT</div
-            ><h2 i18n="@@examPrep0697ddb2bc1c">Exam & Rubric Editor</h2>
+            ><h2 i18n="@@examPrep0697ddb2bc1c">Prüfungsentwurf & Erwartungshorizont</h2>
             <p i18n="@@ui_434846ac7551">Edits save as you work. Save a version to keep a snapshot.</p></div
           ><span hlmBadge variant="success"
             >{{ points(assessment) }} <ng-container i18n="@@ui_25d11081583e">total points</ng-container></span
@@ -135,7 +135,7 @@
             [attr.aria-busy]="loadingPrintPreview()"
             aria-haspopup="dialog"
             [title]="vm.previewTitle">
-            <studio-icon name="preview" /><ng-container i18n="@@previewDocument">Preview</ng-container>
+            <studio-icon name="preview" /><ng-container i18n="@@examPreviewLayout">Preview print layout</ng-container>
           </button>
           <button
             hlmBtn
@@ -148,6 +148,30 @@
             ><studio-icon name="audit" />{{ copy.summary }}</button
           >
         </div>
+        @if (examPlan && activeTask; as task) {
+          <div class="button-row exam-task-toolbar">
+            <label hlmField>
+              <ng-container i18n="@@examActiveTask">Active task</ng-container>
+              <select hlmInput [ngModel]="task.id" (ngModelChange)="activeTaskId.set($event)">
+                @for (question of questions; track question.id) {
+                  <option [value]="question.id">Q{{ taskNumber(question) }}</option>
+                }
+              </select>
+            </label>
+            @if (deliverable() !== 'key') {
+              <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+                (click)="vm.generate(task, false, 'wording')" i18n="@@examSimplifyTask">Simplify task wording</button>
+            }
+            @if (deliverable() !== 'student' && vm.settings.inclusions?.teacher !== false) {
+              <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+                (click)="vm.generate(task, false, 'rubric')" i18n="@@examRegenerateRubric">Regenerate rubric bullets</button>
+            }
+          </div>
+        } @else if (!examPlan && vm.settings.brief.documentType?.audience !== 'teacher') {
+          <button hlmBtn type="button" size="sm" variant="outline" class="mt-3" aria-haspopup="dialog"
+            [disabled]="vm.busy || vm.planEditing" (click)="showWorksheetWording = true"
+            i18n="@@simplerWordingTitle">Simpler wording</button>
+        }
         <fieldset class="exam-segments mt-4">
           <legend class="sr-only" i18n="@@examDeliverableView">Deliverable view</legend>
           <label class="check-label"><input type="radio" name="exam-view" [checked]="deliverable() === 'combined'" (change)="deliverable.set('combined')" />
@@ -168,17 +192,16 @@
             hlmTextarea
             rows="2"
             maxlength="2500"
-            [(ngModel)]="assessment.instructions"
-            (ngModelChange)="vm.change()"></textarea>
+            [ngModel]="studentInstructions"
+            (ngModelChange)="setInstructions(assessment, $event)"></textarea>
         </label>
 }
       </section>
       @for (section of assessment.sections; track section.id; let sectionIndex = $index) {
         <section hlmCard>
-          <div class="section-head"
-            ><div class="eyebrow muted"
-              ><ng-container i18n="@@ui_115cb610bfdd">SECTION</ng-container> {{ sectionIndex + 1 }} · {{ sectionPoints(section) }} / {{ vm.settings.brief.totalPoints ?? points(assessment) }} {{ ui('pts') }}</div
-            >
+          <div class="section-head">
+            <h3><ng-container i18n="@@examSection">Section {{ sectionIndex + 1 }}</ng-container> · {{ section.title }}</h3>
+            <span hlmBadge>{{ sectionPoints(section) }} / {{ vm.settings.brief.totalPoints ?? points(assessment) }} {{ ui('pts') }}</span>
             @if (!section.questions.length && assessment.sections.length > 1) {
               <button
                 hlmBtn
@@ -212,7 +235,7 @@
             [cdkDropListData]="section.questions"
             (cdkDropListDropped)="drop($event, section)">
             @for (question of section.questions; track question.id; let index = $index) {
-              <article class="question" cdkDrag [id]="'task-' + question.id" tabindex="-1">
+              <article class="question" cdkDrag [id]="'task-' + question.id" tabindex="-1" (focusin)="activeTaskId.set(question.id)">
                 <div class="question-header"
                   ><button
                     type="button"
@@ -224,7 +247,7 @@
                     [attr.aria-label]="copy.drag"
                     [attr.tabindex]="-1"
                     ><studio-icon name="grip" /></button
-                  ><span class="question-number">{{ index + 1 }}</span
+                  ><span class="question-number">Q{{ taskNumber(question) }}</span
                   ><strong><ng-container i18n="@@ui_002ff598115d">Question</ng-container> {{ index + 1 }}</strong
                   ><span class="flex-1"></span><span hlmBadge variant="success">
                     @if (sectionAfb(section); as level) { AFB {{ level }} · }
@@ -265,7 +288,7 @@
                     @for (source of evidenceFor(assessment, question); track source.id) {
                       <button hlmBtn type="button" size="sm" variant="outline"
                         (click)="openCitation(source.id, question.id)">
-                        <studio-icon name="paperclip" /> {{ source.name }} · {{ source.ordinal + 1 }}
+                        <studio-icon name="paperclip" /> {{ citationLabel(source) }} · {{ source.ordinal + 1 }}
                       </button>
                     }
                   </div>
@@ -390,14 +413,6 @@
                   </div>
                 }
                 <div class="button-row mt-3">
-                  @if (deliverable() !== 'key') {
-                    <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
-                      (click)="vm.generate(question, false, 'wording')" i18n="@@examSimplifyTask">Simplify task wording</button>
-                  }
-                  @if (deliverable() !== 'student' && vm.settings.inclusions?.teacher !== false) {
-                    <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
-                      (click)="vm.generate(question, false, 'rubric')" i18n="@@examRegenerateRubric">Regenerate rubric bullets</button>
-                  }
                   <button
                     hlmBtn
                     variant="outline"
@@ -485,20 +500,28 @@
       }
       @if (assessment.warnings.length) {
         <a class="rail-warning" href="#draft-review-notes" (click)="$event.preventDefault(); revealReviewNotes()"
-          ><studio-icon name="warning" />{{ assessment.warnings.length }}
-          <span i18n="@@reviewNotesHeading">Exam quality checks</span></a
+          ><studio-icon name="warning" /><span i18n="@@examJumpChecks">{{ openCheckCount }} open checks · Jump to checks</span></a
         >
       }
       @if (deliverable() !== 'student') {
         <div class="rail-evidence">
           <h3 i18n="@@examGrounding">Source grounding per task</h3>
           @for (group of sourceGroups; track $index) {
-            <details class="evidence">
-              <summary><studio-icon name="paperclip" /> {{ group.name }}</summary>
-              @for (link of group.links; track link.question.id + link.evidence.id) {
-                <button hlmBtn type="button" variant="link"
-                  (click)="openCitation(link.evidence.id, link.question.id)" i18n="@@examGroundingLink"
-                  >Passage {{ link.evidence.ordinal + 1 }} → Task {{ link.number }}</button>
+            <details class="evidence" open>
+              <summary><studio-icon name="paperclip" /> {{ group.name }}
+                <span hlmBadge i18n="@@examPassageCount">{{ group.passages.length }} cited passages</span>
+              </summary>
+              @for (passage of group.passages; track passage.evidence.ordinal) {
+                <div class="grounding-passage">
+                  <span hlmBadge i18n="@@examPassageNumber">Pass. {{ passage.evidence.ordinal + 1 }}</span>
+                  <span class="grounding-excerpt">{{ passage.evidence.text }}</span>
+                  <div class="button-row">
+                    @for (task of passage.questions; track task.id) {
+                      <button hlmBtn type="button" variant="link" size="sm"
+                        (click)="openCitation(passage.evidence.id, task.id)">→ Q{{ taskNumber(task) }}</button>
+                    }
+                  </div>
+                </div>
               }
             </details>
           } @empty {
@@ -523,4 +546,8 @@
       sandbox="allow-scripts allow-modals"
       [srcdoc]="preview"></iframe>
   </hlm-sheet>
+}
+
+@if (showWorksheetWording) {
+  <studio-simpler-wording (closed)="showWorksheetWording = false" />
 }

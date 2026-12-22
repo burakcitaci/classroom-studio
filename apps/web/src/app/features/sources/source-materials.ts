@@ -22,13 +22,27 @@ export class SourceMaterials {
   protected get vm() {
     return this.workspace.view;
   }
-  protected sourceRoles(selected: SourceRole): SourceRole[] {
+  protected sourceRoles(selected?: SourceRole): SourceRole[] {
     const choices: SourceRole[] = ['stimulus', 'answerKey', 'format', 'teacherReference'];
     if (selected === 'content' || selected === 'both') choices.push(selected);
     return choices;
   }
 
   protected readonly roleLabels = roleLabels;
+  protected chooseRole(source: Source, role: SourceRole | '') {
+    if (!role) {
+      this.vm.selectSource(source, false);
+      return;
+    }
+    if (!this.vm.role(source.id)) this.vm.selectSource(source, true);
+    this.vm.changeRole(source.id, role);
+  }
+
+  protected stimulusLabel(id: string) {
+    return this.materialLabel(id) ??
+      'M' + (this.vm.settings.sources.filter((source) => source.role === 'stimulus').length + 1);
+  }
+
   protected materialLabel(id: string) {
     const index = this.vm.settings.sources.filter((source) => source.role === 'stimulus').findIndex((source) => source.id === id);
     return index < 0 ? undefined : 'M' + (index + 1);

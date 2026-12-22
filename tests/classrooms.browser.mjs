@@ -155,7 +155,6 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Plant and animal cells · Quiz', exact: true })).toBeVisible();
   await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toHaveValue(/Identify the cell wall and nucleus/);
-  await page.getByText('More options', { exact: true }).click();
   await expect(page.getByLabel('Subject', { exact: true })).toHaveValue('Biology');
   await expect(page.getByLabel('Grade / year', { exact: true })).toHaveValue('Grade 5');
 
@@ -167,7 +166,7 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
     .getByRole('button', { name: /^Plant and animal cells · Quiz/ })
     .first()
     .click();
-  await page.getByText('Document actions', { exact: true }).click();
+  await page.getByLabel('Document actions').click();
   await page.getByRole('button', { name: 'Organize', exact: true }).click();
   dialog = page.getByRole('dialog');
   const lessonPicker = dialog.getByRole('combobox', { name: 'Lesson', exact: true });
@@ -204,19 +203,22 @@ test('class materials and duplicates can be reused from a filed document', async
   });
 
   await page.goto('/?document=' + doc.id + '&view=brief&lang=en');
+  await page.getByLabel('Source actions').click();
   await page.getByRole('button', { name: 'Save to class materials' }).click();
+  await page.getByText('More ways to add materials', { exact: true }).click();
   await page.getByText('Class materials', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Added', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Archive source' }).click();
   await expect(page.getByRole('button', { name: 'Archive source' })).toHaveCount(0);
 
   await page.goto('/?document=' + other.id + '&view=brief&lang=en');
+  await page.getByText('More ways to add materials', { exact: true }).click();
   await page.getByText('Class materials', { exact: true }).click();
   await page.getByRole('button', { name: 'Use material' }).click();
   await expect(page.getByRole('button', { name: 'Added', exact: true })).toBeDisabled();
   await page.getByLabel('Mandatory task sequence (Aufgabenstellung)').fill('A worksheet about map scales.');
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
-  await page.getByText('Document actions', { exact: true }).click();
+  await page.getByLabel('Document actions').click();
   await page.getByRole('button', { name: 'Duplicate document' }).click();
   const dialog = page.getByRole('dialog', { name: 'Duplicate document' });
   await dialog.getByRole('combobox', { name: 'Lesson', exact: true }).selectOption({ label: 'Using maps' });
@@ -290,9 +292,10 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   await expect(dialog.getByText('Sources selected: 2 of 16')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
-  await expect(page.getByLabel('Topics', { exact: true })).toHaveValue('Weather and Climate');
+  await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toBeVisible();
   const id = new URL(page.url()).searchParams.get('document');
   const document = await (await page.request.get('/api/documents/' + id)).json();
+  expect(document.settings.brief.topics).toBe('Weather and Climate');
   assertSelectedMaterials(document);
 });
 

@@ -14,16 +14,6 @@
           <span hlmBadge i18n="@@editingPlan">Editing plan</span>
         }
       </div>
-      @if (!examPlan) {
-      <button hlmBtn variant="link"
-        type="button"
-        class="mb-3"
-        (click)="showTypes = true"
-        [disabled]="vm.busy"
-        i18n="@@manageDocumentTypes"
-        >Manage document types</button
-      >
-      }
       <fieldset class="plan-fields" [disabled]="!vm.planEditing || vm.busy">
         @if (examPlan) {
           <div class="button-row exam-presets">
@@ -33,30 +23,6 @@
             <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-expanded]="customPreset"
               (click)="customPreset = !customPreset" i18n="@@examCustomPreset">+ Preset</button>
           </div>
-        }
-        @if (!examPlan) {
-        <label hlmField
-          ><ng-container i18n="@@ui_300b6ef0cdd8">Document type</ng-container
-          ><select hlmNativeSelect [ngModel]="vm.selectedDocumentType" (ngModelChange)="vm.chooseDocumentType($event)">
-            @if (!vm.settings.brief.documentType) {
-              <option [value]="vm.settings.brief.kind" disabled>{{ vm.typeTitle }}</option>
-            }
-            @for (type of vm.documentTypes.items(); track type.id) {
-              <option [value]="type.id">{{ type.title }}</option>
-            }
-            @if (vm.settings.brief.documentType; as savedType) {
-              @if (!vm.documentTypes.items().some(hasSelectedType)) {
-                <option [value]="savedType.id">{{ savedType.title }}</option>
-              }
-            }
-          </select></label
-        >
-        @if (vm.settings.brief.documentType; as type) {
-          <details class="more type-guidance"
-            ><summary i18n="@@savedTypeGuidance">Saved type guidance</summary
-            ><p class="long-text">{{ type.guidance }}</p></details
-          >
-        }
         }
         <label hlmField
           ><ng-container i18n="@@examPrep0c1f14f4719d">Mandatory task sequence (Aufgabenstellung)</ng-container>
@@ -387,7 +353,3 @@
   </div>
   </div>
 </div>
-
-@if (showTypes) {
-  <studio-document-types-manager [embedded]="true" (closed)="showTypes = false" />
-}

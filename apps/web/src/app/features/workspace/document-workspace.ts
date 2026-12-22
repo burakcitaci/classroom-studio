@@ -1,6 +1,9 @@
+import { FormsModule } from '@angular/forms';
+import { HlmField, HlmNativeSelect } from '../../shared/helm/hlm-field';
+import { DocumentTypesManager } from '../document-types/document-types-manager';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { ui } from '../../core/i18n/ui-messages';
-import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { StatusBadge, designCopy } from '../../shared/studio-ui';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
@@ -10,7 +13,6 @@ import { totalPoints } from '../../../../../../libs/contracts/src';
 import { DocumentFiling } from '../classrooms/document-filing';
 import { AssessmentBrief } from '../assessment/assessment-brief';
 import { AssessmentEditor } from '../assessment/assessment-editor';
-import { SimplerWording } from '../assessment/simpler-wording';
 import { GenerationAudit } from '../generation/generation-audit';
 import { VersionComparison } from '../versions/version-comparison';
 import { VersionHistory } from '../versions/version-history';
@@ -20,10 +22,13 @@ import { workspaceTabs } from './workspace-tabs';
   selector: 'studio-document-workspace',
   imports: [
     HlmButton,
+    FormsModule,
+    HlmField,
+    HlmNativeSelect,
+    DocumentTypesManager,
     Icon,
     AssessmentBrief,
     AssessmentEditor,
-    SimplerWording,
     VersionHistory,
     VersionComparison,
     GenerationAudit,
@@ -67,12 +72,29 @@ export class DocumentWorkspace {
   protected readonly points = totalPoints;
   protected showFiling = false;
   protected showDuplicate = false;
+  protected readonly showTypePicker = signal(false);
+  protected showTypes = false;
   protected showAudit = false;
   protected readonly auditTitle = $localize`:@@ui_59fbfec3650c:Generation audit`;
+
+  protected async openTypePicker(menu: HTMLDetailsElement) {
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+    await this.vm.editPlan();
+    if (this.vm.planEditing) this.showTypePicker.set(true);
+  }
+
+  protected openExportFormats(menu: HTMLDetailsElement) {
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+    this.vm.toggleExports();
+  }
 
   protected closeAudit() {
     this.showAudit = false;
     if (this.vm.tab === 'audit') this.vm.selectTab('editor');
   }
-  protected showSimplerWording = false;
+  protected get legacyGrade() {
+    return /^grade\s+(\d+)$/i.exec(this.vm.settings.brief.grade)?.[1];
+  }
 }

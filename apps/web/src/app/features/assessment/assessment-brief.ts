@@ -3,8 +3,6 @@ import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmRadio, HlmCheckbox } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { GenerationControls } from '../workspace/generation-controls';
-import { DocumentTypesManager } from '../document-types/document-types-manager';
-import type { DocumentType } from '../../../../../../libs/contracts/src';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { StudioApi } from '../../core/studio-api';
@@ -29,7 +27,6 @@ import { SourceMaterials } from '../sources/source-materials';
     FormsModule,
     Icon,
     SourceMaterials,
-    DocumentTypesManager,
     GenerationControls,
   ],
   templateUrl: './assessment-brief.html',
@@ -82,7 +79,7 @@ export class AssessmentBrief {
   protected customPreset = false;
   protected readonly generalExample = $localize`:@@examGeneralExample:Describe the tasks the draft should include.`;
   protected readonly taskExample = abiturTaskExample;
-  protected readonly curriculumLink = 'https://www.schulentwicklung.nrw.de/lehrplaene/';
+  protected readonly curriculumLink = 'https://lehrplannavigator.nrw.de/';
 
   protected get taskSequence() {
     const text = this.vm.settings.brief.brief;
@@ -138,8 +135,6 @@ export class AssessmentBrief {
     return materials.length ? 'ready' : undefined;
   }
 
-  protected showTypes = false;
-  protected readonly hasSelectedType = (type: DocumentType) => type.id === this.vm.settings.brief.documentType?.id;
   protected readonly modes = modes;
   protected readonly topicTextLimit = topicTextLimit;
   protected readonly modeInfo: Record<RagMode, string> = {

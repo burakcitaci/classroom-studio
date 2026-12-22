@@ -29,7 +29,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.getByRole('radio', { name: /Basic/ }).check();
   await page.getByRole('button', { name: 'Abitur · 80 points · 240 min' }).click();
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Generate draft' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Generate exam draft' })).toBeDisabled();
 
   const materials = await readFile('fixtures/teaching-notes.txt');
   const exam = await readFile('fixtures/sample-exam.txt', 'utf8');
@@ -49,15 +49,16 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.getByLabel('Role for Format example.docx')).toHaveValue('format');
   await page.getByLabel('Role for Teaching materials.txt').selectOption('stimulus');
   await expect(page.locator('.source-card').filter({ hasText: 'Teaching materials.txt' }).getByText('M1', { exact: true })).toBeVisible();
-  await page.locator('.source-card').filter({ hasText: 'Teaching materials.txt' }).getByLabel('Source actions').click();
-  await page.getByRole('button', { name: 'Preview extracted text' }).click();
+  await page.locator('.source-card').filter({ hasText: 'Teaching materials.txt' }).getByRole('button', { name: 'Preview extracted text' }).click();
   await expect(page.getByText('arrows show the direction of energy transfer', { exact: false }).first()).toBeVisible();
+  await page.getByText('More ways to add materials', { exact: true }).click();
   await page.getByRole('button', { name: 'Paste notes' }).click();
   await page
     .getByLabel('Teaching notes', { exact: true })
     .fill('Mention energy transfer, producers, and the role of fungi.');
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
   await page.getByRole('tab', { name: 'Plan', exact: true }).click();
+  await page.getByText('More ways to add materials', { exact: true }).click();
   await expect(page.getByLabel('Teaching notes', { exact: true })).toHaveValue(
     'Mention energy transfer, producers, and the role of fungi.',
   );
@@ -65,12 +66,12 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.getByText('Pasted notes', { exact: true })).toBeVisible();
   await page.getByText('Advanced settings', { exact: true }).click();
   await page.getByRole('radio', { name: /Graph/ }).check();
-  await page.getByRole('button', { name: 'Generate draft' }).click();
+  await page.getByRole('button', { name: 'Generate exam draft' }).click();
   await expect(page.locator('[data-sonner-toast]').getByText('Progress is saved.', { exact: false })).toBeVisible();
   await page.reload();
   await expect(page.locator('[data-sonner-toast]').getByText('Progress is saved.', { exact: false })).toBeVisible();
   await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Open editor' }).click();
-  await expect(page.getByRole('heading', { name: 'Exam & Rubric Editor' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Prüfungsentwurf & Erwartungshorizont' })).toBeVisible();
   await expect(page.locator('.teacher-fields .evidence').first()).toBeVisible();
   await page.locator('.teacher-fields .evidence summary').first().click();
   await expect(page.locator('.teacher-fields blockquote').first()).toBeVisible();
@@ -96,21 +97,22 @@ test('complete assessment workflow survives reload and keeps teacher content out
   ).toBeVisible();
   await expect(page.locator('main > .message.good')).toHaveCount(0);
   const headerActions = page.locator('.document-header');
-  await expect(headerActions.getByText('Document actions', { exact: true })).toBeVisible();
-  await expect(headerActions.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
-  const previewButton = page.getByRole('button', { name: 'Preview', exact: true });
+  await expect(page.getByLabel('Document actions')).toBeVisible();
+  await expect(headerActions.locator('.exam-export-menu > summary')).toBeVisible();
+  const previewButton = page.getByRole('button', { name: 'Preview print layout', exact: true });
   await previewButton.click();
   const previewSheet = page.getByRole('dialog', { name: 'Preview the student copy' });
   const preview = previewSheet.frameLocator('iframe');
   await expect(preview.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
   await expect(preview.locator('body')).not.toContainText(/PRIVATE_.*_BROWSER/);
   await previewSheet.getByRole('button', { name: 'Close dialog' }).click();
-  const confirmation = page.getByLabel('I confirm the exam quality checks');
+  const confirmation = page.getByLabel(/Acknowledge checks/);
   if (await confirmation.count()) await confirmation.check();
   await page.getByRole('button', { name: 'Approve exam' }).click();
   await expect(page.getByText('Version 2 is ready.')).toBeVisible();
-  const exportButton = page.getByRole('button', { name: 'Export', exact: true });
+  const exportButton = page.locator('.exam-export-menu > summary');
   await exportButton.click();
+  await page.getByRole('button', { name: 'More export formats' }).click();
   const exportDialog = page.getByRole('dialog', { name: 'Export document' });
   await expect(exportDialog).toBeVisible();
   for (const copy of ['Student', 'Teacher']) {
@@ -220,7 +222,7 @@ test('mobile Plan shows the generation action and links material issues from the
   await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Try a sample exam' }).click();
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
-  const action = page.getByRole('button', { name: 'Generate draft', exact: true });
+  const action = page.getByRole('button', { name: 'Generate exam draft', exact: true });
   await action.scrollIntoViewIfNeeded();
   await expect(action).toBeInViewport();
   await expect(page.getByText('Selected materials are ready.')).toBeVisible();
@@ -303,9 +305,9 @@ test('long exam title leaves room for Ollama and draft actions', async ({ page }
   await page.goto('/?document=' + doc.id);
   const heading = page.getByRole('heading', { name: title, exact: true });
   const model = page.getByRole('combobox', { name: 'Ollama model', exact: true });
-  const generate = page.getByRole('button', { name: 'Generate new draft', exact: true });
+  const generate = page.getByRole('button', { name: 'Generate exam draft', exact: true });
   await expect(heading).toBeVisible();
-  await page.getByText('Change drafting model', { exact: true }).click();
+  await page.getByText('Change drafting model / review strictness', { exact: true }).click();
   await expect(model).toHaveValue('llama3.1:8b');
   await expect(generate).toBeDisabled();
   await expect(generate).toBeVisible();
@@ -316,7 +318,8 @@ test('long exam title leaves room for Ollama and draft actions', async ({ page }
   await expect(model).toBeVisible();
   await expect(generate).toBeVisible();
   await page.screenshot({ path: info.outputPath('mobile-workspace.png') });
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.locator('.exam-export-menu > summary').click();
+  await page.getByRole('button', { name: 'More export formats' }).click();
   await expect(page.getByRole('dialog', { name: 'Export document' })).toBeVisible();
   await page.screenshot({ path: info.outputPath('mobile-export.png'), animations: 'disabled' });
 });

@@ -1,6 +1,6 @@
 @if (vm.doc; as doc) {
-  <header class="document-header">
-    <h1>{{ vm.heading }}</h1>
+  <header class="document-header" [class.plan-header]="selectedTab === 'brief'">
+    <h1 [title]="vm.heading">{{ vm.heading }}</h1>
     <div class="metadata">
       <studio-status-badge [status]="doc.ready ? 'Ready' : vm.draft ? 'Draft' : 'Planning'" />
       <span>
@@ -9,52 +9,38 @@
           · {{ vm.settings.brief.subject }}
         }
         @if (vm.settings.brief.grade) {
-          · {{ vm.settings.brief.grade }}
+          · @if (legacyGrade; as level) {
+            <ng-container i18n="@@examClassLevel">Class level {{ level }}</ng-container>
+          } @else { {{ vm.settings.brief.grade }} }
         }
+        @if (vm.settings.brief.duration; as duration) { · {{ duration }} min }
         @if (vm.settings.brief.totalPoints ?? (vm.draft && points(vm.draft)); as total) {
           · {{ total }} <ng-container i18n="@@ui_819f41f05837">points</ng-container>
         }
-        @if (vm.settings.brief.duration; as duration) { · {{ duration }} min }
       </span>
     </div>
     <div class="document-header-actions">
-      <details class="overflow-menu">
-        <summary data-slot="button"
-          ><ng-container i18n="@@documentActions">Document actions</ng-container> <studio-icon name="down"
-        /></summary>
-        <div class="menu-popover">
-          <button
-            hlmBtn
-            variant="ghost"
-            type="button"
-            aria-haspopup="dialog"
-            [disabled]="vm.savingPlan"
-            (click)="showFiling = true"
-            >{{ ui('Organize') }}</button
-          >
-          <button
-            hlmBtn
-            variant="ghost"
-            type="button"
-            aria-haspopup="dialog"
-            [disabled]="vm.busy || vm.planEditing"
-            (click)="showDuplicate = true"
-            i18n="@@duplicateDocument"
-            >Duplicate document</button
-          >
-        </div>
-      </details>
       @if (vm.draft) {
-        <button hlmBtn variant="outline" type="button" aria-haspopup="dialog" (click)="vm.toggleExports()"
-          ><studio-icon name="download" />{{ ui('Export') }}</button
-        >
+        <details #exportMenu class="overflow-menu exam-export-menu">
+          <summary data-slot="button"><studio-icon name="download" />{{ ui('Export') }} <studio-icon name="down" /></summary>
+          <div class="menu-popover">
+            @if (vm.exportCopies.includes('student')) {
+              <button hlmBtn variant="ghost" type="button" (click)="exportMenu.open = false; vm.export('student', vm.settings.sources.some(isStimulus) ? 'package' : 'docx')"
+                i18n="@@examExportStudent">Student paper (Schülerblatt)</button>
+            }
+            @if (vm.exportCopies.includes('teacher')) {
+              <button hlmBtn variant="ghost" type="button" (click)="exportMenu.open = false; vm.export('teacher', 'docx')"
+                i18n="@@examExportKey">Erwartungshorizont (Teacher key)</button>
+            }
+            @if (vm.exportCopies.length === 2) {
+              <button hlmBtn variant="ghost" type="button" (click)="exportMenu.open = false; vm.export('combined', 'print')"
+                i18n="@@examCombinedPdf">Combined PDF</button>
+            }
+            <button hlmBtn variant="ghost" type="button" (click)="openExportFormats(exportMenu)"
+              i18n="@@examExportFormats">More export formats</button>
+          </div>
+        </details>
         @if (selectedTab === 'editor') {
-          @if (vm.exportCopies.includes('student')) {
-            <button hlmBtn variant="outline" type="button" (click)="vm.export('student', vm.settings.sources.some(isStimulus) ? 'package' : 'docx')" i18n="@@examExportStudent">Export student paper</button>
-          }
-          @if (vm.exportCopies.includes('teacher')) {
-            <button hlmBtn variant="outline" type="button" (click)="vm.export('teacher', 'docx')" i18n="@@examExportKey">Export Erwartungshorizont</button>
-          }
           <button
             hlmBtn
             variant="default"
@@ -64,6 +50,9 @@
             (click)="editor()?.markReady()"
             ><studio-icon name="check" />@if (doc.ready) { {{ ui('Ready') }} } @else { <ng-container i18n="@@examApprove">Approve exam</ng-container> }</button
           >
+        } @else if (selectedTab === 'brief') {
+          <button hlmBtn variant="outline" type="button" [disabled]="vm.savingPlan" (click)="vm.selectTab('editor')"
+            i18n="@@examOpenEditor">Open exam editor →</button>
         }
       } @else if (selectedTab !== 'brief') {
         <button hlmBtn variant="default" (click)="vm.selectTab('brief')"
@@ -76,8 +65,25 @@
   @if (showDuplicate) {
     <studio-document-filing [context]="doc.context" [duplicate]="true" (closed)="showDuplicate = false" />
   }
-  @if (showSimplerWording) {
-    <studio-simpler-wording (closed)="showSimplerWording = false" />
+  @if (showTypePicker()) {
+    <studio-teacher-dialog title="Change document type" i18n-title="@@examChangeType" (closed)="showTypePicker.set(false)">
+      <label hlmField>
+        <span i18n="@@ui_300b6ef0cdd8">Document type</span>
+        <select hlmNativeSelect [ngModel]="vm.selectedDocumentType" (ngModelChange)="vm.chooseDocumentType($event)">
+          <option [value]="vm.selectedDocumentType" disabled>{{ vm.typeTitle }}</option>
+          @for (type of vm.documentTypes.items(); track type.id) {
+            @if (type.id !== vm.selectedDocumentType) {
+              <option [value]="type.id">{{ type.title }}</option>
+            }
+          }
+        </select>
+      </label>
+      <button hlmBtn type="button" class="mt-3" variant="outline" (click)="showTypePicker.set(false)"
+        i18n="@@examDone">Done</button>
+    </studio-teacher-dialog>
+  }
+  @if (showTypes) {
+    <studio-document-types-manager [embedded]="true" (closed)="showTypes = false" />
   }
   @if (showFiling) {
     <studio-document-filing [context]="doc.context" (closed)="showFiling = false" />
@@ -148,9 +154,44 @@
         >
       }
     </div>
+    <div class="button-row workspace-tools">
     <button hlmBtn variant="outline" size="sm" type="button" aria-haspopup="dialog" (click)="showAudit = true"
       ><studio-icon name="audit" />{{ auditTitle }}</button
     >
+      <details #documentMenu class="overflow-menu">
+        <summary data-slot="button" class="document-overflow-trigger" aria-label="Document actions" i18n-aria-label="@@examDocumentMenu"
+          ><ng-container i18n="@@documentActions">Document actions</ng-container> <studio-icon name="down"
+        /></summary>
+        <div class="menu-popover">
+          @if (selectedTab === 'brief') {
+            <button hlmBtn variant="ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy"
+              (click)="openTypePicker(documentMenu)" i18n="@@examChangeType">Change document type</button>
+            <button hlmBtn variant="ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy"
+              (click)="documentMenu.open = false; showTypes = true" i18n="@@manageDocumentTypes">Manage document types</button>
+          }
+
+          <button
+            hlmBtn
+            variant="ghost"
+            type="button"
+            aria-haspopup="dialog"
+            [disabled]="vm.savingPlan"
+            (click)="showFiling = true"
+            >{{ ui('Organize') }}</button
+          >
+          <button
+            hlmBtn
+            variant="ghost"
+            type="button"
+            aria-haspopup="dialog"
+            [disabled]="vm.busy || vm.planEditing"
+            (click)="showDuplicate = true"
+            i18n="@@duplicateDocument"
+            >Duplicate document</button
+          >
+        </div>
+      </details>
+    </div>
   </nav>
   @for (panel of tabs; track panel.id) {
     <div
@@ -164,20 +205,6 @@
           <studio-assessment-brief />
         }
         @if (panel.id === 'editor') {
-          @if (vm.draft) {
-        @if (vm.settings.brief.documentType?.audience !== 'teacher') {
-          <button
-            hlmBtn
-            variant="outline"
-            type="button"
-            aria-haspopup="dialog"
-            [disabled]="vm.busy || vm.planEditing"
-            (click)="showSimplerWording = true"
-            i18n="@@simplerWordingTitle"
-            >Simpler wording</button
-          >
-        }
-          }
           <studio-assessment-editor />
         }
         @if (panel.id === 'history') {

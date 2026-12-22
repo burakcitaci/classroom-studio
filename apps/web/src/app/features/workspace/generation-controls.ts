@@ -1,4 +1,5 @@
 import { HlmCard } from '../../shared/helm/hlm-card';
+import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput, HlmNativeSelect, HlmCheckbox } from '../../shared/helm/hlm-field';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
@@ -6,17 +7,22 @@ import { WorkspaceStore } from './workspace-store';
 import { ui } from '../../core/i18n/ui-messages';
 
 @Component({
-  imports: [HlmCard, HlmCheckbox, HlmButton, HlmField, HlmInput, HlmNativeSelect],
+  imports: [HlmCard, HlmBadge, HlmCheckbox, HlmButton, HlmField, HlmInput, HlmNativeSelect],
   selector: 'studio-generation-controls',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <section hlmCard class="generation-panel" aria-labelledby="generation-settings-heading">
     <h2 id="generation-settings-heading" i18n="@@generationSettings">Generation settings</h2>
     <div class="exam-model-preset">
-      <strong i18n="@@examLocalModel">Local & private</strong>
-      <p class="muted">Ollama @if (vm.generationModel) { · {{ vm.generationModel }} }</p>
+      <div class="section-head">
+        <strong i18n="@@examLocalModel">Local & Private (Recommended)</strong>
+        @if (vm.generationModel) { <span hlmBadge variant="success" i18n="@@examModelActive">Active</span> }
+      </div>
+      <p class="muted">Ollama @if (vm.generationModel) { · {{ vm.generationModel }} }
+        · <ng-container i18n="@@examLocalData">Drafting runs on your device</ng-container>
+      </p>
     </div>
     <details class="more">
-      <summary i18n="@@examChangeModel">Change drafting model</summary>
+      <summary i18n="@@examChangeModel">Change drafting model / review strictness</summary>
       <div class="generation-model-field">
       <label hlmField for="document-ollama-model">
         <span>{{ ui('Ollama model') }}</span>
@@ -50,7 +56,6 @@ import { ui } from '../../core/i18n/ui-messages';
         >
       }
       </div>
-    </details>
     <div class="generation-review">
       <h3 i18n="@@externalModelsHeading">External models</h3>
       @if (vm.geminiReview) {
@@ -181,6 +186,7 @@ import { ui } from '../../core/i18n/ui-messages';
         </label>
       }
     </div>
+    </details>
   </section>`,
 })
 export class GenerationControls {

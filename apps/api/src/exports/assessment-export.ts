@@ -12,7 +12,7 @@ import {
   TextRun,
 } from 'docx';
 import type { Assessment, Settings } from '../../../../libs/contracts/src/index';
-import { normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index';
+import { examQualityCheck, examStudentInstructions, normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index';
 
 import type { StudentMaterial } from './export-document';
 
@@ -100,12 +100,15 @@ function presentation(draft: Assessment, settings: Settings, copy: Copy) {
   ].filter((item) => item.value);
   return {
     title: draft.title,
-    instructions: draft.instructions,
+    instructions: examStudentInstructions(
+      draft.instructions, settings.brief, draft.sections.flatMap((section) => section.questions.map((question) => question.prompt)),
+      settings.sources.filter((source) => source.role === 'stimulus').length,
+    ),
     sections,
     labels,
     german,
     details,
-    notes: copy === 'teacher' ? [draft.teacherNotes, ...draft.warnings].filter(Boolean) : [],
+    notes: copy === 'teacher' ? [draft.teacherNotes, ...draft.warnings.map((warning) => examQualityCheck(warning, settings.brief.language))].filter(Boolean) : [],
   };
 }
 
@@ -271,7 +274,7 @@ export function exportDocx(draft: Assessment, settings: Settings, copy: Copy, ma
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
-export function exportPrint(draft: Assessment, settings: Settings, copy: Copy, materials: StudentMaterial[] = []) {
+function printContent(draft: Assessment, settings: Settings, copy: Copy, materials: StudentMaterial[] = []) {
   const data = presentation(draft, settings, copy);
   const labels = data.labels;
   const text = (value: string) => escape(value).replaceAll('\n', '<br>');
@@ -308,8 +311,22 @@ export function exportPrint(draft: Assessment, settings: Settings, copy: Copy, m
       material.passages.map((passage) => '<p>' + text(passage) + '</p>').join(''),
     ).join('') + '</section>'
     : '';
-  return `<!doctype html><html lang="${data.german ? 'de' : 'en'}"><meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(data.title)}</title>
+  return `  <header class="exam-header">
+  ${copy === 'student' ? `<div class="identity"><span><b>${labels.name}:</b></span><span><b>${labels.date}:</b></span></div>` : ''}
+  <p class="copy">${labels[copy]}</p>
+  <h1>${escape(data.title)}</h1><dl class="details">${details}</dl></header>
+  ${data.instructions ? `<p class="instructions"><b>${labels.instructions}:</b> ${text(data.instructions)}</p>` : ''}
+  ${sections}${notes}${appendix}`;
+}
+
+export function exportPrint(draft: Assessment, settings: Settings, copy: Copy | 'combined', materials: StudentMaterial[] = []) {
+  const { labels, german, title } = presentation(draft, settings, copy === 'teacher' ? 'teacher' : 'student');
+  const content = copy === 'combined'
+    ? printContent(draft, settings, 'student', materials) +
+      '<div class="teacher-print-copy">' + printContent(draft, settings, 'teacher') + '</div>'
+    : printContent(draft, settings, copy, materials);
+  return `<!doctype html><html lang="${german ? 'de' : 'en'}"><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title>
   <style>
     @page {
       size: A4;
@@ -347,13 +364,8 @@ export function exportPrint(draft: Assessment, settings: Settings, copy: Copy, m
       body { background: #eef0f3 }
       main { max-width: 210mm; min-height: 297mm; margin: 0 auto 5mm; padding: 18mm clamp(5mm, 6vw, 20mm); background: white }
     }
-    @media print { .toolbar { display: none } }
+    @media print { .toolbar { display: none } .teacher-print-copy { break-before: page } }
   </style>
   <body><div class="toolbar"><button type="button" onclick="window.print()">${labels.print}</button><span>${labels.printHint}</span></div>
-  <main><header class="exam-header">
-  ${copy === 'student' ? `<div class="identity"><span><b>${labels.name}:</b></span><span><b>${labels.date}:</b></span></div>` : ''}
-  <p class="copy">${labels[copy]}</p>
-  <h1>${escape(data.title)}</h1><dl class="details">${details}</dl></header>
-  ${data.instructions ? `<p class="instructions"><b>${labels.instructions}:</b> ${text(data.instructions)}</p>` : ''}
-  ${sections}${notes}${appendix}</main></body></html>`;
+  <main>${content}</main></body></html>`;
 }

@@ -62,16 +62,10 @@ test('language switching saves document edits and preserves exam language and en
     .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   await expect(page.getByLabel('Verbindliche Aufgabenfolge (Aufgabenstellung)')).toHaveValue(brief);
-  const current = await (await page.request.get('/api/documents/' + documentId)).json();
-  await expect(page.locator('studio-assessment-brief').getByLabel('Dokumenttyp')).toHaveValue(
-    current.settings.brief.documentType.id,
-  );
-  await expect(page.locator('studio-assessment-brief').getByLabel('Dokumenttyp').locator('option:checked')).toHaveText(
-    'Exam',
-  );
-  await page.getByText('Weitere Optionen', { exact: true }).first().click();
-  await expect(page.getByLabel('Ausgabesprache')).toHaveValue('en');
+  await expect(page.locator('studio-assessment-brief').getByLabel('Dokumenttyp')).toHaveCount(0);
   await page.getByRole('button', { name: 'Plan bearbeiten', exact: true }).click();
+  await page.getByRole('button', { name: '+ Vorlage', exact: true }).click();
+  await expect(page.getByLabel('Ausgabesprache')).toHaveValue('en');
   await page.getByLabel('Schwierigkeitsgrad').selectOption('Challenging');
   await page.getByRole('button', { name: 'Plan speichern', exact: true }).click();
   await page.locator('#interface-language').selectOption('en');
@@ -94,9 +88,7 @@ test('German document creation sends stable schema values and fits a mobile view
     .getByRole('combobox', { name: /^Dokumenttyp/ })
     .selectOption({ label: 'Worksheet' });
   await page.getByRole('dialog').getByRole('button', { name: 'Dokument erstellen', exact: true }).click();
-  await expect(page.locator('studio-assessment-brief').getByLabel('Dokumenttyp').locator('option:checked')).toHaveText(
-    'Worksheet',
-  );
+  await expect(page.locator('.document-header .metadata')).toContainText('Worksheet');
   await expect(page.getByRole('tab', { name: 'Plan', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Plan speichern und Entwurf erstellen', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

@@ -179,9 +179,9 @@ studio-assessment-editor {
   }
   .check-label {
     display: inline-flex;
-    gap: 7px;
+    gap: 8px;
     align-items: center;
-    color: var(--muted-foreground);
+    color: var(--foreground);
     font-size: 12px;
   }
   .check-label[hidden] {
@@ -270,8 +270,9 @@ studio-source-materials {
     font-size: 12px;
   }
   .source-actions {
-    grid-column: 1 / -1;
-    gap: 12px;
+    grid-column: -2 / -1;
+    justify-self: end;
+    grid-row: 2;
   }
   .source-error {
     grid-column: 1 / -1;
@@ -279,7 +280,8 @@ studio-source-materials {
     font-size: 12px;
   }
   .source-preview {
-    grid-column: 1 / -1;
+    grid-column: 1;
+    grid-row: 2;
     justify-self: start;
   }
 
@@ -475,12 +477,20 @@ studio-document-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px 24px;
-    margin-bottom: 32px;
+    margin-bottom: 20px;
     align-items: center;
   }
   .document-header h1 {
     font-size: var(--text-page);
     grid-column: 1;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .plan-header h1 {
+    -webkit-line-clamp: 1;
   }
   .metadata {
     grid-column: 1;
@@ -789,7 +799,7 @@ studio-generation-audit .audit-card:has([data-slot='badge'][data-variant='destru
   border-color: var(--critical-border);
 }
 
-@media (min-width: 1440px) {
+@media (min-width: 1280px) {
   studio-assessment-editor .editor-layout {
     grid-template-columns: minmax(0, 1fr) 320px;
   }
@@ -820,7 +830,7 @@ studio-generation-audit .audit-card:has([data-slot='badge'][data-variant='destru
   }
   studio-assessment-brief .work-grid {
     grid-template-columns: 1fr;
-    grid-template-areas: 'action' 'details' 'options';
+    grid-template-areas: 'details' 'options';
     grid-template-rows: auto;
   }
 }
@@ -992,6 +1002,14 @@ studio-assessment-brief .plan-generate-panel {
   background: var(--surface-selected);
 }
 
+studio-assessment-brief .plan-generate-panel .section-head {
+  margin-bottom: 0;
+}
+
+#plan-afb-heading {
+  margin-top: 12px;
+}
+
 studio-assessment-editor > .review-warnings {
   margin-bottom: 20px;
 }
@@ -1121,5 +1139,77 @@ studio-assessment-editor .teacher-fields h4 {
 @media (max-width: 560px) {
   .exam-rubric-row label:has(textarea) {
     grid-column: 1 / -1;
+  }
+}
+
+.exam-settings-divider {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.exam-outputs .check-label {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.exam-task-toolbar {
+  align-items: flex-end;
+  margin-top: 12px;
+}
+
+.exam-task-toolbar [data-slot='field'] {
+  margin: 0;
+}
+
+.exam-export-menu .menu-popover {
+  min-width: 220px;
+}
+
+.exam-export-menu [data-slot='button'] {
+  white-space: nowrap;
+}
+
+.workspace-tools {
+  justify-content: flex-end;
+}
+
+.source-secondary {
+  margin-top: 12px;
+}
+
+.grounding-passage {
+  border-top: 1px solid var(--border);
+  padding-block: 8px;
+  display: grid;
+  gap: 4px;
+}
+
+.grounding-excerpt {
+  color: var(--muted-foreground);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+studio-assessment-editor .question:focus,
+studio-assessment-editor .evidence summary:focus {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+studio-assessment-editor .rail-warning {
+  padding: 4px 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 1200px) {
+  studio-assessment-brief .plan-options:not(:has(details[open])) .plan-generate-panel {
+    position: sticky;
+    bottom: 12px;
+    z-index: 1;
   }
 }
