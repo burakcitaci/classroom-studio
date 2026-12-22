@@ -111,6 +111,8 @@ test('audit refresh keeps the last results and retry requests the failed page', 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=audit&lang=de');
   await expect(page.getByRole('button', { name: 'Läufe aktualisieren' })).toBeEnabled();
+  await expect(page.getByText('Gefundene Läufe', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Nach Status filtern')).toHaveValue('all');
   await expect(page.getByText('Gemeldet für 1 von 11 Läufen')).toBeVisible();
   await expect(page.getByText('Gemeldet für 0 von 11 Läufen')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
