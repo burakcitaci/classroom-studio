@@ -100,6 +100,20 @@ export const assessmentSchema = z
     }
   });
 export type Assessment = z.infer<typeof assessmentSchema>;
+
+export function countWordingChanges(original: Assessment, adapted: Assessment): number {
+  const changed = (before: string, after?: string) =>
+    before.trim().replace(/\s+/g, ' ') !== after?.trim().replace(/\s+/g, ' ');
+  let count = Number(changed(original.instructions, adapted.instructions));
+  original.sections.forEach((section, index) => {
+    const updated = adapted.sections[index];
+    count += Number(changed(section.instructions, updated?.instructions));
+    section.questions.forEach((question, position) => {
+      count += Number(changed(question.prompt, updated?.questions[position]?.prompt));
+    });
+  });
+  return count;
+}
 export const updateSchema = z.strictObject({
   edit: z.number().int().nonnegative(),
   settings: settingsSchema,

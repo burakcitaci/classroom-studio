@@ -1,17 +1,22 @@
 <studio-page-header [title]="title" [description]="description">
+  <button hlmBtn variant="outline" type="button" [disabled]="loading()" (click)="refreshPage()">
+    <span i18n="@@auditRefresh">Refresh runs</span>
+  </button>
 </studio-page-header>
-<div class="audit-totals grid gap-3 sm:grid-cols-3 mb-4">
-  <section hlmCard class="flex flex-col gap-1 p-4">
+<div class="audit-totals mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+  <section hlmCard class="col-span-2 flex flex-col gap-1 p-4 sm:col-span-1">
     <span class="text-sm text-muted-foreground" i18n="@@auditTotalRuns">Matching runs</span>
-    <strong class="text-2xl tabular-nums">{{ number(page().totals.runs) }}</strong>
+    <strong class="text-2xl tabular-nums">{{ number(page()?.totals?.runs) }}</strong>
   </section>
   <section hlmCard class="flex flex-col gap-1 p-4">
-    <span class="text-sm text-muted-foreground" i18n="@@auditTotalInput">Total input tokens</span>
-    <strong class="text-2xl tabular-nums">{{ number(page().totals.input) }}</strong>
+    <span class="text-sm text-muted-foreground" i18n="@@auditReportedInput">Reported input tokens</span>
+    <strong class="text-2xl tabular-nums">{{ tokenTotal('input') }}</strong>
+    <span class="text-xs text-muted-foreground">{{ tokenCoverage('input') }}</span>
   </section>
   <section hlmCard class="flex flex-col gap-1 p-4">
-    <span class="text-sm text-muted-foreground" i18n="@@auditTotalOutput">Total output tokens</span>
-    <strong class="text-2xl tabular-nums">{{ number(page().totals.output) }}</strong>
+    <span class="text-sm text-muted-foreground" i18n="@@auditReportedOutput">Reported output tokens</span>
+    <strong class="text-2xl tabular-nums">{{ tokenTotal('output') }}</strong>
+    <span class="text-xs text-muted-foreground">{{ tokenCoverage('output') }}</span>
   </section>
 </div>
 
@@ -29,7 +34,7 @@
   rowIcon="audit"
   [defaultSort]="defaultSort"
   [remote]="remotePage()"
-  [pagingDisabled]="loading()"
+  [pagingDisabled]="loading() || !page()"
   [cells]="cells"
   [filters]="filters"
   [status]="status"
@@ -40,11 +45,7 @@
   (rowOpen)="showDetails($event)" />
 
 <ng-template #filters>
-  <select
-    hlmNativeSelect
-    [attr.aria-label]="filterStageLabel"
-    [(ngModel)]="stage"
-    (ngModelChange)="filterChanged()">
+  <select hlmNativeSelect [attr.aria-label]="filterStageLabel" [(ngModel)]="stage" (ngModelChange)="filterChanged()">
     @for (option of stages; track option.value) {
       <option [value]="option.value">{{ option.label }}</option>
     }
@@ -57,10 +58,7 @@
 </ng-template>
 
 @if (selectedRecord(); as record) {
-  <studio-audit-detail-sheet
-    [record]="record"
-    (closed)="closeDetails()"
-    (seeDocument)="openDocument(record)" />
+  <studio-audit-detail-sheet [record]="record" (closed)="closeDetails()" (seeDocument)="openDocument(record)" />
 }
 
 <ng-template #cells let-item let-column="column">
@@ -69,7 +67,9 @@
       <span class="data-table-truncate" [title]="item.model">{{ item.model }}</span>
     }
     @case ('stage') {
-      <span hlmBadge [variant]="item.stage === 'succeeded' ? 'success' : item.stage === 'failed' ? 'destructive' : 'neutral'">
+      <span
+        hlmBadge
+        [variant]="item.stage === 'succeeded' ? 'success' : item.stage === 'failed' ? 'destructive' : 'neutral'">
         {{ ui(item.stage) }}
       </span>
     }
@@ -107,7 +107,10 @@
   } @else if (error()) {
     <div class="message danger" role="alert">
       {{ error() }}
-      <button type="button" hlmBtn variant="outline" size="sm" (click)="retryPage()">
+      @if (page()) {
+        <p i18n="@@auditStale">Showing the last loaded runs.</p>
+      }
+      <button type="button" hlmBtn variant="outline" size="sm" (click)="refreshPage()">
         <ng-container i18n="@@ui_042c862e4467">Try again</ng-container>
       </button>
     </div>

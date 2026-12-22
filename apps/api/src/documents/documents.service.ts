@@ -1,5 +1,6 @@
 import {
   initialSettings,
+  countWordingChanges,
   topicTextLimit,
   type Brief,
   type Job,
@@ -180,6 +181,9 @@ export class DocumentsService {
         throw new ApplicationError('conflict', 'The original changed. Generate a new simpler wording preview.');
       }
       const context = { classId: current.context?.classId ?? null, lessonId: current.context?.lessonId ?? null };
+      if (!countWordingChanges(preview.original, preview.draft)) {
+        throw new ApplicationError('invalid', 'This preview has no wording changes to save.');
+      }
       await this.classrooms.validateContext(context, true);
       const suffix = preview.settings.brief.language === 'de' ? ' – einfacher formuliert' : ' – simpler wording';
       const draft = { ...preview.draft, title: preview.draft.title.slice(0, 180 - suffix.length) + suffix };

@@ -1,6 +1,15 @@
 {
   "locale": "de",
   "translations": {
+    "simplerWordingChangeCount": "Geänderte Textstellen: {$INTERPOLATION}",
+    "simplerWordingNoChanges": "Diese Vorschau enthält keine Änderungen, die gespeichert werden können.",
+    "simplerWordingSaving": "Separates Dokument wird gespeichert…",
+    "simplerWordingSaveFailed": "Die Kopie konnte nicht gespeichert werden. Versuche es erneut.",
+    "auditRefresh": "Läufe aktualisieren",
+    "auditReportedInput": "Gemeldete Eingabetokens",
+    "auditReportedOutput": "Gemeldete Ausgabetokens",
+    "auditTokenCoverage": "Gemeldet für {$reported} von {$runs} Läufen",
+    "auditStale": "Die zuletzt geladenen Läufe werden angezeigt.",
     "chatConversation": "Gespräch zur Klasse",
     "chatDraftFields": "Pflichtangaben zur Klasse",
     "chatMissing": "Fehlt",

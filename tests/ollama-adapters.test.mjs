@@ -7,7 +7,19 @@ import {
 } from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
 import { examQuestionCheck } from '../dist/api/apps/api/src/generation/assessment/exam-reference.js';
 import { validateAssessment } from '../dist/api/apps/api/src/generation/assessment/assessment-validation.js';
-import { reviewDraft } from '../dist/api/apps/api/src/generation/generation-review.js';
+import { addUsage, reviewDraft } from '../dist/api/apps/api/src/generation/generation-review.js';
+
+test('usage aggregation preserves unreported fields and reported zeroes', () => {
+  const audit = {};
+  addUsage(audit, {});
+  assert.equal(audit.usage, undefined);
+  addUsage(audit, { input: 0 });
+  assert.deepEqual(audit.usage, { input: 0 });
+  addUsage(audit, { input: 8 });
+  assert.deepEqual(audit.usage, { input: 8 });
+  addUsage(audit, { output: 4 });
+  assert.deepEqual(audit.usage, { input: 8, output: 4 });
+});
 import { reviewWithGemini } from '../dist/api/apps/api/src/providers/gemini-client.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
 import { StudioController } from '../dist/api/apps/api/src/studio.controller.js';

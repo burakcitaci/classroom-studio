@@ -3,9 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { until } from './fixtures.mjs';
 
 test('global audit shows model runs, filters them and opens a document audit', async ({ page }) => {
-  const document = await (
-    await page.request.post('/api/documents', { data: { kind: 'Exam' } })
-  ).json();
+  const document = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
   const marker = 'Audit browser fixture ' + randomUUID();
   const settings = {
     ...document.settings,
@@ -44,6 +42,7 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(page.getByText(marker + ' · Exam')).toBeVisible();
   await page.getByLabel('Filter by stage').selectOption('succeeded');
   await expect(page.getByRole('table').getByText('succeeded', { exact: true })).toBeVisible();
+  await expect(page.getByText('Reported for 0 of 1 runs', { exact: true })).toHaveCount(2);
 
   await table.getByRole('button', { name: new RegExp(marker) }).click();
   const detailSheet = page.getByRole('dialog');
@@ -56,4 +55,56 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(detailSheet.getByText('Classroom templates (demo)', { exact: true })).toBeVisible();
   await detailSheet.getByRole('button', { name: 'See document', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Generation audit', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp('run=' + job.id));
+  await expect(page.getByRole('button', { name: /^Draft generation/ })).toHaveAttribute('aria-expanded', 'true');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Draft generation/ })).toHaveAttribute('aria-expanded', 'true');
+});
+
+test('audit refresh keeps the last results and retry requests the failed page', async ({ page }) => {
+  const pages = [];
+  let unavailable = false;
+  await page.route('**/api/audit?*', (route) => {
+    const number = Number(new URL(route.request().url()).searchParams.get('page'));
+    pages.push(number);
+    if (unavailable) return route.fulfill({ status: 503, json: { message: 'Audit unavailable' } });
+    const item = {
+      id: String(number),
+      title: 'Run on page ' + number,
+      model: 'Demo',
+      stage: 'succeeded',
+      created: '2026-01-02T03:04:00Z',
+      settings: { kind: 'Exam' },
+    };
+    return route.fulfill({
+      json: {
+        items: [item],
+        page: number,
+        pageSize: 10,
+        total: 11,
+        hasMore: number === 1,
+        totals: { runs: 11, input: 0, output: 0, reported: { input: 1, output: 0 } },
+      },
+    });
+  });
+  await page.goto('/?view=audit&lang=en');
+  await expect(page.getByRole('button', { name: 'Run on page 1' })).toBeVisible();
+  unavailable = true;
+  await page.getByRole('button', { name: 'Refresh runs' }).click();
+  await expect(page.getByRole('alert')).toContainText('Showing the last loaded runs.');
+  await expect(page.getByRole('button', { name: 'Run on page 1' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('alert')).toContainText('Audit unavailable');
+  await expect(page.getByRole('button', { name: 'Run on page 1' })).toHaveCount(0);
+  unavailable = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: 'Run on page 2' })).toBeVisible();
+  expect(pages).toEqual([1, 1, 2, 2]);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?view=audit&lang=de');
+  await expect(page.getByRole('button', { name: 'Läufe aktualisieren' })).toBeEnabled();
+  await expect(page.getByText('Gemeldet für 1 von 11 Läufen')).toBeVisible();
+  await expect(page.getByText('Gemeldet für 0 von 11 Läufen')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

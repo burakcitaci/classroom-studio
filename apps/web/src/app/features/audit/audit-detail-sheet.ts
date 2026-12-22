@@ -9,6 +9,8 @@ import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
 import { Icon, type IconName } from '../../shared/icon/icon';
 
+const numberFormat = new Intl.NumberFormat(interfaceLocale, { maximumFractionDigits: 2 });
+
 @Component({
   selector: 'studio-audit-detail-sheet',
   imports: [HlmBadge, HlmButton, HlmCard, HlmSheet, Icon],
@@ -26,7 +28,7 @@ export class AuditDetailSheet {
   protected readonly tokenDistributionLabel = $localize`:@@auditTokenDistribution:Input and output token distribution`;
 
   protected number(value: number) {
-    return new Intl.NumberFormat(interfaceLocale).format(value);
+    return numberFormat.format(value);
   }
 
   protected points(value: number | null) {
@@ -65,6 +67,15 @@ export class AuditDetailSheet {
 
   protected totalTokens(record: AuditRecord) {
     return (record.usage?.input ?? 0) + (record.usage?.output ?? 0);
+  }
+
+  protected reportedUsage(record: AuditRecord) {
+    const usage = record.usage;
+    return usage?.input !== undefined || usage?.output !== undefined ? usage : undefined;
+  }
+
+  protected hasTokenBreakdown(record: AuditRecord) {
+    return record.usage?.input !== undefined && record.usage?.output !== undefined;
   }
 
   protected tokenShare(record: AuditRecord, part: 'input' | 'output') {

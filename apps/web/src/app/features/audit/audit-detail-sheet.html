@@ -1,5 +1,5 @@
 <hlm-sheet [title]="record().title" [description]="titleDescription" (closed)="closed.emit()">
-  <div class="space-y-4">
+  <div class="space-y-4 [overflow-wrap:anywhere]">
     <section hlmCard class="space-y-4 p-4 sm:p-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
@@ -7,10 +7,8 @@
             <studio-icon name="audit" />
           </span>
           <div class="min-w-0">
-            <p class="text-xs font-medium text-muted-foreground" i18n="@@auditModelRun">
-              Generation run
-            </p>
-            <h2 class="truncate text-lg font-semibold">{{ record().model }}</h2>
+            <p class="text-xs font-medium text-muted-foreground" i18n="@@auditModelRun"> Generation run </p>
+            <h2 class="text-lg font-semibold">{{ record().model }}</h2>
             <p class="text-sm text-muted-foreground">{{ time(record().created) }}</p>
           </div>
         </div>
@@ -18,13 +16,13 @@
       </div>
 
       <div class="grid gap-3 sm:grid-cols-2">
-        <div class="flex items-center gap-3 border-t pt-3">
+        <div class="flex items-center gap-3 border-t border-border pt-3">
           <div>
             <p class="text-xs text-muted-foreground" i18n="@@auditDuration">Duration</p>
             <p class="font-semibold tabular-nums">{{ duration(record().duration) }}</p>
           </div>
         </div>
-        <div class="flex items-center gap-3 border-t pt-3">
+        <div class="flex items-center gap-3 border-t border-border pt-3">
           <div>
             <p class="text-xs text-muted-foreground" i18n="@@ui_aa40cf24f42f">Prompt version</p>
             <p class="break-words font-semibold">{{ record().promptVersion }}</p>
@@ -32,7 +30,7 @@
         </div>
       </div>
 
-      <div class="flex justify-end border-t pt-3">
+      <div class="flex justify-end border-t border-border pt-3">
         <button hlmBtn variant="outline" type="button" class="w-full sm:w-auto" (click)="openDocument()">
           <studio-icon name="arrow" /><span>{{ seeDocumentLabel }}</span>
         </button>
@@ -54,19 +52,19 @@
             Usage reported for this generation attempt
           </p>
         </div>
-        @if (record().usage; as usage) {
+        @if (hasTokenBreakdown(record())) {
           <div class="text-right">
             <p class="text-xs text-muted-foreground" i18n="@@auditTotalTokens">Total tokens</p>
             <p class="text-lg font-semibold tabular-nums">
-              {{ number((usage.input ?? 0) + (usage.output ?? 0)) }}
+              {{ number(totalTokens(record())) }}
             </p>
           </div>
         }
       </div>
 
-      @if (record().usage; as usage) {
+      @if (reportedUsage(record()); as usage) {
         <div class="grid gap-3 sm:grid-cols-2">
-          <div class="border-b pb-2">
+          <div class="border-b border-border pb-2">
             <div class="flex items-center justify-between gap-3">
               <span class="flex items-center gap-2 text-sm text-muted-foreground">
                 <span class="inline-block size-2 shrink-0 rounded-full bg-primary"></span>
@@ -77,7 +75,7 @@
               </strong>
             </div>
           </div>
-          <div class="border-b pb-2">
+          <div class="border-b border-border pb-2">
             <div class="flex items-center justify-between gap-3">
               <span class="flex items-center gap-2 text-sm text-muted-foreground">
                 <span class="inline-block size-2 shrink-0 rounded-full bg-accent"></span>
@@ -89,7 +87,7 @@
             </div>
           </div>
         </div>
-        @if (totalTokens(record())) {
+        @if (hasTokenBreakdown(record()) && totalTokens(record())) {
           <div
             class="flex h-1.5 overflow-hidden rounded-full bg-muted"
             role="img"
@@ -114,54 +112,52 @@
       </div>
 
       <dl class="grid gap-x-5 sm:grid-cols-2">
-        <div class="border-b py-2">
+        <div class="border-b border-border py-2">
           <dt class="text-xs text-muted-foreground" i18n="@@ui_8d183dbdcea3">Subject</dt>
           <dd class="mt-1 break-words font-medium">{{ record().settings.subject || '—' }}</dd>
         </div>
-        <div class="border-b py-2">
+        <div class="border-b border-border py-2">
           <dt class="text-xs text-muted-foreground" i18n="@@ui_f8b8f8034ef0">Grade / year</dt>
           <dd class="mt-1 break-words font-medium">{{ record().settings.grade || '—' }}</dd>
         </div>
-        <div class="border-b py-2">
+        <div class="border-b border-border py-2">
           <dt class="text-xs text-muted-foreground" i18n="@@ui_aedf056660c7">Output language</dt>
           <dd class="mt-1 break-words font-medium">{{ language(record().settings.language) }}</dd>
         </div>
-        <div class="border-b py-2">
+        <div class="border-b border-border py-2">
           <dt class="text-xs text-muted-foreground" i18n="@@ui_7945d3c8f7a0">Difficulty</dt>
           <dd class="mt-1 break-words font-medium">{{ ui(record().settings.difficulty) }}</dd>
         </div>
-        <div class="border-b py-2">
+        <div class="border-b border-border py-2">
           <dt class="text-xs text-muted-foreground" i18n="@@ui_16c4a00deafc">Total points</dt>
           <dd class="mt-1 break-words font-medium">
             {{ points(record().settings.totalPoints) }}
           </dd>
         </div>
-        @if (record().settings.adaptation || record().settings.questionId) {
-          <div class="border-b py-2">
-            <dt class="text-xs text-muted-foreground" i18n="@@auditRunScope">Run scope</dt>
-            <dd class="mt-1 break-words font-medium">
-              @if (record().settings.adaptation) {
-                <ng-container i18n="@@simplerWordingTitle">Simpler wording</ng-container>
-              } @else {
-                {{ ui('Question regeneration') }}
-              }
-            </dd>
-          </div>
-        }
+        <div class="border-b border-border py-2">
+          <dt class="text-xs text-muted-foreground" i18n="@@auditRunScope">Run scope</dt>
+          <dd class="mt-1 break-words font-medium">
+            @if (record().settings.adaptation) {
+              <ng-container i18n="@@simplerWordingTitle">Simpler wording</ng-container>
+            } @else {
+              {{ ui(record().settings.questionId ? 'Question regeneration' : 'Draft generation') }}
+            }
+          </dd>
+        </div>
       </dl>
 
-      <div class="space-y-3 border-t pt-4">
+      <div class="space-y-3 border-t border-border pt-4">
         <h4 class="text-sm font-semibold" i18n="@@ui_b96a80ac2a9d">Generation parameters</h4>
         <dl class="grid gap-3 sm:grid-cols-3">
-          <div class="border-l pl-3">
+          <div class="border-l border-border pl-3">
             <dt class="text-xs text-muted-foreground" i18n="@@ui_0a9062a9cb51">Temperature</dt>
             <dd class="mt-1 font-medium tabular-nums">{{ record().parameters.temperature }}</dd>
           </div>
-          <div class="border-l pl-3">
+          <div class="border-l border-border pl-3">
             <dt class="text-xs text-muted-foreground" i18n="@@ui_a5927581e23f">· seed</dt>
             <dd class="mt-1 font-medium tabular-nums">{{ record().parameters.seed }}</dd>
           </div>
-          <div class="border-l pl-3">
+          <div class="border-l border-border pl-3">
             <dt class="text-xs text-muted-foreground" i18n="@@ui_afa0d0bb3c1b">· output limit</dt>
             <dd class="mt-1 font-medium tabular-nums">{{ number(record().parameters.numPredict) }}</dd>
           </div>
@@ -177,20 +173,27 @@
         </p>
       </div>
       <dl class="grid gap-3 sm:grid-cols-3">
-        <div class="border-b py-2 sm:col-span-1">
+        <div class="border-b border-border py-2 sm:col-span-1">
           <dt class="text-xs text-muted-foreground" i18n="@@ui_d3690a8750c9">RAG mode</dt>
-          <dd class="mt-1 break-words font-medium">{{ ui(record().settings.rag) }}</dd>
+          <dd class="mt-1 break-words font-medium">{{
+            ui(record().settings.adaptation ? 'Off' : record().settings.rag)
+          }}</dd>
         </div>
-        <div class="border-b py-2">
-          <dt class="text-xs text-muted-foreground" i18n="@@auditTopKLabel">Top</dt>
-          <dd class="mt-1 font-medium tabular-nums">
-            {{ record().settings.topK }} <span class="text-sm text-muted-foreground" i18n="@@auditRetrievedPassages">passages</span>
-          </dd>
-        </div>
-        <div class="border-b py-2">
-          <dt class="text-xs text-muted-foreground" i18n="@@auditGraphHopsLabel">Graph hops</dt>
-          <dd class="mt-1 font-medium tabular-nums">{{ record().settings.hops }}</dd>
-        </div>
+        @if (!record().settings.adaptation && record().settings.rag !== 'Off') {
+          <div class="border-b border-border py-2">
+            <dt class="text-xs text-muted-foreground" i18n="@@auditTopKLabel">Top</dt>
+            <dd class="mt-1 font-medium tabular-nums">
+              {{ record().settings.topK }}
+              <span class="text-sm text-muted-foreground" i18n="@@auditRetrievedPassages">passages</span>
+            </dd>
+          </div>
+        }
+        @if (!record().settings.adaptation && record().settings.rag === 'Graph') {
+          <div class="border-b border-border py-2">
+            <dt class="text-xs text-muted-foreground" i18n="@@auditGraphHopsLabel">Graph hops</dt>
+            <dd class="mt-1 font-medium tabular-nums">{{ record().settings.hops }}</dd>
+          </div>
+        }
       </dl>
     </section>
 

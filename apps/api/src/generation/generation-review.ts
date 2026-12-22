@@ -1,9 +1,4 @@
-import {
-  reviewOutputSchema,
-  type Assessment,
-  type Job,
-  type ReviewPass,
-} from '../../../../libs/contracts/src/index';
+import { reviewOutputSchema, type Assessment, type Job, type ReviewPass } from '../../../../libs/contracts/src/index';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment/assessment-output-schema';
 import { validateAssessment } from './assessment/assessment-validation';
 import type { GenerationContext, Generator } from './generation-provider';
@@ -99,8 +94,11 @@ async function reviewPass(
 
 export function addUsage(audit: Pick<Job, 'usage'>, usage: Job['usage']) {
   if (!usage) return;
-  audit.usage = {
-    input: (audit.usage?.input ?? 0) + (usage.input ?? 0),
-    output: (audit.usage?.output ?? 0) + (usage.output ?? 0),
-  };
+  for (const part of ['input', 'output'] as const) {
+    const count = usage[part];
+    if (count !== undefined) {
+      audit.usage ??= {};
+      audit.usage[part] = (audit.usage[part] ?? 0) + count;
+    }
+  }
 }

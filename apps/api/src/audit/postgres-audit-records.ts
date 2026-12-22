@@ -10,12 +10,12 @@ interface AuditRow
   > {
   document_id: string;
   title: string;
-  parameters: string;
-  usage: string | null;
+  parameters: AuditRecord['parameters'];
+  usage: AuditRecord['usage'] | null;
   kind: string;
   document_type: string | null;
   error: string | null;
-  warnings: string;
+  warnings: string[];
   subject: string;
   grade: string;
   language: string;
@@ -28,30 +28,36 @@ interface AuditRow
   adaptation: string | null;
   review_local_model: string | null;
   review_gemini: boolean | null;
-  review_passes: string;
+  review_passes: AuditRecord['reviewPasses'];
 }
 
-interface AuditTotals {
+interface AuditResult {
+  items: string;
   runs: number;
   input: string;
   output: string;
+  input_reported: number;
+  output_reported: number;
 }
 
-const brief = "d.settings->'brief'";
-const kind = `COALESCE(${brief}->'documentType'->>'title', ${brief}->>'kind', 'document')`;
+const currentBrief = "d.settings->'brief'";
+const brief = "j.audit->'settings'->'brief'";
+const kind = `COALESCE(${currentBrief}->'documentType'->>'title', ${currentBrief}->>'kind', 'document')`;
 const title = `COALESCE(d.draft->>'title',
-  CASE WHEN NULLIF(${brief}->>'topics', '') IS NOT NULL THEN (${brief}->>'topics') || ' · ' || ${kind} END,
-  NULLIF(${brief}->>'subject', ''), NULLIF(left(${brief}->>'brief', 75), ''), 'Untitled ' || lower(${kind}))`;
+  CASE WHEN NULLIF(${currentBrief}->>'topics', '') IS NOT NULL THEN (${currentBrief}->>'topics') || ' · ' || ${kind} END,
+  NULLIF(${currentBrief}->>'subject', ''), 'Untitled ' || lower(${kind}))`;
 const conditions = `($1 = '' OR strpos(lower(concat_ws(' ', ${title}, j.audit->>'model')), lower($1)) > 0)
   AND ($2::text IS NULL OR j.stage = $2)`;
+const input = "NULLIF(j.audit->'usage'->>'input', '')::numeric";
+const output = "NULLIF(j.audit->'usage'->>'output', '')::numeric";
 const orderBy = {
   created: 'j.created',
   title: `lower(${title})`,
   model: "lower(j.audit->>'model')",
   stage: 'j.stage',
-  input: "COALESCE((j.audit->'usage'->>'input')::numeric, 0)",
-  output: "COALESCE((j.audit->'usage'->>'output')::numeric, 0)",
-  duration: "COALESCE((j.audit->>'duration')::numeric, 0)",
+  input,
+  output,
+  duration: "NULLIF(j.audit->>'duration', '')::numeric",
 } as const;
 
 export class PostgresAuditRecords implements AuditRecords {
@@ -60,14 +66,17 @@ export class PostgresAuditRecords implements AuditRecords {
   async list(search: AuditSearch): Promise<AuditPage> {
     const direction = search.direction === 'ascending' ? 'ASC' : 'DESC';
     const order = orderBy[search.sort];
-    const [rows, totals] = await Promise.all([
-      this.store.all<AuditRow>(
-        `SELECT j.id, j.doc_id AS document_id, ${title} AS title, j.created, j.stage,
+    // Both result sets use one statement snapshot while jobs are changing stages.
+    const result = await this.store.one<AuditResult>(
+      `SELECT totals.*, COALESCE((
+        SELECT json_agg(page_rows) FROM (
+          SELECT j.id, j.doc_id AS document_id, ${title} AS title, j.created, j.stage,
           j.audit->>'error' AS error, COALESCE(j.audit->'warnings', '[]'::json) AS warnings,
           j.audit->>'model' AS model, j.audit->>'promptVersion' AS "promptVersion",
           NULLIF(j.audit->>'duration', '')::double precision AS duration,
           j.audit->'parameters' AS parameters, j.audit->'usage' AS usage,
-          ${brief}->>'kind' AS kind, ${brief}->'documentType'->>'title' AS document_type,
+          COALESCE(${brief}->>'kind', ${currentBrief}->>'kind') AS kind,
+          ${brief}->'documentType'->>'title' AS document_type,
           COALESCE(${brief}->>'subject', '') AS subject, COALESCE(${brief}->>'grade', '') AS grade,
           COALESCE(${brief}->>'language', 'en') AS language,
           COALESCE(${brief}->>'difficulty', 'Mixed') AS difficulty,
@@ -91,38 +100,39 @@ export class PostgresAuditRecords implements AuditRecords {
           ), '[]'::json) AS review_passes
         FROM jobs j JOIN documents d ON d.id = j.doc_id
         WHERE ${conditions}
-        ORDER BY ${order} ${direction}, j.created DESC, j.position DESC, j.id ASC
-        LIMIT $3 OFFSET $4`,
-        search.query,
-        search.stage ?? null,
-        search.pageSize + 1,
-        (search.page - 1) * search.pageSize,
-      ),
-      this.store.one<AuditTotals>(
-        `SELECT COUNT(*)::integer AS runs,
-          COALESCE(SUM(NULLIF(j.audit->'usage'->>'input', '')::numeric), 0)::text AS input,
-          COALESCE(SUM(NULLIF(j.audit->'usage'->>'output', '')::numeric), 0)::text AS output
+        ORDER BY ${order} ${direction} NULLS LAST, j.created DESC, j.position DESC, j.id ASC
+        LIMIT $3 OFFSET $4
+        ) AS page_rows
+      ), '[]'::json) AS items
+      FROM (SELECT COUNT(*)::integer AS runs,
+          COALESCE(SUM(${input}), 0)::text AS input,
+          COALESCE(SUM(${output}), 0)::text AS output,
+          COUNT(${input})::integer AS input_reported,
+          COUNT(${output})::integer AS output_reported
         FROM jobs j JOIN documents d ON d.id = j.doc_id
-        WHERE ${conditions}`,
-        search.query,
-        search.stage ?? null,
-      ),
-    ]);
+        WHERE ${conditions}) AS totals`,
+      search.query,
+      search.stage ?? null,
+      search.pageSize,
+      (search.page - 1) * search.pageSize,
+    );
+    const rows = result ? decode<AuditRow[]>(result.items) : [];
+    const runs = result?.runs ?? 0;
 
     return {
-      items: rows.slice(0, search.pageSize).map((row) => ({
+      items: rows.map((row) => ({
         id: row.id,
         documentId: row.document_id,
         title: row.title,
-        created: row.created,
+        created: new Date(row.created).toISOString(),
         stage: row.stage,
         error: row.error ?? undefined,
-        warnings: decode<string[]>(row.warnings),
+        warnings: row.warnings,
         model: row.model,
         promptVersion: row.promptVersion,
         duration: row.duration ?? undefined,
-        parameters: decode<AuditRecord['parameters']>(row.parameters),
-        usage: row.usage && row.usage !== 'null' ? decode<NonNullable<AuditRecord['usage']>>(row.usage) : undefined,
+        parameters: row.parameters,
+        usage: row.usage ?? undefined,
         settings: {
           kind: row.kind,
           documentType: row.document_type ?? undefined,
@@ -140,13 +150,18 @@ export class PostgresAuditRecords implements AuditRecords {
             ? { review: { localModel: row.review_local_model, gemini: row.review_gemini ?? false } }
             : {}),
         },
-        reviewPasses: decode<AuditRecord['reviewPasses']>(row.review_passes),
+        reviewPasses: row.review_passes,
       })),
       page: search.page,
       pageSize: search.pageSize,
-      total: totals?.runs ?? 0,
-      hasMore: rows.length > search.pageSize,
-      totals: { runs: totals?.runs ?? 0, input: Number(totals?.input ?? 0), output: Number(totals?.output ?? 0) },
+      total: runs,
+      hasMore: search.page * search.pageSize < runs,
+      totals: {
+        runs,
+        input: Number(result?.input ?? 0),
+        output: Number(result?.output ?? 0),
+        reported: { input: result?.input_reported ?? 0, output: result?.output_reported ?? 0 },
+      },
     };
   }
 }

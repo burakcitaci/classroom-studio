@@ -12,6 +12,7 @@ import {
   quotedExamEvidence,
 } from '../generation/assessment/past-exam-facts';
 import { generationParameters } from '../generation/generation-defaults';
+import { addUsage } from '../generation/generation-review';
 import type { FactPassage, GenerationContext, Generator } from '../generation/generation-provider';
 import { OllamaClient } from './ollama-client';
 import { ProviderError } from './provider-request';
@@ -99,14 +100,8 @@ export class OllamaGenerator implements Generator {
       : 'The response did not match the required JSON schema. Return every required field with its specified type, including all question answers and scoring rubrics.';
     if (!feedback) return response;
     const retry = await write(feedback);
-    return {
-      ...retry,
-      warnings: [...response.warnings, ...retry.warnings],
-      usage: {
-        input: (response.usage.input ?? 0) + (retry.usage.input ?? 0),
-        output: (response.usage.output ?? 0) + (retry.usage.output ?? 0),
-      },
-    };
+    addUsage(response, retry.usage);
+    return { ...retry, warnings: [...response.warnings, ...retry.warnings], usage: response.usage };
   }
 
   async reviewSources(model: string, context: GenerationContext, draft: ModelAssessment) {

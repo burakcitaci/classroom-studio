@@ -110,6 +110,7 @@ export class WorkspaceStore implements OnDestroy {
   classId?: string;
   lessonId?: string;
   tab: Tab = 'brief';
+  auditJobId?: string;
   doc?: StudioDocument;
   settings: Settings = initialSettings();
   draft: Assessment | null = null;
@@ -337,6 +338,7 @@ export class WorkspaceStore implements OnDestroy {
 
   private url(id?: string, tab: Tab = 'brief', replace = false) {
     const params = new URLSearchParams(id ? { document: id, view: tab } : { view: 'documents' });
+    if (id && tab === 'audit' && this.auditJobId) params.set('run', this.auditJobId);
     params.set('lang', interfaceLocale);
     const query = '?' + params.toString();
     if (replace) history.replaceState(null, '', query);
@@ -353,7 +355,7 @@ export class WorkspaceStore implements OnDestroy {
       await this.openAudit();
     } else if (id || view === 'documents') {
       const tab = workspaceTabs.find((item) => item.id === view)?.id ?? 'brief';
-      await this.open(id ?? undefined, tab);
+      await this.open(id ?? undefined, tab, false, query.get('run') ?? undefined);
     } else {
       await this.openClass(query.get('class') ?? undefined, query.get('lesson') ?? undefined);
     }
@@ -431,7 +433,7 @@ export class WorkspaceStore implements OnDestroy {
     this.publish();
   }
 
-  async open(id?: string, tab: Tab = 'brief', writeUrl = false) {
+  async open(id?: string, tab: Tab = 'brief', writeUrl = false, auditJobId?: string) {
     if (!this.canLeavePlan()) {
       this.url(this.doc?.id, this.tab, true);
       return;
@@ -446,6 +448,7 @@ export class WorkspaceStore implements OnDestroy {
     this.notifications.dismiss('generation-progress');
     this.trackedJob = undefined;
     this.jobs = [];
+    this.auditJobId = undefined;
     this.section = 'documents';
     this.loading = true;
     this.error = '';
@@ -465,6 +468,7 @@ export class WorkspaceStore implements OnDestroy {
         this.apply(doc);
         this.revisions = versions;
         this.jobs = activity.jobs;
+        if (tab === 'audit' && this.jobs.some((job) => job.id === auditJobId)) this.auditJobId = auditJobId;
         this.tab = tab;
         if (tab === 'brief' && !doc.draft && !doc.settings.brief.brief.trim())
           this.planOriginal = structuredClone(this.settings.brief);
@@ -498,6 +502,7 @@ export class WorkspaceStore implements OnDestroy {
     if (tab === 'brief' && !this.draft && !this.settings.brief.brief.trim())
       this.planOriginal ??= structuredClone(this.settings.brief);
     this.tab = tab;
+    if (tab !== 'audit') this.auditJobId = undefined;
     this.preview = undefined;
     this.showExports = false;
     this.url(this.doc.id, tab, true);

@@ -813,22 +813,45 @@ test('global audit lists filtered runs with usage metadata, pagination and no so
   const marker = 'Global audit fixture ' + randomUUID();
   const settings = {
     ...document.settings,
-    brief: { ...document.settings.brief, topics: marker, brief: 'Generate an assessment for the audit listing test.' },
+    brief: {
+      ...document.settings.brief,
+      topics: marker,
+      subject: 'History',
+      grade: '7',
+      brief: 'Generate an assessment for the audit listing test.',
+    },
   };
   const updated = await client.update(document, { settings });
   const jobs = await Promise.all([client.attempt(updated, settings), client.attempt(updated, settings)]);
   await Promise.all(jobs.map((job) => client.terminal(document.id, job)));
+  const generated = await client.doc(document.id);
+  await client.update(generated, {
+    settings: {
+      ...generated.settings,
+      brief: { ...generated.settings.brief, subject: 'Geography', grade: '10', language: 'de' },
+    },
+  });
 
-  const query = new URLSearchParams({ query: marker, page: '1', pageSize: '1', sort: 'created', direction: 'ascending' });
+  const query = new URLSearchParams({
+    query: marker,
+    page: '1',
+    pageSize: '1',
+    sort: 'created',
+    direction: 'ascending',
+  });
   const first = await client.json('/audit?' + query);
   assert.equal(first.total, 2);
   assert.equal(first.totals.runs, 2);
+  assert.deepEqual(first.totals.reported, { input: 0, output: 0 });
   assert.equal(first.items.length, 1);
   assert.equal(first.hasMore, true);
   assert.match(first.items[0].title, /Global audit fixture/);
   assert.equal(typeof first.items[0].model, 'string');
   assert.equal(typeof first.items[0].parameters?.temperature, 'number', JSON.stringify(first.items[0]));
   assert.equal(typeof first.items[0].settings.rag, 'string');
+  assert.equal(first.items[0].settings.subject, 'History');
+  assert.equal(first.items[0].settings.grade, '7');
+  assert.equal(first.items[0].settings.language, 'en');
   assert.deepEqual(first.items[0].reviewPasses, []);
   assert.ok(Array.isArray(first.items[0].warnings));
   assert.equal('evidence' in first.items[0], false);
@@ -839,5 +862,22 @@ test('global audit lists filtered runs with usage metadata, pagination and no so
   assert.equal(second.items.length, 1);
   assert.equal(second.hasMore, false);
   assert.notEqual(first.items[0].id, second.items[0].id);
+  query.set('page', '50');
+  const beyondEnd = await client.json('/audit?' + query);
+  assert.equal(beyondEnd.total, 2);
+  assert.deepEqual(beyondEnd.items, []);
   assert.equal((await client.send('/audit?stage=unknown')).status, 400);
+});
+
+test('global audit titles never fall back to the teacher prompt', async () => {
+  const document = await client.create();
+  const privatePrompt = 'Private audit brief ' + randomUUID();
+  const settings = { ...document.settings, brief: { ...document.settings.brief, brief: privatePrompt } };
+  const updated = await client.update(document, { settings });
+  const job = await client.attempt(updated, settings);
+  const response = await client.json('/audit?pageSize=50');
+  const row = response.items.find((item) => item.id === job.id);
+  assert.ok(row);
+  assert.doesNotMatch(row.title, /Private audit brief/);
+  assert.equal((await client.json('/audit?query=' + encodeURIComponent(privatePrompt))).total, 0);
 });

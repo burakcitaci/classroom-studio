@@ -1,6 +1,15 @@
 {
   "locale": "en",
   "translations": {
+    "simplerWordingChangeCount": "Wording changes: {$INTERPOLATION}",
+    "simplerWordingNoChanges": "This preview has no wording changes to save.",
+    "simplerWordingSaving": "Saving separate document…",
+    "simplerWordingSaveFailed": "Could not save the copy. Try again.",
+    "auditRefresh": "Refresh runs",
+    "auditReportedInput": "Reported input tokens",
+    "auditReportedOutput": "Reported output tokens",
+    "auditTokenCoverage": "Reported for {$reported} of {$runs} runs",
+    "auditStale": "Showing the last loaded runs.",
     "chatConversation": "Class conversation",
     "chatDraftFields": "Required class details",
     "chatMissing": "Needed",

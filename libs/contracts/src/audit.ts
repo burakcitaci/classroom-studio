@@ -59,5 +59,5 @@ export interface AuditPage {
   pageSize: number;
   total: number;
   hasMore: boolean;
-  totals: { runs: number; input: number; output: number };
+  totals: { runs: number; input: number; output: number; reported: { input: number; output: number } };
 }

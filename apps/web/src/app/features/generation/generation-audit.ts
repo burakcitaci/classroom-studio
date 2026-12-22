@@ -4,7 +4,7 @@ import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { EmptyState, designCopy } from '../../shared/studio-ui';
 import { ui } from '../../core/i18n/ui-messages';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, linkedSignal, signal } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { roleLabels, type Job, type JobSummary } from '../../../../../../libs/contracts/src';
@@ -24,7 +24,7 @@ export class GenerationAudit {
   protected get vm() {
     return this.workspace.view;
   }
-  protected readonly currentAudit = signal('');
+  protected readonly currentAudit = linkedSignal(() => this.vm.auditJobId ?? '');
   protected readonly detail = signal<Job | undefined>(undefined);
   protected readonly error = signal('');
   private readonly selectedState = computed(() => {

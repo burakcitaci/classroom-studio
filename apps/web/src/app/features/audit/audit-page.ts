@@ -1,11 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, type OnDestroy, type OnInit } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  signal,
+  type OnDestroy,
+  type OnInit,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import type { AuditPage as AuditPageData, AuditRecord, AuditSearch, AuditStage } from '../../../../../../libs/contracts/src';
+import type {
+  AuditPage as AuditPageData,
+  AuditRecord,
+  AuditSearch,
+  AuditStage,
+} from '../../../../../../libs/contracts/src';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { AuditApi } from './audit-api';
 import { WorkspaceStore } from '../workspace/workspace-store';
-import { DataTable, type TableColumn, type TableMenuAction, type TablePageRequest } from '../../shared/data-table/data-table';
+import {
+  DataTable,
+  type TableColumn,
+  type TableMenuAction,
+  type TablePageRequest,
+} from '../../shared/data-table/data-table';
 import { downloadJson } from '../../shared/data-table/download-json';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { HlmButton } from '../../shared/helm/hlm-button';
@@ -17,14 +35,8 @@ import { formatTimestamp } from '../../shared/format-timestamp';
 import { Notifications } from '../../core/notifications';
 import { AuditDetailSheet } from './audit-detail-sheet';
 
-const emptyPage: AuditPageData = {
-  items: [],
-  page: 1,
-  pageSize: 10,
-  total: 0,
-  hasMore: false,
-  totals: { runs: 0, input: 0, output: 0 },
-};
+const numberFormat = new Intl.NumberFormat(interfaceLocale);
+const durationFormat = new Intl.NumberFormat(interfaceLocale, { maximumFractionDigits: 2 });
 
 @Component({
   selector: 'studio-audit-page',
@@ -100,25 +112,28 @@ export class AuditPage implements OnInit, OnDestroy {
     { label: this.seeDocumentLabel, icon: 'arrow', run: () => this.openDocument(item) },
   ];
   protected readonly selectedRecord = signal<AuditRecord | undefined>(undefined);
-  protected readonly page = signal<AuditPageData>(emptyPage);
+  protected readonly page = signal<AuditPageData | undefined>(undefined);
   protected readonly loading = signal(true);
   protected readonly error = signal('');
   protected readonly exporting = signal(false);
   protected stage: 'all' | AuditStage = 'all';
   protected search = '';
   private pageRequest: TablePageRequest = { page: 1, size: 10, sort: this.defaultSort };
-  protected readonly pageNumber = signal(1);
+  private requestedPage = 1;
   private requestToken = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   protected readonly remotePage = computed(() => ({
-    page: this.pageNumber(),
-    hasMore: this.page().hasMore,
-    total: this.page().total,
+    page: this.page()?.page ?? 1,
+    hasMore: this.page()?.hasMore ?? false,
+    total: this.page()?.total,
   }));
-  protected readonly tableItems = computed(() => (this.loading() || this.error() ? [] : this.page().items));
+  protected readonly tableItems = computed(() => this.page()?.items ?? []);
   protected readonly summaryLabel = (item: AuditRecord) =>
     [
+      item.settings.adaptation
+        ? $localize`:@@simplerWordingTitle:Simpler wording`
+        : ui(item.settings.questionId ? 'Question regeneration' : 'Draft generation'),
       item.settings.documentType || ui(item.settings.kind),
       item.settings.subject,
       item.settings.grade,
@@ -138,12 +153,18 @@ export class AuditPage implements OnInit, OnDestroy {
   protected filterChanged() {
     clearTimeout(this.searchTimer);
     this.requestToken++;
+    this.requestedPage = 1;
+    this.page.set(undefined);
+    this.error.set('');
     this.loading.set(true);
     this.searchTimer = setTimeout(() => void this.loadPage(1), 180);
   }
 
-  protected async loadPage(pageNumber: number) {
+  private async loadPage(pageNumber: number, keepResults = false) {
+    clearTimeout(this.searchTimer);
     const token = ++this.requestToken;
+    this.requestedPage = pageNumber;
+    if (!keepResults) this.page.set(undefined);
     this.loading.set(true);
     this.error.set('');
     const pageSize = this.pageRequest.size;
@@ -159,28 +180,21 @@ export class AuditPage implements OnInit, OnDestroy {
       duration: 'duration',
     };
     const sortColumn = sortColumns[sort.column] ?? 'created';
+    const request = {
+      query: this.search.trim(),
+      stage: this.stage === 'all' ? undefined : this.stage,
+      pageSize,
+      sort: sortColumn,
+      direction,
+    };
     try {
-      let page = await this.api.search({
-        query: this.search.trim(),
-        ...(this.stage === 'all' ? {} : { stage: this.stage }),
-        page: pageNumber,
-        pageSize,
-        sort: sortColumn,
-        direction,
-      });
-      while (token === this.requestToken && pageNumber > 1 && page.items.length === 0) {
-        pageNumber--;
-        page = await this.api.search({
-          query: this.search.trim(),
-          ...(this.stage === 'all' ? {} : { stage: this.stage }),
-          page: pageNumber,
-          pageSize,
-          sort: sortColumn,
-          direction,
-        });
+      let page = await this.api.search({ ...request, page: pageNumber });
+      const lastPage = Math.max(1, Math.ceil(page.total / pageSize));
+      if (token === this.requestToken && pageNumber > lastPage) {
+        this.requestedPage = lastPage;
+        page = await this.api.search({ ...request, page: lastPage });
       }
       if (token !== this.requestToken) return;
-      this.pageNumber.set(pageNumber);
       this.page.set(page);
     } catch (error) {
       if (token === this.requestToken) this.error.set(error instanceof Error ? error.message : String(error));
@@ -201,8 +215,8 @@ export class AuditPage implements OnInit, OnDestroy {
     this.filterChanged();
   }
 
-  protected retryPage() {
-    void this.loadPage(this.pageNumber());
+  protected refreshPage() {
+    void this.loadPage(this.requestedPage, true);
   }
 
   protected get hasFilters() {
@@ -219,7 +233,7 @@ export class AuditPage implements OnInit, OnDestroy {
 
   protected openDocument(item: AuditRecord) {
     this.closeDetails();
-    void this.workspace.open(item.documentId, 'audit', true);
+    void this.workspace.open(item.documentId, 'audit', true, item.id);
   }
 
   protected exportRecords(items: readonly AuditRecord[]) {
@@ -229,21 +243,34 @@ export class AuditPage implements OnInit, OnDestroy {
       downloadJson('classroom-studio-audit.json', items);
     } catch (error) {
       this.notifications.error(
-        error instanceof Error ? error.message : $localize`:@@auditExportFailed:Could not export the selected audit records.`,
+        error instanceof Error
+          ? error.message
+          : $localize`:@@auditExportFailed:Could not export the selected audit records.`,
       );
     } finally {
       this.exporting.set(false);
     }
   }
 
-  protected number(value: number) {
-    return new Intl.NumberFormat(interfaceLocale).format(value);
+  protected number(value?: number) {
+    return value === undefined ? '—' : numberFormat.format(value);
+  }
+
+  protected tokenTotal(part: 'input' | 'output') {
+    const totals = this.page()?.totals;
+    return this.number(totals?.reported[part] ? totals[part] : undefined);
+  }
+
+  protected tokenCoverage(part: 'input' | 'output') {
+    const totals = this.page()?.totals;
+    if (!totals?.runs) return '';
+    const reported = this.number(totals.reported[part]);
+    const runs = this.number(totals.runs);
+    return $localize`:@@auditTokenCoverage:Reported for ${reported}:reported: of ${runs}:runs: runs`;
   }
 
   protected duration(value?: number) {
-    return value === undefined
-      ? '—'
-      : this.number(value / 1000) + ui(' s');
+    return value === undefined ? '—' : durationFormat.format(value / 1000) + ui(' s');
   }
 
   protected time = formatTimestamp;

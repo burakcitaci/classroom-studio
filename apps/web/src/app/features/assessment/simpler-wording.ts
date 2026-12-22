@@ -1,5 +1,5 @@
-import { ChangeDetectionStrategy, Component, effect, inject, output, signal } from '@angular/core';
-import type { Job } from '../../../../../../libs/contracts/src';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, output, signal } from '@angular/core';
+import { countWordingChanges, type Job } from '../../../../../../libs/contracts/src';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
 import { HlmButton } from '../../shared/helm/hlm-button';
@@ -14,7 +14,17 @@ import { HlmCard } from '../../shared/helm/hlm-card';
 export class SimplerWording {
   private readonly workspace = inject(WorkspaceStore);
   readonly closed = output<void>();
-  protected readonly preview = signal<Job | undefined>(undefined);
+  private readonly loaded = signal<Job | undefined>(undefined);
+  protected readonly preview = computed(() => {
+    const job = this.loaded();
+    return job?.id === this.latest?.id ? job : undefined;
+  });
+  protected readonly changes = computed(() => {
+    const preview = this.preview()?.adaptationPreview;
+    return preview ? countWordingChanges(preview.original, preview.draft) : 0;
+  });
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal('');
   protected readonly loading = signal(false);
   protected readonly error = signal('');
   private loadedJobId?: string;
@@ -34,14 +44,19 @@ export class SimplerWording {
     effect(() => {
       const id = this.vm.doc?.id;
       const latest = this.latest;
+      if (latest?.stage !== 'succeeded') {
+        this.loading.set(false);
+        this.error.set('');
+      }
       if (this.documentId !== id) {
         this.documentId = id;
         this.loadedJobId = undefined;
-        this.preview.set(undefined);
+        this.loaded.set(undefined);
         this.error.set('');
       }
       if (id && latest?.stage === 'succeeded' && latest.id !== this.loadedJobId) {
         this.loadedJobId = latest.id;
+        this.saveError.set('');
         void this.loadPreview(id, latest.id);
       }
     });
@@ -53,18 +68,26 @@ export class SimplerWording {
     this.error.set('');
     try {
       const job = await this.vm.loadJob(jobId);
-      if (this.vm.doc?.id === documentId && this.latest?.id === jobId) this.preview.set(job);
+      if (this.vm.doc?.id === documentId && this.latest?.id === jobId) this.loaded.set(job);
     } catch {
-      if (this.vm.doc?.id === documentId) {
+      if (this.vm.doc?.id === documentId && this.latest?.id === jobId) {
         this.error.set($localize`:@@simplerWordingLoadFailed:Could not load the preview. Try again.`);
       }
     } finally {
-      this.loading.set(false);
+      if (this.vm.doc?.id === documentId && this.latest?.id === jobId) this.loading.set(false);
     }
   }
 
   protected async save() {
     const job = this.preview();
-    if (job && (await this.vm.saveAdaptation(job))) this.closed.emit();
+    if (!job || this.saving() || (!job.adaptedDocumentId && (this.stale || !this.changes()))) return;
+    this.saving.set(true);
+    this.saveError.set('');
+    try {
+      if (await this.vm.saveAdaptation(job)) this.closed.emit();
+      else this.saveError.set(this.vm.error || $localize`:@@simplerWordingSaveFailed:Could not save the copy. Try again.`);
+    } finally {
+      this.saving.set(false);
+    }
   }
 }

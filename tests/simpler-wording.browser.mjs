@@ -60,6 +60,11 @@ test('simpler wording can be previewed, reopened and saved separately without ch
   await page.reload();
   await trigger.click();
   await expect(sheet.getByText('Explain weather.', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Wording changes: 2')).toBeVisible();
+  await page.route('**/api/documents/' + original.id + '/adaptations/*',
+    route => route.fulfill({ status: 503, json: { message: 'Save temporarily unavailable.' } }), { times: 1 });
+  await sheet.getByRole('button', { name: 'Save as separate document' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText('Save temporarily unavailable.');
   await sheet.getByRole('button', { name: 'Save as separate document' }).click();
   await expect(page).not.toHaveURL(new RegExp('document=' + original.id));
   await expect(page.getByLabel('Document title')).toHaveValue('Weather worksheet – simpler wording');
@@ -71,6 +76,28 @@ test('simpler wording can be previewed, reopened and saved separately without ch
   });
   expect(copy.ready).toBe(false);
   expect(await (await page.request.get('/api/documents/' + original.id)).json()).toEqual(original);
+});
+
+test('an unchanged preview cannot be saved from the drawer or the API', async ({ page }) => {
+  const doc = await worksheet(page);
+  doc.draft.instructions = 'Use the notes.';
+  doc.draft.sections[0].questions[0].prompt = 'Explain weather.';
+  const update = await page.request.patch('/api/documents/' + doc.id, { data: {
+    edit: doc.edit, draft: doc.draft, settings: doc.settings,
+  } });
+  expect(update.ok()).toBe(true);
+  const current = await update.json();
+  await page.reload();
+  await page.getByRole('button', { name: 'Simpler wording', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Simpler wording' });
+  await sheet.getByRole('button', { name: 'Generate simpler wording' }).click();
+  await expect(sheet.getByText('This preview has no wording changes to save.')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: 'Save as separate document' })).toBeDisabled();
+  const jobs = await (await page.request.get('/api/documents/' + doc.id + '/jobs')).json();
+  const save = await page.request.post('/api/documents/' + doc.id + '/adaptations/' + jobs[0].id, {
+    data: { edit: current.edit },
+  });
+  expect(save.status()).toBe(400);
 });
 
 test('a stale preview cannot be saved and a failed preview load can be retried', async ({ page }) => {
