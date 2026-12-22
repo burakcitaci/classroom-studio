@@ -7,11 +7,11 @@
           aria-labelledby="draft-review-heading">
           <div class="exam-review-header"><h3 id="draft-review-heading"
             ><studio-icon name="warning" /><span i18n="@@reviewNotesHeading">Exam quality checks</span>
-            <span class="count" i18n="@@examOpenChecks">{{ openCheckCount }} open</span></h3
+            <span class="count" i18n="@@examOpenChecks">{{ vm.openExamChecks }} open</span></h3
           >
           <label class="check-label"
-            ><input hlmCheckbox type="checkbox" [ngModel]="warningsReviewed" (ngModelChange)="acknowledgeWarnings($event)" />
-            <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - openCheckCount }}/{{ assessment.warnings.length }}) before approving exam</span></label
+            ><input hlmCheckbox type="checkbox" [ngModel]="vm.openExamChecks === 0" (ngModelChange)="vm.acknowledgeExamChecks($event)" />
+            <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - vm.openExamChecks }}/{{ assessment.warnings.length }}) before approving exam</span></label
           >
           </div>
           <p i18n="@@reviewNotesHelp"
@@ -30,10 +30,10 @@
                         [disabled]="vm.busy || !!vm.active" i18n="@@examFixRubric">Fix with AI</button>
                     }
                   }
-                  @if (dismissedChecks().has(warning)) {
+                  @if (vm.isExamCheckDismissed(warning)) {
                     <span hlmBadge i18n="@@examCheckDismissed">Dismissed</span>
                   } @else {
-                    <button hlmBtn type="button" size="sm" variant="outline" (click)="dismissCheck(warning)"
+                    <button hlmBtn type="button" size="sm" variant="outline" (click)="vm.dismissExamCheck(warning)"
                       i18n="@@examDismissCheck">Dismiss</button>
                   }
                 </div>
@@ -44,11 +44,11 @@
       }
   <div class="editor-layout">
     <div class="stack editor-main">
-      @if (showPreflight() && readiness.length) {
+      @if (vm.examPreflight() && vm.examReadiness.length) {
         <section hlmCard class="review-warnings" id="readiness-issues" tabindex="-1" aria-labelledby="readiness-heading">
           <h3 id="readiness-heading" i18n="@@readinessHeading">Finish reviewing this draft</h3>
           <ul>
-            @for (issue of readiness; track $index) {
+            @for (issue of vm.examReadiness; track $index) {
               <li>
                 @if ('questionId' in issue) {
                   <button hlmBtn variant="link" type="button" (click)="focusIssue(issue)">{{
@@ -500,7 +500,7 @@
       }
       @if (assessment.warnings.length) {
         <a class="rail-warning" href="#draft-review-notes" (click)="$event.preventDefault(); revealReviewNotes()"
-          ><studio-icon name="warning" /><span i18n="@@examJumpChecks">{{ openCheckCount }} open checks · Jump to checks</span></a
+          ><studio-icon name="warning" /><span i18n="@@examJumpChecks">{{ vm.openExamChecks }} open checks · Jump to checks</span></a
         >
       }
       @if (deliverable() !== 'student') {

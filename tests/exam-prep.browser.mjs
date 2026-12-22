@@ -155,7 +155,7 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
   await page.reload();
   await expect(page.locator('.document-header h1')).toBeVisible();
   expect(await page.locator('.document-header h1').evaluate((heading) => heading.offsetHeight / parseFloat(getComputedStyle(heading).lineHeight))).toBeLessThanOrEqual(2.1);
-  await expect(page.locator('.document-header-actions').getByRole('button')).toHaveCount(1);
+  await expect(page.locator('.document-header-actions > .document-action, .document-header-actions > details > summary')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Simpler wording', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Bearbeitungshinweise (student instructions)')).toHaveValue(/^Bearbeitungszeit: 240 Minuten/);
   const checks = page.locator('#draft-review-notes');
@@ -200,4 +200,97 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
   await plan.getByLabel('Role for Berlin map.txt').selectOption({ label: 'Student stimulus (M1)' });
   await expect(plan.getByRole('button', { name: 'Generate exam draft' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Open exam editor →' })).toBeVisible();
+});
+
+test('document header stays mounted without a document refetch across keyboard and URL tab changes', async ({ page }) => {
+  const { url } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
+  const doc = await (await page.request.get(url)).json();
+  const saved = await page.request.patch(url, { data: {
+    edit: doc.edit,
+    settings: { ...doc.settings, brief: { ...doc.settings.brief, kind: 'Custom', grade: 'Grade 5', subject: 'Geography', language: 'de', totalPoints: 80 } },
+    draft: {
+      ...doc.draft,
+      title: 'Abiturprüfung: Stadtentwicklung und Gentrifizierung in europäischen Metropolen',
+      sections: doc.draft.sections.map((section) => ({
+        ...section,
+        questions: section.questions.map((task) => ({ ...task, points: 40 })),
+      })),
+    },
+  } });
+  expect(saved.ok()).toBe(true);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?document=' + doc.id + '&view=editor&lang=de');
+  const header = page.locator('.document-header');
+  const navigation = page.getByRole('navigation', { name: 'Dokumentbereiche', exact: true });
+  const actions = header.locator('.document-header-actions > .document-action, .document-header-actions > details > summary');
+  const approve = header.getByRole('button', { name: 'Prüfung freigeben', exact: true });
+  await expect(header.locator('.metadata')).toContainText('Eigener Typ · Deutsch · Geographie · Abitur (Q-Phase) · 80 Punkte');
+  await expect(approve).toBeDisabled();
+  await expect(actions).toHaveCount(4);
+  expect(await actions.allTextContents()).toEqual(expect.arrayContaining([
+    expect.stringContaining('Erstellungsprotokoll'),
+    expect.stringContaining('Dokumentationen'),
+    expect.stringContaining('Exportieren'),
+    expect.stringContaining('Prüfung freigeben'),
+  ]));
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await header.evaluate((element) => {
+      const title = element.querySelector('h1');
+      const badge = element.querySelector('.metadata studio-status-badge');
+      const metadata = element.querySelector('.document-header-metadata');
+      const actionGroup = element.querySelector('.document-header-actions');
+      const titleStyle = getComputedStyle(title);
+      return {
+        fullTitle: title.scrollHeight <= title.clientHeight && title.scrollWidth <= title.clientWidth,
+        fullWidth: Math.abs(title.getBoundingClientRect().width - element.getBoundingClientRect().width) <= 1,
+        unclamped: titleStyle.overflow === 'visible' && titleStyle.textOverflow !== 'ellipsis' &&
+          titleStyle.webkitLineClamp === 'none' && titleStyle.whiteSpace !== 'nowrap',
+        metadataInline: metadata.getBoundingClientRect().left >= badge.getBoundingClientRect().right,
+        secondRow: actionGroup.getBoundingClientRect().top >= title.getBoundingClientRect().bottom,
+      };
+    })).toEqual({ fullTitle: true, fullWidth: true, unclamped: true, metadataInline: true, secondRow: true });
+    const dimensions = await actions.evaluateAll((nodes) => nodes.map((node) => {
+      const style = getComputedStyle(node);
+      const rect = node.getBoundingClientRect();
+      return [
+        Math.round(rect.top), Math.round(rect.height), style.paddingBlock, style.fontSize,
+        style.fontWeight, style.borderTopWidth, style.borderRadius, style.columnGap,
+        getComputedStyle(node.querySelector('studio-icon')).width,
+      ];
+    }));
+    expect(dimensions).toEqual(Array(4).fill(dimensions[0]));
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(navigation.getByRole('button')).toHaveCount(0);
+
+  const persistentNodes = await header.locator('h1, .metadata, .document-action').elementHandles();
+  const calls = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'GET' && (path === url || path === url + '/versions')) calls.push(path);
+  });
+  await navigation.getByRole('tab', { name: 'Plan', exact: true }).click();
+  await expect(navigation.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await navigation.getByRole('tab', { name: 'Plan', exact: true }).press('End');
+  await expect(navigation.getByRole('tab', { name: 'Verlauf', exact: true })).toBeFocused();
+  await page.evaluate(() => {
+    const target = new URL(location.href);
+    target.searchParams.set('view', 'editor');
+    history.pushState(null, '', target);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(navigation.getByRole('tab', { name: 'Bearbeiten', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.locator('#draft-review-notes').getByRole('checkbox').check();
+  await expect(approve).toBeEnabled();
+  await navigation.getByRole('tab', { name: 'Verlauf', exact: true }).click();
+  await expect(approve).toBeEnabled();
+  expect(await page.evaluate((nodes) => {
+    const current = [...document.querySelectorAll('.document-header h1, .document-header .metadata, .document-header .document-action')];
+    return nodes.length === current.length && nodes.every((node, index) => node === current[index]);
+  }, persistentNodes)).toBe(true);
+  expect(calls).toEqual([]);
+
+  await approve.click();
+  await expect(header.getByRole('button', { name: 'Freigegeben', exact: true })).toBeDisabled();
 });

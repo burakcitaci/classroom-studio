@@ -9,3 +9,5 @@ export const workspaceTabs: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'compare', label: $localize`:@@ui_8d105cf44d39:Compare`, icon: 'compare' },
   { id: 'audit', label: $localize`:@@ui_59fbfec3650c:Generation audit`, icon: 'audit' },
 ];
+
+export const documentTabs = workspaceTabs.filter(({ id }) => id === 'brief' || id === 'editor' || id === 'history');

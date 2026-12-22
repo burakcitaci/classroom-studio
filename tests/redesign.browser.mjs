@@ -291,6 +291,7 @@ test('generation explains the locked plan and model errors provide retry', async
       : route.fulfill({ json: ['llama3.1:8b'] });
   });
   await page.goto('/?document=' + id + '&view=brief&lang=en');
+  await page.getByText('Change drafting model / review strictness', { exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Ollama is offline' })).toBeVisible();
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Ollama is offline' })).toHaveCount(0);
@@ -313,6 +314,7 @@ test('mobile review setup requires confirmation before requesting Gemini', async
     route.fulfill({ status: 400, json: { message: 'Test request captured' } }),
   );
   await page.goto('/?document=' + id + '&view=brief&lang=de');
+  await page.getByText('Entwurfsmodell und Prüfstufe ändern', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Ollama-Modell', exact: true }).selectOption('local-drafter');
   const mode = page.getByRole('combobox', { name: 'Prüfmodus' });
   await expect(mode).toHaveValue('standard');

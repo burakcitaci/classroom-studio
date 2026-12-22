@@ -1,66 +1,12 @@
 @if (vm.doc; as doc) {
-  <header class="document-header" [class.plan-header]="selectedTab === 'brief'">
-    <h1 [title]="vm.heading">{{ vm.heading }}</h1>
-    <div class="metadata">
-      <studio-status-badge [status]="doc.ready ? 'Ready' : vm.draft ? 'Draft' : 'Planning'" />
-      <span>
-        {{ vm.typeTitle }} · {{ vm.settings.brief.language === 'de' ? ui('German') : ui('English') }}
-        @if (vm.settings.brief.subject) {
-          · {{ vm.settings.brief.subject }}
-        }
-        @if (vm.settings.brief.grade) {
-          · @if (legacyGrade; as level) {
-            <ng-container i18n="@@examClassLevel">Class level {{ level }}</ng-container>
-          } @else { {{ vm.settings.brief.grade }} }
-        }
-        @if (vm.settings.brief.duration; as duration) { · {{ duration }} min }
-        @if (vm.settings.brief.totalPoints ?? (vm.draft && points(vm.draft)); as total) {
-          · {{ total }} <ng-container i18n="@@ui_819f41f05837">points</ng-container>
-        }
-      </span>
-    </div>
-    <div class="document-header-actions">
-      @if (vm.draft) {
-        <details #exportMenu class="overflow-menu exam-export-menu">
-          <summary data-slot="button"><studio-icon name="download" />{{ ui('Export') }} <studio-icon name="down" /></summary>
-          <div class="menu-popover">
-            @if (vm.exportCopies.includes('student')) {
-              <button hlmBtn variant="ghost" type="button" (click)="exportMenu.open = false; vm.export('student', vm.settings.sources.some(isStimulus) ? 'package' : 'docx')"
-                i18n="@@examExportStudent">Student paper (Schülerblatt)</button>
-            }
-            @if (vm.exportCopies.includes('teacher')) {
-              <button hlmBtn variant="ghost" type="button" (click)="exportMenu.open = false; vm.export('teacher', 'docx')"
-                i18n="@@examExportKey">Erwartungshorizont (Teacher key)</button>
-            }
-            @if (vm.exportCopies.length === 2) {
-              <button hlmBtn variant="ghost" type="button" (click)="exportMenu.open = false; vm.export('combined', 'print')"
-                i18n="@@examCombinedPdf">Combined PDF</button>
-            }
-            <button hlmBtn variant="ghost" type="button" (click)="openExportFormats(exportMenu)"
-              i18n="@@examExportFormats">More export formats</button>
-          </div>
-        </details>
-        @if (selectedTab === 'editor') {
-          <button
-            hlmBtn
-            variant="default"
-            class="ready-action"
-            [disabled]="vm.busy || doc.ready || !!editor()?.approvalBlocked"
-            [attr.title]="editor()?.approvalBlocked ? approvalHelp : null"
-            (click)="editor()?.markReady()"
-            ><studio-icon name="check" />@if (doc.ready) { {{ ui('Ready') }} } @else { <ng-container i18n="@@examApprove">Approve exam</ng-container> }</button
-          >
-        } @else if (selectedTab === 'brief') {
-          <button hlmBtn variant="outline" type="button" [disabled]="vm.savingPlan" (click)="vm.selectTab('editor')"
-            i18n="@@examOpenEditor">Open exam editor →</button>
-        }
-      } @else if (selectedTab !== 'brief') {
-        <button hlmBtn variant="default" (click)="vm.selectTab('brief')"
-          ><studio-icon name="spark" />{{ ui('Generate draft') }}</button
-        >
-      }
-    </div>
-  </header>
+  <studio-document-header
+    (auditRequested)="showAudit = true"
+    (organizeRequested)="showFiling = true"
+    (duplicateRequested)="showDuplicate = true"
+    (changeTypeRequested)="openTypePicker()"
+    (manageTypesRequested)="showTypes = true" />
+  <studio-document-tabs />
+
 
   @if (showDuplicate) {
     <studio-document-filing [context]="doc.context" [duplicate]="true" (closed)="showDuplicate = false" />
@@ -135,72 +81,15 @@
     </studio-teacher-dialog>
   }
 
-  <nav class="workspace-navigation" aria-label="Document workspace" i18n-aria-label="@@ui_2c7b5eb4711a">
-    <span class="sr-only" id="workspace-save-help">{{ ui('Saving changes…') }}</span>
-    <div class="tabs" role="tablist" [attr.aria-label]="ui('Document workspace')" (keydown)="tabKeys($event)">
-      @for (item of tabs; track item.id) {
-        <button
-          type="button"
-          role="tab"
-          [id]="'tab-' + item.id"
-          [disabled]="vm.savingPlan"
-          [attr.aria-describedby]="vm.savingPlan ? 'workspace-save-help' : null"
-          [class.selected]="selectedTab === item.id"
-          [attr.aria-selected]="selectedTab === item.id"
-          [attr.aria-controls]="'panel-' + item.id"
-          [attr.tabindex]="selectedTab === item.id ? 0 : -1"
-          (click)="vm.selectTab(item.id)"
-          ><studio-icon [name]="item.icon" />{{ item.id === 'brief' ? copy.plan : ui(item.label) }}</button
-        >
-      }
-    </div>
-    <div class="button-row workspace-tools">
-    <button hlmBtn variant="outline" size="sm" type="button" aria-haspopup="dialog" (click)="showAudit = true"
-      ><studio-icon name="audit" />{{ auditTitle }}</button
-    >
-      <details #documentMenu class="overflow-menu">
-        <summary data-slot="button" class="document-overflow-trigger" aria-label="Document actions" i18n-aria-label="@@examDocumentMenu"
-          ><ng-container i18n="@@documentActions">Document actions</ng-container> <studio-icon name="down"
-        /></summary>
-        <div class="menu-popover">
-          @if (selectedTab === 'brief') {
-            <button hlmBtn variant="ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy"
-              (click)="openTypePicker(documentMenu)" i18n="@@examChangeType">Change document type</button>
-            <button hlmBtn variant="ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy"
-              (click)="documentMenu.open = false; showTypes = true" i18n="@@manageDocumentTypes">Manage document types</button>
-          }
 
-          <button
-            hlmBtn
-            variant="ghost"
-            type="button"
-            aria-haspopup="dialog"
-            [disabled]="vm.savingPlan"
-            (click)="showFiling = true"
-            >{{ ui('Organize') }}</button
-          >
-          <button
-            hlmBtn
-            variant="ghost"
-            type="button"
-            aria-haspopup="dialog"
-            [disabled]="vm.busy || vm.planEditing"
-            (click)="showDuplicate = true"
-            i18n="@@duplicateDocument"
-            >Duplicate document</button
-          >
-        </div>
-      </details>
-    </div>
-  </nav>
   @for (panel of tabs; track panel.id) {
     <div
       role="tabpanel"
       [id]="'panel-' + panel.id"
       [attr.aria-labelledby]="'tab-' + panel.id"
-      [hidden]="selectedTab !== panel.id"
+      [hidden]="vm.selectedDocumentTab !== panel.id"
       tabindex="0">
-      @if (selectedTab === panel.id) {
+      @if (vm.selectedDocumentTab === panel.id) {
         @if (panel.id === 'brief') {
           <studio-assessment-brief />
         }

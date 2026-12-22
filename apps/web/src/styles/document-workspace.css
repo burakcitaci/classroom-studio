@@ -475,37 +475,43 @@ studio-assessment-brief .plan-fields:disabled :is(input, select, textarea) {
 studio-document-workspace {
   .document-header {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px 24px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
     margin-bottom: 20px;
-    align-items: center;
   }
   .document-header h1 {
     font-size: var(--text-page);
-    grid-column: 1;
     min-width: 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-  .plan-header h1 {
-    -webkit-line-clamp: 1;
-  }
-  .metadata {
-    grid-column: 1;
+    max-width: 100%;
     margin: 0;
-    font-size: 13px;
-    gap: 12px;
   }
-  .document-header-actions {
-    grid-column: 2;
-    grid-row: 1 / 3;
+  .document-header-details {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-end;
+    align-items: center;
+    gap: 10px 24px;
   }
+  .document-header-details .metadata {
+    flex: 1 1 260px;
+    min-width: 0;
+    margin: 0;
+    font-size: 13px;
+    gap: 10px;
+  }
+  .document-header-metadata {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .document-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .document-action { white-space: nowrap; }
+  .document-action[aria-disabled='true'] { opacity: 0.6; cursor: not-allowed; }
   .workspace-navigation {
     display: flex;
     align-items: center;
@@ -816,18 +822,6 @@ studio-generation-audit .audit-card:has([data-slot='badge'][data-variant='destru
   }
 }
 @media (max-width: 1199px) {
-  studio-document-workspace .document-header {
-    grid-template-columns: 1fr;
-  }
-  studio-document-workspace .document-header-actions {
-    grid-column: 1;
-    grid-row: auto;
-    justify-content: flex-start;
-  }
-  studio-document-workspace .document-header-actions .menu-popover {
-    left: 0;
-    right: auto;
-  }
   studio-assessment-brief .work-grid {
     grid-template-columns: 1fr;
     grid-template-areas: 'details' 'options';
@@ -847,6 +841,18 @@ studio-generation-audit .audit-card:has([data-slot='badge'][data-variant='destru
       font-size: 12px;
       gap: 8px;
     }
+    .document-header-actions {
+      justify-content: flex-start;
+      margin-left: 0;
+      position: relative;
+    }
+    .document-header-actions .overflow-menu {
+      position: static;
+    }
+    .document-header-actions .menu-popover {
+      left: 0;
+      right: auto;
+    }
     .workspace-navigation {
       gap: 8px;
       align-items: flex-end;
@@ -861,21 +867,6 @@ studio-generation-audit .audit-card:has([data-slot='badge'][data-variant='destru
     }
     .tabs studio-icon {
       display: none;
-    }
-    .workspace-navigation > [data-slot='button'] {
-      max-width: 140px;
-      white-space: normal;
-      font-size: 12px;
-      padding: 8px;
-      line-height: 1.2;
-    }
-    .ready-action {
-      position: fixed;
-      z-index: 11;
-      bottom: 16px;
-      left: 16px;
-      right: 16px;
-      box-shadow: 0 0 0 12px var(--background);
     }
   }
   studio-assessment-brief .modes {
@@ -1168,10 +1159,6 @@ studio-assessment-editor .teacher-fields h4 {
 
 .exam-export-menu [data-slot='button'] {
   white-space: nowrap;
-}
-
-.workspace-tools {
-  justify-content: flex-end;
 }
 
 .source-secondary {

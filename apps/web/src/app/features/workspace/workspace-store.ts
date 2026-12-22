@@ -10,6 +10,7 @@ import {
   isActive,
   briefSchema,
   kinds,
+  readinessIssues,
   sourceLimit,
   summarizeJob,
   type ClassDocumentSelection,
@@ -158,6 +159,63 @@ export class WorkspaceStore implements OnDestroy {
         : {}),
     });
   }
+  private readonly examReview = signal<{ scope: string; accepted: boolean; dismissed: ReadonlySet<string> } | undefined>(undefined);
+  readonly examPreflight = signal(0);
+
+  private get examReviewScope() {
+    return JSON.stringify([this.doc?.id, this.draft?.warnings ?? []]);
+  }
+
+  private get currentExamReview() {
+    const current = this.examReview();
+    return current?.scope === this.examReviewScope ? current : undefined;
+  }
+
+  get openExamChecks() {
+    const review = this.currentExamReview;
+    if (review?.accepted) return 0;
+    return (this.draft?.warnings ?? []).filter((warning) => !review?.dismissed.has(warning)).length;
+  }
+
+  isExamCheckDismissed(warning: string) {
+    return this.currentExamReview?.dismissed.has(warning) ?? false;
+  }
+
+  dismissExamCheck(warning: string) {
+    const review = this.currentExamReview;
+    this.examReview.set({
+      scope: this.examReviewScope,
+      accepted: review?.accepted ?? false,
+      dismissed: new Set([...(review?.dismissed ?? []), warning]),
+    });
+  }
+
+  acknowledgeExamChecks(accepted: boolean) {
+    this.examReview.set({
+      scope: this.examReviewScope,
+      accepted,
+      dismissed: this.currentExamReview?.dismissed ?? new Set(),
+    });
+  }
+
+  get examReadiness() {
+    return this.draft ? readinessIssues(this.draft, this.settings.brief, this.settings.inclusions?.teacher) : [];
+  }
+
+  get examApprovalDisabled() {
+    return !this.draft || this.busy || this.doc?.ready || (this.planEditing && this.dirty) || this.openExamChecks > 0;
+  }
+
+  approveExam() {
+    if (this.examApprovalDisabled) return;
+    if (this.examReadiness.length) {
+      this.selectTab('editor');
+      this.examPreflight.update((attempt) => attempt + 1);
+      return;
+    }
+    void this.saveVersion('Ready', true);
+  }
+
   get notice() {
     return this.currentNotice;
   }
@@ -356,7 +414,16 @@ export class WorkspaceStore implements OnDestroy {
       await this.openAudit();
     } else if (id || view === 'documents') {
       const tab = workspaceTabs.find((item) => item.id === view)?.id ?? 'brief';
-      await this.open(id ?? undefined, tab, false, query.get('run') ?? undefined);
+      const auditJobId = query.get('run') ?? undefined;
+      if (id && id === this.doc?.id && !this.loading) {
+        if (tab !== this.tab && !this.canLeavePlan()) {
+          this.url(id, this.tab, true);
+          return;
+        }
+        this.applyTab(tab, auditJobId);
+        return;
+      }
+      await this.open(id ?? undefined, tab, false, auditJobId);
     } else {
       await this.openClass(query.get('class') ?? undefined, query.get('lesson') ?? undefined);
     }
@@ -444,6 +511,8 @@ export class WorkspaceStore implements OnDestroy {
       return;
     }
     const token = ++this.navigation;
+    this.examReview.set(undefined);
+    this.examPreflight.set(0);
     this.chooseReview('standard');
     this.preferredReviewer.set('');
     this.notifications.dismiss('generation-progress');
@@ -498,15 +567,25 @@ export class WorkspaceStore implements OnDestroy {
     this.conflict = false;
   }
 
+  get selectedDocumentTab() {
+    return this.tab === 'compare' ? 'history' : this.tab === 'audit' ? 'editor' : this.tab;
+  }
+
   selectTab(tab: Tab) {
     if (!this.doc || (tab !== this.tab && !this.canLeavePlan())) return;
+    this.applyTab(tab);
+    this.url(this.doc.id, tab, true);
+  }
+
+  private applyTab(tab: Tab, auditJobId?: string) {
     if (tab === 'brief' && !this.draft && !this.settings.brief.brief.trim())
       this.planOriginal ??= structuredClone(this.settings.brief);
     this.tab = tab;
-    if (tab !== 'audit') this.auditJobId = undefined;
+    this.auditJobId = tab === 'audit' && (!auditJobId || this.jobs.some((job) => job.id === auditJobId))
+      ? auditJobId ?? this.auditJobId
+      : undefined;
     this.preview = undefined;
     this.showExports = false;
-    this.url(this.doc.id, tab, true);
     this.publish();
   }
 

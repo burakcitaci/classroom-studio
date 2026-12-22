@@ -4,7 +4,7 @@ import { HlmField, HlmInput, HlmTextarea, HlmCheckbox } from '../../shared/helm/
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { Notifications } from '../../core/notifications';
 import { ui } from '../../core/i18n/ui-messages';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +13,6 @@ import {
   examQualityCheck,
   examStudentInstructions,
   isExamPlan,
-  readinessIssues,
   questionSchema,
   totalPoints,
   type Assessment,
@@ -186,15 +185,16 @@ export class AssessmentEditor {
   }
   protected readonly previewJob = signal<Job | undefined>(undefined);
   private readonly notifications = inject(Notifications);
-  protected readonly dismissedChecks = signal<ReadonlySet<string>>(new Set());
+  constructor() {
+    effect((onCleanup) => {
+      if (!this.workspace.examPreflight()) return;
+      const frame = requestAnimationFrame(() => document.getElementById('readiness-issues')?.focus());
+      onCleanup(() => cancelAnimationFrame(frame));
+    });
+  }
 
   protected qualityCheck(warning: string) {
     return examQualityCheck(warning, this.vm.settings.brief.language);
-  }
-
-  protected get openCheckCount() {
-    if (this.warningsReviewed) return 0;
-    return (this.vm.draft?.warnings ?? []).filter((warning) => !this.dismissedChecks().has(warning)).length;
   }
 
   protected warningTask(warning: string) {
@@ -207,30 +207,10 @@ export class AssessmentEditor {
     if (question) this.openCitation('', question.id);
   }
 
-  protected dismissCheck(warning: string) {
-    this.dismissedChecks.update((checks) => new Set([...checks, warning]));
-  }
-
-  private readonly reviewedWarnings = signal<string | null>(null);
-  protected get warningsReviewed() {
-    const warnings = this.vm.draft?.warnings ?? [];
-    return this.reviewedWarnings() === JSON.stringify(warnings) ||
-      warnings.every((warning) => this.dismissedChecks().has(warning));
-  }
-  protected acknowledgeWarnings(checked: boolean) {
-    this.reviewedWarnings.set(checked ? JSON.stringify(this.vm.draft?.warnings ?? []) : null);
-    this.notifications.dismiss('review-notes');
-  }
-
   protected revealReviewNotes() {
     const notes = document.getElementById('draft-review-notes');
     notes?.scrollIntoView({ block: 'center', behavior: 'auto' });
     notes?.focus({ preventScroll: true });
-  }
-
-  protected readonly showPreflight = signal(false);
-  protected get readiness() {
-    return this.vm.draft ? readinessIssues(this.vm.draft, this.vm.settings.brief, this.vm.settings.inclusions?.teacher) : [];
   }
 
   protected issueMessage(issue: ReadinessIssue) {
@@ -252,31 +232,6 @@ export class AssessmentEditor {
     if (!('questionId' in issue)) return;
     if (this.deliverable() === 'student') this.deliverable.set('combined');
     requestAnimationFrame(() => document.getElementById((issue.code === 'rubricPointsMismatch' ? 'missingScoring' : issue.code) + '-' + issue.questionId)?.focus());
-  }
-
-  get approvalBlocked() {
-    return !!this.vm.draft?.warnings.length && !this.warningsReviewed;
-  }
-
-  markReady() {
-    if (this.approvalBlocked) {
-      this.revealReviewNotes();
-      this.notifications.error(
-        $localize`:@@reviewNotesRequired:Confirm the exam quality checks before approving this draft.`,
-        {
-          id: 'review-notes',
-          action: { label: $localize`:@@reviewNotesAction:Show exam quality checks`, onClick: () => this.revealReviewNotes() },
-        },
-      );
-      return;
-    }
-    this.notifications.dismiss('review-notes');
-    if (this.readiness.length) {
-      this.showPreflight.set(true);
-      requestAnimationFrame(() => document.getElementById('readiness-issues')?.focus());
-      return;
-    }
-    void this.vm.saveVersion('Ready', this.warningsReviewed);
   }
 
   protected editBlank() {

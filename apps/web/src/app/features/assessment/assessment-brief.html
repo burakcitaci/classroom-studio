@@ -6,13 +6,18 @@
           ><div class="exam-step" i18n="@@examStepBlueprint">Step 1 · Exam blueprint</div><h2 id="plan-heading" i18n="@@examPrep7fa45888094f">Exam structure & curriculum goals</h2
           ><p i18n="@@examPrepa1ac0961b15d">Set the exam context, point target and mandatory task sequence.</p></div
         >
-        @if (!vm.planEditing) {
-          <button type="button" hlmBtn variant="outline" size="sm" (click)="vm.editPlan()" [disabled]="vm.busy"
-            ><studio-icon name="edit" /><ng-container i18n="@@editPlan">Edit plan</ng-container></button
-          >
-        } @else {
-          <span hlmBadge i18n="@@editingPlan">Editing plan</span>
-        }
+        <div class="button-row">
+          @if (!vm.planEditing) {
+            <button type="button" hlmBtn variant="outline" size="sm" (click)="vm.editPlan()" [disabled]="vm.busy"
+              ><studio-icon name="edit" /><ng-container i18n="@@editPlan">Edit plan</ng-container></button>
+          } @else {
+            <span hlmBadge i18n="@@editingPlan">Editing plan</span>
+          }
+          @if (vm.draft) {
+            <button hlmBtn variant="outline" size="sm" type="button" [disabled]="vm.savingPlan" (click)="vm.selectTab('editor')"
+              i18n="@@examOpenEditor">Open exam editor →</button>
+          }
+        </div>
       </div>
       <fieldset class="plan-fields" [disabled]="!vm.planEditing || vm.busy">
         @if (examPlan) {

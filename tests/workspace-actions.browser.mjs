@@ -34,7 +34,7 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   await page.goto('/?document=' + created.id + '&view=editor&lang=en');
   const navigation = page.getByRole('navigation', { name: 'Document workspace' });
   await expect(navigation).toBeVisible();
-  expect(await navigation.getByRole('tab').allTextContents()).toEqual(['Plan', 'Editor', 'History']);
+  expect((await navigation.getByRole('tab').allTextContents()).map((label) => label.trim())).toEqual(['Plan', 'Editor', 'History']);
   await expect(page.locator('.document-header .exam-export-menu > summary')).toBeVisible();
   await page.getByLabel('Bearbeitungshinweise (student instructions)').fill('LATEST_PREVIEW_INSTRUCTIONS');
   const previewButton = page.getByRole('button', { name: 'Preview print layout', exact: true });

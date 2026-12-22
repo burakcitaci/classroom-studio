@@ -65,7 +65,7 @@ The **Classes**, **Documents**, and **Document types** lists share search, sorti
 
 In **Plan**, set a point target and write the mandatory task sequence. Select indexed sources and assign their roles. **Student stimulus** assigns M-numbers in selection order. The student paper includes extracted text. Under **Export**, choose **Student paper** to bundle it with the original stimulus files when any are selected. The original files preserve maps, figures, and layout. Keep answer keys, templates, and private references in their own roles. Choose which deliverables to generate and whether to include alternative answers and citations.
 
-In **Editor**, switch between combined preparation, the student paper, and the Erwartungshorizont. Open passage links to inspect evidence. Edit rubric criteria with individual points, tags, and source passages. Preview a wording edit or rubric fix before applying it to its task. Confirm any draft quality checks and approve the exam. Download each deliverable separately or use **Combined PDF** to print both from one preview. Use **Save version** for a snapshot of the draft and plan.
+The document header keeps audit, document actions, export, and approval available across **Plan**, **Editor**, and **History**. In **Editor**, switch between combined preparation, the student paper, and the Erwartungshorizont. Open passage links to inspect evidence. Edit rubric criteria with individual points, tags, and source passages. Preview a wording edit or rubric fix before applying it to its task. Confirm any draft quality checks and approve the exam. Download each deliverable separately or use **Combined PDF** to print both from one preview. Use **Save version** for a snapshot of the draft and plan.
 
 ## Run Studio with Ollama
 

@@ -1,0 +1,19 @@
+<nav class="workspace-navigation" aria-label="Document workspace" i18n-aria-label="@@examDocumentTabs">
+  <span class="sr-only" id="workspace-save-help" i18n="@@examTabSaveHelp">Saving changes…</span>
+  <div class="tabs" role="tablist" aria-label="Document workspace" i18n-aria-label="@@examDocumentTabs"
+    (keydown)="navigateWithKeyboard($event)">
+    @for (item of tabs; track item.id) {
+      <button type="button" role="tab"
+        [id]="'tab-' + item.id"
+        [disabled]="vm.savingPlan"
+        [attr.aria-describedby]="vm.savingPlan ? 'workspace-save-help' : null"
+        [class.selected]="vm.selectedDocumentTab === item.id"
+        [attr.aria-selected]="vm.selectedDocumentTab === item.id"
+        [attr.aria-controls]="'panel-' + item.id"
+        [attr.tabindex]="vm.selectedDocumentTab === item.id ? 0 : -1"
+        (click)="vm.selectTab(item.id)">
+        <studio-icon [name]="item.icon" />{{ item.id === 'brief' ? plan : item.label }}
+      </button>
+    }
+  </div>
+</nav>

@@ -796,7 +796,7 @@
     "examCombinedView": "Gemeinsame Vorbereitung",
     "examStudentView": "Schülerblatt",
     "examKeyView": "Erwartungshorizont",
-    "examExportStudent": "Aufgabenblatt",
+    "examExportStudent": "Schülerblatt",
     "examExportKey": "Erwartungshorizont",
     "examApprove": "Prüfung freigeben",
     "examOpenEditor": "Prüfungseditor öffnen →",
@@ -883,9 +883,9 @@
     "examSourceSecondary": "Weitere Möglichkeiten zum Hinzufügen",
     "examModelActive": "Aktiv",
     "examLocalData": "Der Entwurf entsteht auf deinem Gerät",
-    "examClassLevel": "Klassenstufe {$INTERPOLATION}",
-    "examDocumentMenu": "Dokumentaktionen",
-    "examCombinedPdf": "Gemeinsames PDF",
+    "examClassLevel": "Klassenstufe {$grade}",
+    "examDocumentMenu": "Dokumentationen",
+    "examCombinedPdf": "Kombiniert (PDF)",
     "examExportFormats": "Weitere Exportformate",
     "examChangeType": "Dokumenttyp ändern",
     "examDone": "Fertig",
@@ -897,6 +897,11 @@
     "examSection": "Abschnitt {$INTERPOLATION}",
     "examJumpChecks": "{$INTERPOLATION} offene Hinweise · Zu den Prüfhinweisen",
     "examPassageCount": "{$INTERPOLATION} belegte Textstellen",
-    "examPassageNumber": "Textstelle {$INTERPOLATION}"
+    "examPassageNumber": "Textstelle {$INTERPOLATION}",
+    "examHeaderActions": "Dokumentaktionen im Kopfbereich",
+    "examDocumentation": "Dokumentationen",
+    "examApproved": "Freigegeben",
+    "examDocumentTabs": "Dokumentbereiche",
+    "examTabSaveHelp": "Änderungen werden gespeichert…"
   }
 }

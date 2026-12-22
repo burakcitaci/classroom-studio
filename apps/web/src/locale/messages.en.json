@@ -883,7 +883,7 @@
     "examSourceSecondary": "More ways to add materials",
     "examModelActive": "Active",
     "examLocalData": "Drafting runs on your device",
-    "examClassLevel": "Class level {$INTERPOLATION}",
+    "examClassLevel": "Class level {$grade}",
     "examDocumentMenu": "Document actions",
     "examCombinedPdf": "Combined PDF",
     "examExportFormats": "More export formats",
@@ -897,6 +897,11 @@
     "examSection": "Section {$INTERPOLATION}",
     "examJumpChecks": "{$INTERPOLATION} open checks · Jump to checks",
     "examPassageCount": "{$INTERPOLATION} cited passages",
-    "examPassageNumber": "Pass. {$INTERPOLATION}"
+    "examPassageNumber": "Pass. {$INTERPOLATION}",
+    "examHeaderActions": "Document header actions",
+    "examDocumentation": "Document actions",
+    "examApproved": "Approved",
+    "examDocumentTabs": "Document workspace",
+    "examTabSaveHelp": "Saving changes…"
   }
 }

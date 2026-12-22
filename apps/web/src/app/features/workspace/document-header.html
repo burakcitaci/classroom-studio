@@ -1,0 +1,89 @@
+@if (vm.doc; as doc) {
+  <header class="document-header">
+    <h1>{{ vm.heading }}</h1>
+    <div class="document-header-details">
+    <div class="metadata">
+      <studio-status-badge [status]="doc.ready ? 'Ready' : vm.draft ? 'Draft' : 'Planning'" />
+      <span class="document-header-metadata">
+        {{ vm.typeTitle }} · {{ vm.settings.brief.language === 'de' ? ui('German') : ui('English') }}
+        @if (vm.settings.brief.subject) {
+          · {{ subject }}
+        }
+        @if (level; as grade) { · {{ grade }} }
+        @if (vm.settings.brief.duration; as duration) { · {{ duration }} min }
+        @if (vm.settings.brief.totalPoints ?? (vm.draft && points(vm.draft)); as total) {
+          · {{ total }} <ng-container i18n="@@ui_819f41f05837">points</ng-container>
+        }
+      </span>
+    </div>
+    <div class="document-header-actions" role="group" aria-label="Document header actions" i18n-aria-label="@@examHeaderActions">
+      <button hlmBtn class="document-action" type="button" variant="outline" aria-haspopup="dialog"
+        (click)="auditRequested.emit()"><studio-icon name="audit" />{{ auditTitle }}</button>
+      <details #documentMenu class="overflow-menu">
+        <summary data-slot="button" data-variant="outline" data-size="default" class="document-action" aria-label="Document actions" i18n-aria-label="@@examDocumentMenu"
+          ><ng-container i18n="@@examDocumentation">Document actions</ng-container> <studio-icon name="down"
+        /></summary>
+        <div class="menu-popover">
+            <button hlmBtn variant="ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy"
+              (click)="closeMenu(documentMenu); changeTypeRequested.emit()" i18n="@@examChangeType">Change document type</button>
+            <button hlmBtn variant="ghost" type="button" aria-haspopup="dialog" [disabled]="vm.busy"
+              (click)="closeMenu(documentMenu); manageTypesRequested.emit()" i18n="@@manageDocumentTypes">Manage document types</button>
+
+          <button
+            hlmBtn
+            variant="ghost"
+            type="button"
+            aria-haspopup="dialog"
+            [disabled]="vm.savingPlan"
+            (click)="closeMenu(documentMenu); organizeRequested.emit()"
+            >{{ ui('Organize') }}</button
+          >
+          <button
+            hlmBtn
+            variant="ghost"
+            type="button"
+            aria-haspopup="dialog"
+            [disabled]="vm.busy || vm.planEditing"
+            (click)="closeMenu(documentMenu); duplicateRequested.emit()"
+            i18n="@@duplicateDocument"
+            >Duplicate document</button
+          >
+        </div>
+      </details>
+        <details #exportMenu class="overflow-menu exam-export-menu">
+          <summary data-slot="button" data-variant="outline" data-size="default" class="document-action"
+            [attr.aria-disabled]="!vm.draft ? 'true' : null"
+            [attr.tabindex]="!vm.draft ? -1 : null"
+            (click)="guardExport($event)"><studio-icon name="download" />{{ ui('Export') }} <studio-icon name="down" /></summary>
+          <div class="menu-popover">
+            @if (vm.exportCopies.includes('student')) {
+              <button hlmBtn variant="ghost" type="button" (click)="closeMenu(exportMenu); vm.export('student', vm.settings.sources.some(isStimulus) ? 'package' : 'docx')"
+                i18n="@@examExportStudent">Student paper (Schülerblatt)</button>
+            }
+            @if (vm.exportCopies.includes('teacher')) {
+              <button hlmBtn variant="ghost" type="button" (click)="closeMenu(exportMenu); vm.export('teacher', 'docx')"
+                i18n="@@examExportKey">Erwartungshorizont (Teacher key)</button>
+            }
+            @if (vm.exportCopies.length === 2) {
+              <button hlmBtn variant="ghost" type="button" (click)="closeMenu(exportMenu); vm.export('combined', 'print')"
+                i18n="@@examCombinedPdf">Combined PDF</button>
+            }
+            <button hlmBtn variant="ghost" type="button" (click)="openExportFormats(exportMenu)"
+              i18n="@@examExportFormats">More export formats</button>
+          </div>
+        </details>
+      <button hlmBtn type="button" variant="default" class="document-action ready-action"
+        [disabled]="vm.examApprovalDisabled"
+        [attr.title]="vm.openExamChecks ? approvalHelp : null"
+        (click)="vm.approveExam()">
+        <studio-icon name="check" />
+        @if (doc.ready) {
+          <ng-container i18n="@@examApproved">Approved</ng-container>
+        } @else {
+          <ng-container i18n="@@examApprove">Approve exam</ng-container>
+        }
+      </button>
+    </div>
+    </div>
+  </header>
+}
