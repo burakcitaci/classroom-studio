@@ -62,7 +62,7 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
   ).toEqual(savedTypes.map((type) => type.id).sort());
   await picker.selectOption(type.id);
   await page.getByRole('dialog').getByRole('button', { name: 'Create document', exact: true }).click();
-  await expect(page.getByLabel('What should Studio create?')).toBeVisible();
+  await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toBeVisible();
   const documentId = new URL(page.url()).searchParams.get('document');
   await page
     .getByRole('navigation', { name: 'Workspace', exact: true })
@@ -147,7 +147,7 @@ test('saving a reusable type does not create a document; creation selects it fro
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('combobox', { name: /^Document type/ }).selectOption({ label: 'Abitur practice' });
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
-  await expect(page.getByLabel('What should Studio create?')).toBeVisible();
+  await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toBeVisible();
   expect(documentPosts).toBe(1);
   const id = new URL(page.url()).searchParams.get('document');
   const saved = await (await page.request.get('/api/documents/' + id)).json();
@@ -172,11 +172,11 @@ test('teachers can save and reuse their own document guidance from Brief & Sourc
   const typePicker = page.locator('studio-assessment-brief select').first();
   await expect(typePicker).toHaveValue('Exam');
   await typePicker.selectOption({ label: 'Marking guide browser test' });
-  await page.getByLabel('What should Studio create?').fill('Geography, grade 5: continents.');
+  await page.getByLabel('Mandatory task sequence (Aufgabenstellung)').fill('Geography, grade 5: continents.');
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
   await expect(page.getByText('Plan saved.', { exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByLabel('What should Studio create?')).toHaveValue('Geography, grade 5: continents.');
+  await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toHaveValue('Geography, grade 5: continents.');
   const saved = await (await page.request.get('/api/documents/' + doc.id)).json();
   expect(saved.settings.brief.documentType.title).toBe('Marking guide browser test');
   expect(saved.settings.brief.documentType.audience).toBe('teacher');

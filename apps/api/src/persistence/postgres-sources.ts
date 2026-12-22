@@ -21,6 +21,8 @@ interface SourceRow {
   chunks: number;
   archived: boolean;
   material_id: string | null;
+  original_id: string | null;
+  file_ext: string | null;
 }
 
 export class PostgresSources {
@@ -28,7 +30,7 @@ export class PostgresSources {
 
   rows(id: string) {
     return this.db.all<SourceRow>(
-      `SELECT id, name, type, status, preview, error, retryable, archived, material_id,
+      `SELECT id, name, type, status, preview, error, retryable, archived, material_id, original_id, file_ext,
         (SELECT COUNT(*) FROM chunks WHERE source_id = sources.id) AS chunks
       FROM sources WHERE doc_id = $1 ORDER BY position`,
       id,

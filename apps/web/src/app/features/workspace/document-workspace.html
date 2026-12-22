@@ -11,9 +11,10 @@
         @if (vm.settings.brief.grade) {
           · {{ vm.settings.brief.grade }}
         }
-        @if (vm.draft) {
-          · {{ points(vm.draft) }} <ng-container i18n="@@ui_819f41f05837">points</ng-container>
+        @if (vm.settings.brief.totalPoints ?? (vm.draft && points(vm.draft)); as total) {
+          · {{ total }} <ng-container i18n="@@ui_819f41f05837">points</ng-container>
         }
+        @if (vm.settings.brief.duration; as duration) { · {{ duration }} min }
       </span>
     </div>
     <div class="document-header-actions">
@@ -44,32 +45,25 @@
         </div>
       </details>
       @if (vm.draft) {
-        @if (vm.settings.brief.documentType?.audience !== 'teacher') {
-          <button
-            hlmBtn
-            variant="outline"
-            type="button"
-            aria-haspopup="dialog"
-            [disabled]="vm.busy || vm.planEditing"
-            (click)="showSimplerWording = true"
-            i18n="@@simplerWordingTitle"
-            >Simpler wording</button
-          >
-        }
         <button hlmBtn variant="outline" type="button" aria-haspopup="dialog" (click)="vm.toggleExports()"
           ><studio-icon name="download" />{{ ui('Export') }}</button
         >
         @if (selectedTab === 'editor') {
+          @if (vm.exportCopies.includes('student')) {
+            <button hlmBtn variant="outline" type="button" (click)="vm.export('student', vm.settings.sources.some(isStimulus) ? 'package' : 'docx')" i18n="@@examExportStudent">Export student paper</button>
+          }
+          @if (vm.exportCopies.includes('teacher')) {
+            <button hlmBtn variant="outline" type="button" (click)="vm.export('teacher', 'docx')" i18n="@@examExportKey">Export Erwartungshorizont</button>
+          }
           <button
             hlmBtn
             variant="default"
             class="ready-action"
-            [disabled]="vm.busy || doc.ready"
+            [disabled]="vm.busy || doc.ready || !!editor()?.approvalBlocked"
+            [attr.title]="editor()?.approvalBlocked ? approvalHelp : null"
             (click)="editor()?.markReady()"
-            ><studio-icon name="check" />{{ doc.ready ? ui('Ready') : ui('Mark as ready') }}</button
+            ><studio-icon name="check" />@if (doc.ready) { {{ ui('Ready') }} } @else { <ng-container i18n="@@examApprove">Approve exam</ng-container> }</button
           >
-        } @else {
-          <button hlmBtn variant="default" (click)="vm.selectTab('editor')">{{ ui('Open editor') }}</button>
         }
       } @else if (selectedTab !== 'brief') {
         <button hlmBtn variant="default" (click)="vm.selectTab('brief')"
@@ -170,6 +164,20 @@
           <studio-assessment-brief />
         }
         @if (panel.id === 'editor') {
+          @if (vm.draft) {
+        @if (vm.settings.brief.documentType?.audience !== 'teacher') {
+          <button
+            hlmBtn
+            variant="outline"
+            type="button"
+            aria-haspopup="dialog"
+            [disabled]="vm.busy || vm.planEditing"
+            (click)="showSimplerWording = true"
+            i18n="@@simplerWordingTitle"
+            >Simpler wording</button
+          >
+        }
+          }
           <studio-assessment-editor />
         }
         @if (panel.id === 'history') {

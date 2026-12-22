@@ -1,7 +1,10 @@
 import { z } from 'zod';
-import { questionBodySchema } from '../../../../../libs/contracts/src/index';
+import { questionBodySchema, rubricRowSchema } from '../../../../../libs/contracts/src/index';
 
-const modelQuestion = questionBodySchema.extend({ citations: z.array(z.number().int().positive()).max(8) });
+const modelQuestion = questionBodySchema.extend({
+  citations: z.array(z.number().int().positive()).max(8),
+  rubricRows: z.array(rubricRowSchema.extend({ citation: z.number().int().positive().optional() })).max(12).optional(),
+});
 export const replacementQuestionSchema = modelQuestion.omit({ points: true });
 export const modelAssessmentSchema = z.strictObject({
   title: z.string().trim().min(1).max(180),

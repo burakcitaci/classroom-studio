@@ -540,8 +540,8 @@ studio-document-workspace {
 studio-assessment-brief {
   .work-grid {
     grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
-    grid-template-areas: 'details action' 'details options';
-    grid-template-rows: auto 1fr;
+    grid-template-areas: 'details options';
+    align-items: start;
     gap: 24px;
   }
   .plan-details {
@@ -549,9 +549,6 @@ studio-assessment-brief {
   }
   .plan-options {
     grid-area: options;
-  }
-  .plan-generate-panel {
-    grid-area: action;
   }
   .modes {
     display: grid;
@@ -932,4 +929,197 @@ studio-document-workspace .tabs {
   font-size: 12px;
   font-weight: 400;
   color: var(--muted-foreground);
+}
+
+.exam-step {
+  color: var(--primary);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.exam-presets [data-slot='button'] {
+  border-radius: 999px;
+}
+
+.exam-presets [aria-pressed='true'],
+.exam-model-preset {
+  background: var(--surface-selected);
+  border-color: var(--accent-border);
+}
+
+.exam-afb-grid,
+.exam-outputs {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.exam-afb-grid {
+  grid-template-columns: repeat(auto-fit, minmax(112px, 1fr));
+}
+
+.exam-afb-grid > div,
+studio-assessment-editor .draft-totals > div {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--muted);
+}
+
+.exam-afb-grid dt {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.exam-outputs li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.exam-model-preset {
+  border-width: 1px;
+  border-style: solid;
+  border-radius: var(--radius-control);
+  padding: 12px;
+}
+
+studio-assessment-brief .plan-generate-panel {
+  border-color: var(--accent-border);
+  background: var(--surface-selected);
+}
+
+studio-assessment-editor > .review-warnings {
+  margin-bottom: 20px;
+}
+
+.exam-review-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+studio-assessment-editor .review-warnings li {
+  padding: 8px 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border);
+  background: var(--card);
+  margin-top: 8px;
+}
+
+.exam-segments {
+  display: flex;
+  flex-wrap: wrap;
+  width: fit-content;
+  gap: 4px;
+  padding: 4px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.exam-segments .check-label {
+  position: relative;
+  padding: 8px 12px;
+  margin: 0;
+  border-radius: var(--radius-control);
+  cursor: pointer;
+}
+
+.exam-segments input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  opacity: 0;
+}
+
+.exam-segments label:has(input:checked) {
+  background: var(--card);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.exam-segments label:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+studio-assessment-editor .teacher-fields h4 {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.exam-citations {
+  margin-bottom: 12px;
+}
+
+.exam-citations [data-slot='button'] {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.exam-afb-overview {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.exam-afb-bar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
+.exam-afb-bar span {
+  background: var(--primary);
+}
+
+.exam-afb-bar span:nth-child(2) {
+  opacity: 0.72;
+}
+
+.exam-afb-bar span:nth-child(3) {
+  opacity: 0.48;
+}
+
+.exam-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.exam-check-row > span:first-child {
+  flex: 1 1 28rem;
+}
+
+.exam-rubric-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  align-items: start;
+  gap: 8px;
+  margin-block: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+
+.exam-rubric-row label:has(textarea) {
+  grid-column: span 2;
+}
+
+@media (max-width: 560px) {
+  .exam-rubric-row label:has(textarea) {
+    grid-column: 1 / -1;
+  }
 }

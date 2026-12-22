@@ -1,77 +1,10 @@
 <div class="work-grid">
-  <div hlmCard class="plan-generate-panel">
-    @let materialStatus = selectedMaterialStatus;
-    <div class="generation-action-status">
-      <p class="generation-help" id="generation-material-status" role="status">
-        @switch (materialStatus) {
-          @case ('processing') {
-            <ng-container i18n="@@generationMaterialsProcessing">Selected materials are still processing.</ng-container>
-          }
-          @case ('attention') {
-            <ng-container i18n="@@generationMaterialsAttention">Selected materials need attention.</ng-container>
-          }
-          @case ('ready') {
-            <ng-container i18n="@@generationMaterialsReady">Selected materials are ready.</ng-container>
-          }
-        }
-      </p>
-      @if (materialStatus === 'processing' || materialStatus === 'attention') {
-        <a
-          class="link-button"
-          href="#sources-panel"
-          (click)="$event.preventDefault(); sourcesPanel.focus(); sourcesPanel.scrollIntoView({ block: 'start' })"
-          i18n="@@generationCheckMaterials"
-          >Check materials</a
-        >
-      }
-      <p class="generation-help" id="generation-help">
-        @if (vm.active) {
-          {{ ui('Progress is saved. You can leave or refresh this page.') }}
-        } @else if (vm.provider === 'demo') {
-          {{ ui('Demo mode generates sample questions.') }}
-        } @else if (vm.provider === 'ollama' && !vm.generationModel) {
-          {{ ui('Choose an Ollama model before generating.') }}
-        }
-      </p>
-    </div>
-    <button
-      hlmBtn
-      class="plan-generate-action"
-      variant="default"
-      (click)="vm.planEditing ? vm.savePlanAndGenerate() : vm.generate()"
-      aria-describedby="generation-material-status generation-help"
-      [disabled]="
-        !vm.provider ||
-        vm.busy ||
-        !vm.settings.brief.brief.trim() ||
-        !!vm.active ||
-        vm.reviewBlocked ||
-        (vm.provider === 'ollama' && !vm.generationModel)
-      ">
-      @if (vm.active || vm.busy) {
-        <span class="spinner"></span>
-      } @else {
-        <studio-icon name="spark" />
-      }
-      @if (vm.active) {
-        {{ ui('Generating…') }}
-      } @else if (vm.planEditing && vm.reviewMode() !== 'standard') {
-        <ng-container i18n="@@savePlanAndReview">Save plan and generate with review</ng-container>
-      } @else if (vm.planEditing) {
-        <ng-container i18n="@@savePlanAndGenerate">Save plan and generate</ng-container>
-      } @else if (vm.reviewMode() !== 'standard') {
-        <ng-container i18n="@@generateReviewedDraft">Generate with review</ng-container>
-      } @else {
-        {{ vm.draft ? ui('Generate new draft') : ui('Generate draft') }}
-      }
-    </button>
-  </div>
   <div class="stack plan-details">
     <section hlmCard aria-labelledby="plan-heading">
       <div class="section-head"
         ><div
-          ><h2 id="plan-heading" i18n="@@ui_7fa45888094f">Write a short brief</h2
-          ><p i18n="@@ui_a1ac0961b15d">Describe what you want your class to demonstrate.</p></div
+          ><div class="exam-step" i18n="@@examStepBlueprint">Step 1 · Exam blueprint</div><h2 id="plan-heading" i18n="@@examPrep7fa45888094f">Exam structure & curriculum goals</h2
+          ><p i18n="@@examPrepa1ac0961b15d">Set the exam context, point target and mandatory task sequence.</p></div
         >
         @if (!vm.planEditing) {
           <button type="button" hlmBtn variant="outline" size="sm" (click)="vm.editPlan()" [disabled]="vm.busy"
@@ -81,6 +14,7 @@
           <span hlmBadge i18n="@@editingPlan">Editing plan</span>
         }
       </div>
+      @if (!examPlan) {
       <button hlmBtn variant="link"
         type="button"
         class="mb-3"
@@ -89,7 +23,18 @@
         i18n="@@manageDocumentTypes"
         >Manage document types</button
       >
+      }
       <fieldset class="plan-fields" [disabled]="!vm.planEditing || vm.busy">
+        @if (examPlan) {
+          <div class="button-row exam-presets">
+            <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-pressed]="vm.settings.brief.totalPoints === 80 && vm.settings.brief.duration === 240" (click)="applyPreset(80, 240)" i18n="@@examPresetAbitur">Abitur · 80 points · 240 min</button>
+            <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-pressed]="vm.settings.brief.totalPoints === 60 && vm.settings.brief.duration === 180" (click)="applyPreset(60, 180)" i18n="@@examPresetKlausur">Klausur · 60 points · 180 min</button>
+            <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-pressed]="vm.settings.brief.totalPoints === 40 && vm.settings.brief.duration === 90" (click)="applyPreset(40, 90)" i18n="@@examPresetPractice">Practice exam · 40 points · 90 min</button>
+            <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-expanded]="customPreset"
+              (click)="customPreset = !customPreset" i18n="@@examCustomPreset">+ Preset</button>
+          </div>
+        }
+        @if (!examPlan) {
         <label hlmField
           ><ng-container i18n="@@ui_300b6ef0cdd8">Document type</ng-container
           ><select hlmNativeSelect [ngModel]="vm.selectedDocumentType" (ngModelChange)="vm.chooseDocumentType($event)">
@@ -112,17 +57,51 @@
             ><p class="long-text">{{ type.guidance }}</p></details
           >
         }
+        }
         <label hlmField
-          ><ng-container i18n="@@ui_0c1f14f4719d">What should Studio create?</ng-container>
+          ><ng-container i18n="@@examPrep0c1f14f4719d">Mandatory task sequence (Aufgabenstellung)</ng-container>
           <textarea
             hlmTextarea
-            rows="5"
+            rows="3"
             maxlength="3500"
-            i18n-placeholder="@@ui_ed5ae19805a2"
-            placeholder="e.g. A Year 7 biology exam on ecosystems, food chains and decomposers…"
-            [(ngModel)]="vm.settings.brief.brief"
-            (ngModelChange)="vm.change()"></textarea>
+            [placeholder]="examPlan ? taskExample : generalExample"
+            [ngModel]="taskSequence"
+            (ngModelChange)="setTaskSequence($event)"></textarea>
         </label>
+        @if (examPlan) {
+          <section aria-labelledby="plan-afb-heading">
+            <h3 id="plan-afb-heading" i18n="@@examAfbTarget">Target AFB distribution (Anforderungsbereiche)</h3>
+            <dl class="exam-afb-grid">
+              @for (operator of operators; track operator.level; let index = $index) {
+                <div>
+                  <dt>AFB {{ operator.level }}</dt>
+                  <dd>{{ operator.description }}</dd>
+                  @if (targetAfb?.areas?.[index]; as area) {
+                    <dd>{{ area.points }} {{ ui('pts') }} · {{ area.share }}%</dd>
+                  } @else {
+                    <dd i18n="@@examAfbUnset">Target not set</dd>
+                  }
+                </div>
+              }
+            </dl>
+            @if (targetAfb?.valid === false) {
+              <p class="message danger" role="alert" i18n="@@examAfbInvalid">AFB targets must match the exam total and assign points to all three areas.</p>
+            }
+            <details class="more">
+              <summary i18n="@@examCurriculum">Curriculum link (KLP NRW / Bildungsplan) · Operator set</summary>
+              <a class="link-button" [href]="curriculumLink" target="_blank" rel="noopener noreferrer"
+                i18n="@@examCurriculumLink">Open the NRW curriculum portal</a>
+              <ul>
+                @for (operator of operators; track operator.level) {
+                  <li>AFB {{ operator.level }} · {{ operator.description }}</li>
+                }
+              </ul>
+              <p class="muted" i18n="@@examAfbHelp">Add points or percentages to the task sequence, for example AFB I 25%, AFB II 45%, AFB III 30%.</p>
+            </details>
+          </section>
+        }
+        @if (!examPlan || customPreset) {
+          @if (!examPlan) {
         <label hlmField
           ><ng-container i18n="@@ui_07e4f9c27860">Topics</ng-container
           ><input
@@ -131,8 +110,7 @@
             [(ngModel)]="vm.settings.brief.topics"
             (ngModelChange)="vm.change()"
         /></label>
-        <details class="more"
-          ><summary i18n="@@ui_86c0a35ec883">More options</summary>
+          }
           <div class="field-grid">
             <label hlmField
               ><ng-container i18n="@@ui_8d183dbdcea3">Subject</ng-container
@@ -191,7 +169,7 @@
                 (ngModelChange)="vm.change()"
             /></label>
           </div>
-        </details>
+        }
       </fieldset>
       @if (vm.planEditing) {
         <p class="form-help mt-3" i18n="@@planSaveHelp">Changes take effect after you save the plan.</p>
@@ -202,7 +180,7 @@
             variant="outline"
             size="sm"
             (click)="vm.savePlan()"
-            [disabled]="vm.busy || !vm.settings.brief.brief.trim()"
+            [disabled]="vm.busy || !taskSequence.trim()"
             ><studio-icon name="check" /><ng-container i18n="@@savePlan">Save plan</ng-container></button
           >
           <button
@@ -229,14 +207,38 @@
     <section hlmCard class="retrieval">
       <div class="section-head"
         ><div
-          ><h2 i18n="@@ui_b8ad5d5f97b7">How should AI use your materials?</h2>
+          ><div class="exam-step" i18n="@@examStepGeneration">Step 3 · Generation rules & model</div>
+          <h2 i18n="@@examGenerationOutputs">What will the draft include?</h2>
           <p>{{ ui('Selected sources:') }} {{ vm.selectedSourceCount }}</p></div
         ><span class="step-icon"><studio-icon name="spark" /></span
       ></div>
-      <details class="more"
+      <fieldset class="exam-outputs">
+        <legend class="sr-only" i18n="@@examInclusions">Generation inclusions</legend>
+        <label class="check-label">
+          <input hlmCheckbox type="checkbox" [ngModel]="inclusions.student" (ngModelChange)="setInclusion('student', $event)"
+            [disabled]="vm.busy || !!vm.active || !inclusions.teacher" />
+          <span i18n="@@examOutputStudent">Student exam sheet (clean tasks + materials)</span>
+        </label>
+        <label class="check-label">
+          <input hlmCheckbox type="checkbox" [ngModel]="inclusions.teacher" (ngModelChange)="setInclusion('teacher', $event)"
+            [disabled]="vm.busy || !!vm.active || !inclusions.student" />
+          <span i18n="@@examOutputKey">Teacher Erwartungshorizont with point breakdown</span>
+        </label>
+        <label class="check-label">
+          <input hlmCheckbox type="checkbox" [ngModel]="inclusions.alternatives" (ngModelChange)="setInclusion('alternatives', $event)"
+            [disabled]="vm.busy || !!vm.active || !inclusions.teacher" />
+          <span i18n="@@examIncludeAlternatives">Alternative acceptable answers & common misconceptions</span>
+        </label>
+        <label class="check-label">
+          <input hlmCheckbox type="checkbox" [ngModel]="inclusions.citations" (ngModelChange)="setInclusion('citations', $event)"
+            [disabled]="vm.busy || !!vm.active" />
+          <span i18n="@@examOutputGrounding">Source-grounded citations per expected-answer bullet</span>
+        </label>
+      </fieldset>
+      <details class="more exam-settings-divider"
         ><summary i18n="@@advancedSettings">Advanced settings</summary>
         <fieldset class="modes"
-          ><legend class="sr-only" i18n="@@ui_b8ad5d5f97b7">How should AI use your materials?</legend>
+          ><legend class="sr-only" i18n="@@examPrepb8ad5d5f97b7">3. Generation rules & model</legend>
           @for (mode of modes; track mode) {
             <label class="mode-choice" [class.selected]="vm.settings.rag === mode">
               <input hlmRadio
@@ -280,6 +282,19 @@
           >
         </div>
       </details>
+      @if (vm.provider === 'ollama') {
+        <details #draftPrompt class="more" (toggle)="draftPrompt.open && loadDraftInstructions()">
+          <summary i18n="@@examDraftInstructions">View compiled system prompt</summary>
+          @if (instructionsLoading()) {
+            <p role="status" i18n="@@examDraftInstructionsLoading">Loading drafting instructions…</p>
+          } @else if (instructionsError()) {
+            <p role="alert" i18n="@@examDraftInstructionsError">Drafting instructions are unavailable.</p>
+            <button hlmBtn type="button" size="sm" variant="outline" (click)="loadDraftInstructions()">{{ ui('Retry') }}</button>
+          } @else {
+            <p class="long-text">{{ draftInstructions() }}</p>
+          }
+        </details>
+      }
       <div class="retrieval-tip"
         ><studio-icon name="leaf" />
         <span i18n="@@ui_536bd7dceb30"
@@ -290,6 +305,86 @@
     @if (vm.provider === 'ollama') {
       <studio-generation-controls />
     }
+  <div hlmCard class="plan-generate-panel">
+    @let materialStatus = selectedMaterialStatus;
+    <div class="section-head">
+      <h2>
+        @if (canGenerate) {
+          <ng-container i18n="@@examDraftReady">Ready to draft exam</ng-container>
+        } @else {
+          <ng-container i18n="@@examDraftAction">Generate exam draft</ng-container>
+        }
+      </h2>
+      <span hlmBadge i18n="@@examStagedCount">{{ vm.selectedSourceCount }} sources</span>
+      @if (vm.settings.brief.totalPoints; as targetPoints) {
+        <span hlmBadge>{{ targetPoints }} {{ ui('pts') }} @if (targetAfb?.valid) { · AFB I–III }</span>
+      }
+    </div>
+    <p i18n="@@examDraftOutputs">Generates the selected Aufgabenblatt, Erwartungshorizont and Materialbezüge.</p>
+    @if (examPlan && (!vm.settings.brief.totalPoints || !hasIndexedMaterial)) {
+      <p class="muted" i18n="@@examDraftRequirements">Set a point target and select indexed materials to generate an exam.</p>
+    }
+    <div class="generation-action-status">
+      <p class="generation-help" id="generation-material-status" role="status">
+        @switch (materialStatus) {
+          @case ('processing') {
+            <ng-container i18n="@@generationMaterialsProcessing">Selected materials are still processing.</ng-container>
+          }
+          @case ('attention') {
+            <ng-container i18n="@@generationMaterialsAttention">Selected materials need attention.</ng-container>
+          }
+          @case ('ready') {
+            <ng-container i18n="@@generationMaterialsReady">Selected materials are ready.</ng-container>
+          }
+        }
+      </p>
+      @if (materialStatus === 'processing' || materialStatus === 'attention') {
+        <a
+          class="link-button"
+          href="#sources-panel"
+          (click)="$event.preventDefault(); sourcesPanel.focus(); sourcesPanel.scrollIntoView({ block: 'start' })"
+          i18n="@@generationCheckMaterials"
+          >Check materials</a
+        >
+      }
+      <p class="generation-help" id="generation-help">
+        @if (vm.active) {
+          {{ ui('Progress is saved. You can leave or refresh this page.') }}
+        } @else if (vm.provider === 'demo') {
+          {{ ui('Demo mode generates sample questions.') }}
+        } @else if (vm.provider === 'ollama' && !vm.generationModel) {
+          {{ ui('Choose an Ollama model before generating.') }}
+        }
+      </p>
+    </div>
+    <button
+      hlmBtn
+      class="plan-generate-action"
+      variant="default"
+      (click)="vm.planEditing ? vm.savePlanAndGenerate() : vm.generate()"
+      aria-describedby="generation-material-status generation-help"
+      [attr.title]="!canGenerate && !vm.active ? generateHelp : null"
+      [disabled]="!canGenerate">
+      @if (vm.active || vm.busy) {
+        <span class="spinner"></span>
+      } @else {
+        <studio-icon name="spark" />
+      }
+      @if (vm.active) {
+        {{ ui('Generating…') }}
+      } @else if (vm.planEditing && vm.reviewMode() !== 'standard') {
+        <ng-container i18n="@@savePlanAndReview">Save plan and generate with review</ng-container>
+      } @else if (vm.planEditing) {
+        <ng-container i18n="@@savePlanAndGenerate">Save plan and generate</ng-container>
+      } @else if (vm.reviewMode() !== 'standard') {
+        <ng-container i18n="@@generateReviewedDraft">Generate with review</ng-container>
+      } @else if (examPlan) {
+        <ng-container i18n="@@examGenerateButton">Generate exam draft</ng-container>
+      } @else {
+        {{ vm.draft ? ui('Generate new draft') : ui('Generate draft') }}
+      }
+    </button>
+  </div>
   </div>
 </div>
 

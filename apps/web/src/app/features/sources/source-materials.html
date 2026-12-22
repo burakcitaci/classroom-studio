@@ -2,10 +2,9 @@
   <section hlmCard>
     <div class="section-head"
       ><div
-        ><h2 id="source-materials-heading" i18n="@@ui_adb65323c1e6">Add your materials</h2
-        ><p i18n="@@ui_735415cffadf"
-          >Add facts and teaching materials for the draft. Studio extracts facts from old exams used as content and uses
-          format references to guide the structure.</p
+        ><div class="exam-step" i18n="@@examStepMaterials">Step 2 · Exam materials</div><h2 id="source-materials-heading" i18n="@@examPrepadb65323c1e6">Source materials & reference horizon</h2
+        ><p i18n="@@examPrep735415cffadf"
+          >Add stimulus materials and teacher references for exam content or format.</p
         ></div
       >
       <span class="step-icon"><studio-icon name="paperclip" /></span
@@ -131,6 +130,9 @@
                           : ui(source.status)
                   }}</span
                 >
+                @if (materialLabel(source.id); as material) {
+                  <span hlmBadge>{{ material }}</span>
+                }
                 @if (source.chunks) {
                   {{ source.chunks }} <ng-container i18n="@@ui_193e547f4e80">passages</ng-container>
                 }
@@ -143,8 +145,14 @@
                 ><ng-container i18n="@@ui_58d3223584b2">Role for</ng-container> {{ source.name }}</span
               >
               <select hlmNativeSelect [ngModel]="selectedRole" (ngModelChange)="vm.changeRole(source.id, $event)">
-                @for (choice of roles; track choice) {
-                  <option [value]="choice">{{ ui(roleLabels[choice]) }}</option>
+                @for (choice of sourceRoles(selectedRole); track choice) {
+                  <option [value]="choice">
+                    @if (choice === 'format') {
+                      <ng-container i18n="@@examRoleFormat">Format template</ng-container>
+                    } @else {
+                      {{ ui(roleLabels[choice]) }}
+                    }
+                  </option>
                 }
               </select>
             </label>
@@ -163,7 +171,9 @@
               }
             </div>
           }
-          <div class="button-row source-actions">
+          <details class="overflow-menu source-actions">
+            <summary data-slot="button" aria-label="Source actions" i18n-aria-label="@@examSourceActions">⋯</summary>
+            <div class="menu-popover">
             @if (doc.context && source.status === 'ready') {
               <button hlmBtn variant="link"
                 type="button"
@@ -190,7 +200,8 @@
                 >{{ openSource === source.id ? ui('Hide extracted text') : ui('Preview extracted text') }}</button
               >
             }
-          </div>
+            </div>
+          </details>
           @if (source.preview && openSource === source.id) {
             <blockquote>{{ source.preview }}</blockquote>
           }

@@ -97,6 +97,8 @@ export class OllamaGenerator implements Generator {
               brief: request.brief,
               task: request.task,
               replace: request.replace,
+              finding: request.finding,
+              inclusions: request.inclusions,
               evidence: request.evidence,
               avoidMapDistancesCm: request.avoidMapDistancesCm,
               feedback,
@@ -125,10 +127,12 @@ export class OllamaGenerator implements Generator {
                     {
                       ...question.data,
                       prompt:
-                        context.settings.brief.documentType?.audience === 'teacher'
+                        (context.settings.taskEdit === 'rubric' || context.settings.brief.documentType?.audience === 'teacher')
                           ? existing.prompt
                           : question.data.prompt,
                       points: existing.points,
+                      answer: context.settings.taskEdit ? existing.answer : question.data.answer,
+                      lines: context.settings.taskEdit ? existing.lines : question.data.lines,
                     },
                   ],
                 },

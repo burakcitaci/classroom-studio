@@ -36,7 +36,11 @@ export async function prepareGenerationSources(
   const examPassages: FactPassage[] = [];
   const selected = requested.map((source) => {
     if (teacherGuide) return source;
-    if (source.role === 'format' || source.type !== 'file' || !isExamReference(source.name, sourceText(source.id)))
+    if (
+      (source.role !== 'content' && source.role !== 'both') ||
+      source.type !== 'file' ||
+      !isExamReference(source.name, sourceText(source.id))
+    )
       return source;
     if (extractExamFacts && settings.rag !== 'Off') {
       examPassages.push(
@@ -77,7 +81,7 @@ export async function prepareGenerationSources(
       'No useful content excerpts were found. Try different materials, choose another mode, or switch to Off.',
     );
   }
-  if (selected.some((source) => source.role !== 'content') && !evidence.some((item) => item.use === 'format')) {
+  if (selected.some((source) => source.role === 'format' || source.role === 'both') && !evidence.some((item) => item.use === 'format')) {
     audit.warnings.push('The selected format sample had no readable passages.');
   }
 

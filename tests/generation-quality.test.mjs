@@ -363,3 +363,45 @@ test('recognizes split contents fragments and keeps reference tasks available fo
   ctx.settings.brief.documentType = { title: 'Marking guide', audience: 'teacher' };
   assert.equal((await retrieve(index, randomUUID(), ctx.settings, [source], () => [chunk]))[0].text, text);
 });
+
+test('generation inclusions filter optional rubric rows and map criterion citations to evidence', () => {
+  const settings = initialSettings('Exam');
+  settings.brief.totalPoints = 6;
+  settings.inclusions = { student: false, teacher: true, alternatives: false, citations: true };
+  const evidence = [{ id: randomUUID(), sourceId: randomUUID(), name: 'Maps.txt', ordinal: 0, text: 'Contour lines connect equal elevations.', use: 'content' }];
+  const output = {
+    title: 'Map skills',
+    instructions: '',
+    teacherNotes: '',
+    warnings: [],
+    sections: [{
+      title: 'Contour lines',
+      instructions: '',
+      questions: [{
+        prompt: 'What is a contour line?',
+        points: 6,
+        lines: 2,
+        answer: 'A line connecting points with equal elevation.',
+        rubric: '',
+        rubricRows: [
+          { text: 'States that elevation is equal along the line.', points: 6, citation: 1, tag: 'I' },
+          { text: 'Accepts an equivalent diagram.', points: 0, tag: 'alternative' },
+          { text: 'Mistakes elevation for distance.', points: 0, tag: 'misconception' },
+        ],
+        citations: [1],
+      }],
+    }],
+  };
+  const context = { settings, evidence, format: [] };
+  const draft = validateAssessment(output, context);
+  assert.deepEqual(draft.sections[0].questions[0].rubricRows, [
+    { text: 'States that elevation is equal along the line.', points: 6, citation: evidence[0].id, tag: 'I' },
+  ]);
+  assert.equal(draft.sections[0].questions[0].answer, output.sections[0].questions[0].answer);
+
+  settings.inclusions = { ...settings.inclusions, alternatives: true, citations: false };
+  const question = validateAssessment(output, context).sections[0].questions[0];
+  assert.equal(question.rubricRows.length, 3);
+  assert.equal(question.rubricRows[0].citation, undefined);
+  assert.deepEqual(question.citations, []);
+});

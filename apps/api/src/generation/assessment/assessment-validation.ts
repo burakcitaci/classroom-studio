@@ -63,6 +63,7 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
   if (context.existing && questions.length !== 1) return 'Return exactly one replacement question.';
   if (
     context.existing &&
+    context.settings.taskEdit !== 'rubric' &&
     context.settings.brief.documentType?.audience !== 'teacher' &&
     comparable(questions[0].prompt) === comparable(context.existing.prompt)
   ) {
@@ -108,6 +109,7 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
               '. Use that AFB label in the section title and an appropriate task operator.',
           );
         if (
+          context.settings.inclusions?.citations !== false &&
           context.evidence.length &&
           sections.length &&
           !sections.some((section) => section.questions.some((question) => question.citations.length))
@@ -126,9 +128,10 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
         '.',
     );
   }
-  const incomplete = questions.flatMap((question, i) =>
-    !question.answer.trim() || (question.points > 0 && !question.rubric.trim()) ? [i + 1] : [],
-  );
+  const requireKey = context.settings.inclusions?.teacher !== false && context.settings.taskEdit !== 'wording';
+  const incomplete = requireKey ? questions.flatMap((question, i) =>
+    (!question.answer.trim() && context.settings.taskEdit !== 'rubric') || (question.points > 0 && !question.rubric.trim() && !question.rubricRows?.length) ? [i + 1] : [],
+  ) : [];
   if (incomplete.length) {
     issues.push(
       'The model did not supply an answer and scoring guidance for every question. Write a concrete answer ' +
@@ -150,8 +153,17 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
       'The draft is missing an atlas task with the requested page placeholder. Include an atlas instruction with “S. ___”.',
     );
   }
+  if (context.settings.taskEdit === 'rubric' && !questions[0]?.rubricRows?.length) {
+    issues.push('Return scoring criteria as structured rubricRows.');
+  }
+  if (requireKey && questions.some((question) => question.rubricRows?.length && (
+    question.rubricRows.some((row) => (row.tag === 'alternative' || row.tag === 'misconception') && row.points !== 0) ||
+    question.rubricRows.reduce((sum, row) => sum + row.points, 0) !== question.points
+  ))) {
+    issues.push('The rubric row points must add up to the points assigned to their task.');
+  }
   const references = context.referenceText ?? context.format.map((item) => item.text);
-  if (references.length && context.settings.brief.documentType?.audience !== 'teacher') {
+  if (context.settings.taskEdit !== 'rubric' && references.length && context.settings.brief.documentType?.audience !== 'teacher') {
     const isCopied = examQuestionCheck(references);
     const copied = questions.flatMap((question, i) => (isCopied(question.prompt) ? [i + 1] : []));
     if (copied.length)
@@ -185,7 +197,12 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
     throw new InvalidAssessmentError('The model repeated a question. Try a new draft with distinct tasks.');
   }
   const warnings = [...output.warnings];
-  if (questions.some((question) => question.citations.length === 0)) {
+  const citationId = (index: number) => {
+    const item = evidence[index - 1];
+    if (!item) throw new InvalidAssessmentError('The model cited material outside the supplied excerpts. Retry generation.');
+    return item.id;
+  };
+  if (settings.inclusions?.citations !== false && !settings.taskEdit && questions.some((question) => question.citations.length === 0)) {
     warnings.push(
       settings.brief.language === 'de'
         ? 'Einige Aufgaben haben keinen Quellenbeleg. Prüfe diese vor der Weitergabe.'
@@ -211,17 +228,21 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
             !existing && oldQuestions.find((item) => item.prompt === question.prompt && !usedIds.has(item.id));
           const id = old ? old.id : randomUUID();
           usedIds.add(id);
+          const includeKey = settings.inclusions?.teacher !== false;
+          const includeCitations = settings.inclusions?.citations !== false;
+          const rows = question.rubricRows?.filter((row) =>
+            settings.inclusions?.alternatives !== false || (row.tag !== 'alternative' && row.tag !== 'misconception'),
+          );
           return {
             ...question,
             id,
-            citations: [...new Set(question.citations)].map((index) => {
-              const item = evidence[index - 1];
-              if (!item)
-                throw new InvalidAssessmentError(
-                  'The model cited material outside the supplied excerpts. Retry generation.',
-                );
-              return item.id;
-            }),
+            answer: includeKey ? question.answer : '',
+            rubric: includeKey ? question.rubric : '',
+            rubricRows: includeKey ? rows?.map(({ citation, ...row }) => ({
+              ...row,
+              citation: includeCitations && citation !== undefined ? citationId(citation) : undefined,
+            })) : undefined,
+            citations: includeCitations ? [...new Set(question.citations)].map(citationId) : [],
           };
         }),
       };

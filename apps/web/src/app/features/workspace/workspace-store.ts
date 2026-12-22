@@ -169,7 +169,8 @@ export class WorkspaceStore implements OnDestroy {
   exportVersion?: Revision;
   get exportCopies(): Copy[] {
     const settings = this.exportVersion?.settings ?? this.settings;
-    return settings.brief.documentType?.audience === 'teacher' ? ['teacher', 'student'] : ['student', 'teacher'];
+    const copies: Copy[] = settings.brief.documentType?.audience === 'teacher' ? ['teacher', 'student'] : ['student', 'teacher'];
+    return copies.filter((copy) => settings.inclusions?.[copy] !== false);
   }
   preview?: Revision;
   compareLeft = '';
@@ -1054,7 +1055,7 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
-  async generate(question?: Question, adaptation = false) {
+  async generate(question?: Question, adaptation = false, taskEdit?: Generation['taskEdit'], taskFinding?: string) {
     if (!this.doc || this.active || this.busy || !this.provider) return;
     if (!question && !adaptation && this.reviewBlocked) return;
     const review =
@@ -1080,6 +1081,8 @@ export class WorkspaceStore implements OnDestroy {
         ...saved,
         ...(this.provider === 'ollama' ? { generationModel } : {}),
         ...(question ? { questionId: question.id } : {}),
+        ...(taskEdit ? { taskEdit } : {}),
+        ...(taskFinding ? { taskFinding } : {}),
         ...(adaptation ? { adaptation: 'simpler-wording' as const } : {}),
         ...(review ? { review } : {}),
       };
@@ -1241,7 +1244,7 @@ export class WorkspaceStore implements OnDestroy {
     const id = this.doc?.id;
     const navigation = this.navigation;
     if (!id || !(await this.flush()) || navigation !== this.navigation) return;
-    const copy = this.settings.brief.documentType?.audience === 'teacher' ? 'teacher' : 'student';
+    const copy = this.settings.inclusions?.student === false || (this.settings.inclusions?.teacher !== false && this.settings.brief.documentType?.audience === 'teacher') ? 'teacher' : 'student';
     try {
       const html = await this.api.printHtml('/documents/' + id + '/export?copy=' + copy + '&format=print');
       if (navigation === this.navigation) return html;
@@ -1252,7 +1255,7 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
-  async export(copy: Copy, format: 'docx' | 'print', version?: Revision) {
+  async export(copy: Copy, format: 'docx' | 'print' | 'package', version?: Revision) {
     if (!this.doc) return;
     const target =
       '/api/documents/' +
@@ -1276,7 +1279,7 @@ export class WorkspaceStore implements OnDestroy {
     }
     const link = document.createElement('a');
     link.href = target;
-    link.download = 'classroom-studio-' + copy + '.docx';
+    link.download = 'classroom-studio-' + copy + (format === 'package' ? '.zip' : '.docx');
     link.click();
   }
 }

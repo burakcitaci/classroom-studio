@@ -9,12 +9,16 @@ import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
 import {
+  afbTargets,
   readinessIssues,
+  questionSchema,
   totalPoints,
   type Assessment,
+  type Evidence,
   type Job,
   type JobSummary,
   type Question,
+  type RubricRow,
   type ReadinessIssue,
 } from '../../../../../../libs/contracts/src';
 import { evidenceFor } from './assessment-evidence';
@@ -75,13 +79,57 @@ export class AssessmentEditor {
   protected readonly evidenceFor = evidenceFor;
   protected readonly copy = designCopy;
   protected readonly showRail = signal(false);
-  protected readonly selectedQuestion = signal('');
+  protected readonly deliverable = signal<'combined' | 'student' | 'key'>('combined');
   protected get questions() {
     return this.vm.draft?.sections.flatMap((section) => section.questions) ?? [];
   }
-  protected get focusedQuestion() {
-    return this.questions.find((question) => question.id === this.selectedQuestion()) ?? this.questions[0];
+
+  protected get sourceGroups() {
+    const groups = new Map<string, { name: string; links: { evidence: Evidence; question: Question; number: number }[] }>();
+    this.questions.forEach((question, index) => {
+      for (const evidence of evidenceFor(this.vm.draft, question)) {
+        const group = groups.get(evidence.sourceId) ?? { name: evidence.name, links: [] };
+        group.links.push({ evidence, question, number: index + 1 });
+        groups.set(evidence.sourceId, group);
+      }
+    });
+    return [...groups.values()];
   }
+
+  protected openCitation(evidenceId: string, questionId: string) {
+    const passage = document.getElementById('evidence-' + questionId + '-' + evidenceId);
+    if (passage instanceof HTMLDetailsElement) passage.open = true;
+    const target = passage?.querySelector('summary') ?? document.getElementById('task-' + questionId);
+    target?.scrollIntoView({ block: 'center' });
+    if (target instanceof HTMLElement) target.focus({ preventScroll: true });
+  }
+
+  protected sectionAfb(section: Section) {
+    return section.title.match(/\bAFB\s*(III|II|I)\b/i)?.[1].toUpperCase();
+  }
+
+  protected get afbOverview() {
+    const target = afbTargets(this.vm.settings.brief);
+    if (!target?.valid || !this.vm.draft) return;
+    const sections = this.vm.draft.sections;
+    const total = totalPoints(this.vm.draft);
+    const areas = target.areas.map((area) => ({
+      ...area,
+      assigned: sections
+        .filter((section) => this.sectionAfb(section) === area.level)
+        .reduce((sum, section) => sum + this.sectionPoints(section), 0),
+    }));
+    return {
+      areas,
+      total,
+      balanced: total === this.vm.settings.brief.totalPoints && areas.every((area) => area.assigned === area.points),
+    };
+  }
+
+  protected sectionPoints(section: Section) {
+    return section.questions.reduce((sum, question) => sum + question.points, 0);
+  }
+
   protected drop(event: CdkDragDrop<Question[]>, section: Section) {
     if (event.previousIndex === event.currentIndex) return;
     moveItemInArray(section.questions, event.previousIndex, event.currentIndex);
@@ -89,6 +137,22 @@ export class AssessmentEditor {
   }
   protected readonly previewJob = signal<Job | undefined>(undefined);
   private readonly notifications = inject(Notifications);
+  protected readonly dismissedChecks = signal<ReadonlySet<string>>(new Set());
+
+  protected warningTask(warning: string) {
+    const number = Number(warning.match(/\b(?:Q|question|task|aufgabe|teilaufgabe|frage)\s*#?(\d+)\b/i)?.[1]);
+    return this.questions[number - 1];
+  }
+
+  protected locateWarning(warning: string) {
+    const question = this.warningTask(warning);
+    if (question) this.openCitation('', question.id);
+  }
+
+  protected dismissCheck(warning: string) {
+    this.dismissedChecks.update((checks) => new Set([...checks, warning]));
+  }
+
   private readonly reviewedWarnings = signal<string | null>(null);
   protected get warningsReviewed() {
     return this.reviewedWarnings() === JSON.stringify(this.vm.draft?.warnings ?? []);
@@ -106,7 +170,7 @@ export class AssessmentEditor {
 
   protected readonly showPreflight = signal(false);
   protected get readiness() {
-    return this.vm.draft ? readinessIssues(this.vm.draft, this.vm.settings.brief) : [];
+    return this.vm.draft ? readinessIssues(this.vm.draft, this.vm.settings.brief, this.vm.settings.inclusions?.teacher) : [];
   }
 
   protected issueMessage(issue: ReadinessIssue) {
@@ -117,6 +181,8 @@ export class AssessmentEditor {
         return $localize`:@@readyPointsMismatch:The draft has ${issue.actual}:actual: points. The plan calls for ${issue.expected}:expected:.`;
       case 'missingAnswer':
         return $localize`:@@readyMissingAnswer:Question ${issue.question}:question: needs an answer.`;
+      case 'rubricPointsMismatch':
+        return $localize`:@@examRubricPointsMismatch:Question ${issue.question}:question: rubric points must match its task points.`;
       case 'missingScoring':
         return $localize`:@@readyMissingScoring:Question ${issue.question}:question: needs scoring guidance.`;
     }
@@ -124,18 +190,22 @@ export class AssessmentEditor {
 
   protected focusIssue(issue: ReadinessIssue) {
     if (!('questionId' in issue)) return;
-    this.vm.showTeacher.set(true);
-    requestAnimationFrame(() => document.getElementById(issue.code + '-' + issue.questionId)?.focus());
+    if (this.deliverable() === 'student') this.deliverable.set('combined');
+    requestAnimationFrame(() => document.getElementById((issue.code === 'rubricPointsMismatch' ? 'missingScoring' : issue.code) + '-' + issue.questionId)?.focus());
+  }
+
+  get approvalBlocked() {
+    return !!this.vm.draft?.warnings.length && !this.warningsReviewed;
   }
 
   markReady() {
-    if (this.vm.draft?.warnings.length && !this.warningsReviewed) {
+    if (this.approvalBlocked) {
       this.revealReviewNotes();
       this.notifications.error(
-        $localize`:@@reviewNotesRequired:Review the notes above and select “I reviewed the notes” before marking this draft as ready.`,
+        $localize`:@@reviewNotesRequired:Confirm the exam quality checks before approving this draft.`,
         {
           id: 'review-notes',
-          action: { label: $localize`:@@reviewNotesAction:Show review notes`, onClick: () => this.revealReviewNotes() },
+          action: { label: $localize`:@@reviewNotesAction:Show exam quality checks`, onClick: () => this.revealReviewNotes() },
         },
       );
       return;
@@ -236,16 +306,60 @@ export class AssessmentEditor {
     }
   }
 
+  protected rubricTags: NonNullable<RubricRow['tag']>[] = ['I', 'II', 'III', 'alternative', 'misconception'];
+  protected addRubricRow(question: Question) {
+    question.rubricRows ??= [];
+    if (question.rubricRows.length >= 12) return;
+    question.rubricRows.push({ points: 0, text: '' });
+    this.vm.change();
+  }
+
+  protected removeRubricRow(question: Question, index: number) {
+    question.rubricRows?.splice(index, 1);
+    this.vm.change();
+  }
+
+  protected rubricPoints(question: Question) {
+    return question.rubricRows?.reduce((total, row) => total + row.points, 0) ?? 0;
+  }
+
+  protected fixWarning(warning: string) {
+    const question = this.warningTask(warning);
+    if (question) void this.vm.generate(question, false, 'rubric', warning);
+  }
+
   protected async replaceQuestion(job: Job) {
     if (this.vm.busy) return;
     const section = this.vm.draft?.sections.find((row) => row.questions.some((q) => q.id === job.settings.questionId));
     if (!section || !job.preview || !this.vm.draft) return;
     const current = section.questions.findIndex((question) => question.id === job.settings.questionId);
-    section.questions[current] = structuredClone(job.preview);
+    const previous = section.questions[current];
+    if (job.settings.taskEdit && (!job.taskBase || JSON.stringify(questionSchema.parse(job.taskBase)) !== JSON.stringify(questionSchema.parse(previous)))) {
+      this.notifications.error($localize`:@@examTaskPreviewStale:This task changed. Run the task edit again before applying it.`);
+      return;
+    }
+    let updated = structuredClone(job.preview);
+    if (job.settings.taskEdit === 'wording') {
+      updated = { ...previous, prompt: updated.prompt };
+    }
+    if (job.settings.taskEdit === 'rubric') {
+      updated = {
+        ...previous,
+        rubric: updated.rubric,
+        rubricRows: updated.rubricRows,
+        citations: [...new Set([...previous.citations, ...updated.citations])].slice(0, 12),
+      };
+    }
+    const linked = new Set([...updated.citations, ...(updated.rubricRows ?? []).flatMap((row) => row.citation ? [row.citation] : [])]);
+    const available = new Set([...this.vm.draft.evidence.map((item) => item.id), ...job.evidence.map((item) => item.id)]);
     const ids = new Set(this.vm.draft.evidence.map((item) => item.id));
-    this.vm.draft.evidence.push(
-      ...job.evidence.filter((item) => job.preview?.citations.includes(item.id) && !ids.has(item.id)),
-    );
+    const additions = job.evidence.filter((item) => linked.has(item.id) && !ids.has(item.id));
+    if ([...linked].some((id) => !available.has(id)) || ids.size + additions.length > 40) {
+      this.notifications.error($localize`:@@examTaskEvidenceLimit:This task edit could not add its source passages. Remove unused evidence or retry with fewer sources.`);
+      return;
+    }
+    section.questions[current] = updated;
+    this.vm.draft.evidence.push(...additions);
     this.vm.draft.warnings = [...new Set([...this.vm.draft.warnings, ...job.warnings])].slice(0, 24);
     this.previewJob.set(undefined);
     this.vm.change();

@@ -1,4 +1,47 @@
 @if (vm.draft; as assessment) {
+      @if (assessment.warnings.length) {
+        <section hlmCard
+          class="review-warnings"
+          id="draft-review-notes"
+          tabindex="-1"
+          aria-labelledby="draft-review-heading">
+          <div class="exam-review-header"><h3 id="draft-review-heading"
+            ><studio-icon name="warning" /><span i18n="@@reviewNotesHeading">Exam quality checks</span>
+            <span class="count">{{ assessment.warnings.length }}</span></h3
+          >
+          <label class="check-label"
+            ><input hlmCheckbox type="checkbox" [ngModel]="warningsReviewed" (ngModelChange)="acknowledgeWarnings($event)" />
+            <span i18n="@@examPrep29d589c5fd06">I confirm the exam quality checks</span></label
+          >
+          </div>
+          <p i18n="@@reviewNotesHelp"
+            >Review the checks on this exam draft before approving it.</p
+          >
+          <ul>
+            @for (warning of assessment.warnings; track $index) {
+              <li class="exam-check-row">
+                <span>{{ warning }}</span>
+                <div class="button-row">
+                  @if (warningTask(warning)) {
+                    <button hlmBtn type="button" size="sm" variant="outline" (click)="locateWarning(warning)"
+                      i18n="@@examLocateTask">Locate task</button>
+                    @if (vm.settings.inclusions?.teacher !== false) {
+                      <button hlmBtn type="button" size="sm" variant="outline" (click)="fixWarning(warning)"
+                        [disabled]="vm.busy || !!vm.active" i18n="@@examFixRubric">Suggest rubric fix</button>
+                    }
+                  }
+                  @if (dismissedChecks().has(warning)) {
+                    <span hlmBadge i18n="@@examCheckDismissed">Dismissed</span>
+                  } @else {
+                    <button hlmBtn type="button" size="sm" variant="outline" (click)="dismissCheck(warning)"
+                      i18n="@@examDismissCheck">Dismiss</button>
+                  }
+                </div>
+              </li>
+            }
+          </ul>
+        </section>
+      }
   <div class="editor-layout">
     <div class="stack editor-main">
       @if (showPreflight() && readiness.length) {
@@ -19,30 +62,6 @@
           </ul>
         </section>
       }
-      @if (assessment.warnings.length) {
-        <section hlmCard
-          class="review-warnings"
-          id="draft-review-notes"
-          tabindex="-1"
-          aria-labelledby="draft-review-heading">
-          <h3 id="draft-review-heading"
-            ><studio-icon name="warning" /><span i18n="@@reviewNotesHeading">Review notes</span>
-            <span class="count">{{ assessment.warnings.length }}</span></h3
-          >
-          <p i18n="@@reviewNotesHelp"
-            >You can save a draft with these notes. Review and acknowledge them before marking it as ready.</p
-          >
-          <ul>
-            @for (warning of assessment.warnings; track $index) {
-              <li>{{ warning }}</li>
-            }
-          </ul>
-          <label class="check-label mt-4"
-            ><input hlmCheckbox type="checkbox" [ngModel]="warningsReviewed" (ngModelChange)="acknowledgeWarnings($event)" />
-            <span i18n="@@ui_29d589c5fd06">I reviewed the notes</span></label
-          >
-        </section>
-      }
       @if (pendingPreviews.length) {
         <div hlmCard
           ><h2 i18n="@@ui_0967f88e485b">Question regeneration</h2>
@@ -53,8 +72,11 @@
               size="sm"
               class="mt-2"
               (click)="previewReplacement(job)"
-              i18n="@@ui_ff3f224a9426"
-              >Preview regenerated question</button
+              >@switch (job.settings.taskEdit) {
+                @case ('wording') { <ng-container i18n="@@examPreviewWording">Preview task wording</ng-container> }
+                @case ('rubric') { <ng-container i18n="@@examPreviewRubric">Preview rubric fix</ng-container> }
+                @default { <ng-container i18n="@@ui_ff3f224a9426">Preview regenerated question</ng-container> }
+              }</button
             >
           }
           @if (previewJob(); as job) {
@@ -63,9 +85,16 @@
               ><p><strong i18n="@@ui_4b2a6a314956">Points</strong> {{ job.preview?.points }}</p>
               <p><strong i18n="@@ui_a16a4eda7cb2">Answer</strong> {{ job.preview?.answer }}</p
               ><p><strong i18n="@@ui_a6e081bd4fc6">Scoring</strong> {{ job.preview?.rubric }}</p>
+              @for (row of job.preview?.rubricRows ?? []; track $index) {
+                <p>{{ row.points }} {{ ui('pts') }} · {{ row.text }}</p>
+              }
               <div class="button-row"
-                ><button hlmBtn variant="default" size="sm" [disabled]="vm.busy" (click)="replaceQuestion(job)" i18n="@@ui_03aa2f263b0f"
-                  >Replace question</button
+                ><button hlmBtn variant="default" size="sm" [disabled]="vm.busy" (click)="replaceQuestion(job)"
+                  >@if (job.settings.taskEdit) {
+                    <ng-container i18n="@@examApplyTaskEdit">Apply task edit</ng-container>
+                  } @else {
+                    <ng-container i18n="@@ui_03aa2f263b0f">Replace question</ng-container>
+                  }</button
                 >
                 <button hlmBtn variant="outline" size="sm" (click)="previewJob.set(undefined)" i18n="@@ui_baa5503537a8"
                   >Close preview</button
@@ -79,7 +108,7 @@
         <div class="section-head"
           ><div
             ><div class="eyebrow muted" i18n="@@ui_84134912801c">WORKING DRAFT</div
-            ><h2 i18n="@@ui_0697ddb2bc1c">Assessment editor</h2>
+            ><h2 i18n="@@examPrep0697ddb2bc1c">Exam & Rubric Editor</h2>
             <p i18n="@@ui_434846ac7551">Edits save as you work. Save a version to keep a snapshot.</p></div
           ><span hlmBadge variant="success"
             >{{ points(assessment) }} <ng-container i18n="@@ui_25d11081583e">total points</ng-container></span
@@ -119,12 +148,22 @@
             ><studio-icon name="audit" />{{ copy.summary }}</button
           >
         </div>
+        <fieldset class="exam-segments mt-4">
+          <legend class="sr-only" i18n="@@examDeliverableView">Deliverable view</legend>
+          <label class="check-label"><input type="radio" name="exam-view" [checked]="deliverable() === 'combined'" (change)="deliverable.set('combined')" />
+            <ng-container i18n="@@examCombinedView">Combined prep</ng-container></label>
+          <label class="check-label"><input type="radio" name="exam-view" [checked]="deliverable() === 'student'" (change)="deliverable.set('student')" />
+            <ng-container i18n="@@examStudentView">Student paper</ng-container></label>
+          <label class="check-label"><input type="radio" name="exam-view" [checked]="deliverable() === 'key'" (change)="deliverable.set('key')" />
+            <ng-container i18n="@@examKeyView">Erwartungshorizont</ng-container></label>
+        </fieldset>
         <label hlmField class="mt-5"
           ><ng-container i18n="@@ui_3859bdaa8c6f">Document title</ng-container
           ><input hlmInput maxlength="180" [(ngModel)]="assessment.title" (ngModelChange)="vm.change()"
         /></label>
-        <label hlmField
-          ><ng-container i18n="@@ui_6fd9abeecad0">Student instructions</ng-container
+        @if (deliverable() !== 'key') {
+<label hlmField
+          ><ng-container i18n="@@examPrep6fd9abeecad0">Bearbeitungshinweise (student instructions)</ng-container
           ><textarea
             hlmTextarea
             rows="2"
@@ -132,16 +171,13 @@
             [(ngModel)]="assessment.instructions"
             (ngModelChange)="vm.change()"></textarea>
         </label>
-        <label class="check-label mt-4"
-          ><input hlmCheckbox type="checkbox" [ngModel]="vm.showTeacher()" (ngModelChange)="vm.showTeacher.set($event)" />
-          <ng-container i18n="@@ui_8aabb053b62e">Show teacher answers, scoring and evidence</ng-container></label
-        >
+}
       </section>
       @for (section of assessment.sections; track section.id; let sectionIndex = $index) {
         <section hlmCard>
           <div class="section-head"
             ><div class="eyebrow muted"
-              ><ng-container i18n="@@ui_115cb610bfdd">SECTION</ng-container> {{ sectionIndex + 1 }}</div
+              ><ng-container i18n="@@ui_115cb610bfdd">SECTION</ng-container> {{ sectionIndex + 1 }} · {{ sectionPoints(section) }} / {{ vm.settings.brief.totalPoints ?? points(assessment) }} {{ ui('pts') }}</div
             >
             @if (!section.questions.length && assessment.sections.length > 1) {
               <button
@@ -159,7 +195,8 @@
             ><ng-container i18n="@@ui_58c386387936">Section title</ng-container
             ><input hlmInput maxlength="140" [(ngModel)]="section.title" (ngModelChange)="vm.change()"
           /></label>
-          <label hlmField
+          @if (deliverable() !== 'key') {
+<label hlmField
             ><ng-container i18n="@@ui_f2709b2a749d">Section instructions</ng-container
             ><textarea
               hlmTextarea
@@ -168,13 +205,14 @@
               [(ngModel)]="section.instructions"
               (ngModelChange)="vm.change()"></textarea>
           </label>
+}
           <div
             class="questions"
             cdkDropList
             [cdkDropListData]="section.questions"
             (cdkDropListDropped)="drop($event, section)">
             @for (question of section.questions; track question.id; let index = $index) {
-              <article class="question" cdkDrag (focusin)="selectedQuestion.set(question.id)">
+              <article class="question" cdkDrag [id]="'task-' + question.id" tabindex="-1">
                 <div class="question-header"
                   ><button
                     type="button"
@@ -188,7 +226,10 @@
                     ><studio-icon name="grip" /></button
                   ><span class="question-number">{{ index + 1 }}</span
                   ><strong><ng-container i18n="@@ui_002ff598115d">Question</ng-container> {{ index + 1 }}</strong
-                  ><span class="flex-1"></span><span hlmBadge>{{ question.points }} {{ ui('pts') }}</span>
+                  ><span class="flex-1"></span><span hlmBadge variant="success">
+                    @if (sectionAfb(section); as level) { AFB {{ level }} · }
+                    {{ question.points }} {{ ui('pts') }}
+                  </span>
                   <button
                     hlmBtn
                     variant="ghost"
@@ -219,8 +260,19 @@
                     ><studio-icon name="trash"
                   /></button>
                 </div>
-                <label hlmField
-                  ><ng-container i18n="@@ui_dda93f7107d8">Question text</ng-container
+                @if (deliverable() !== 'student') {
+                  <div class="button-row exam-citations">
+                    @for (source of evidenceFor(assessment, question); track source.id) {
+                      <button hlmBtn type="button" size="sm" variant="outline"
+                        (click)="openCitation(source.id, question.id)">
+                        <studio-icon name="paperclip" /> {{ source.name }} · {{ source.ordinal + 1 }}
+                      </button>
+                    }
+                  </div>
+                }
+                @if (deliverable() !== 'key') {
+<label hlmField
+                  ><ng-container i18n="@@examPrepdda93f7107d8">Task stem for students (Aufgabenstellung)</ng-container
                   ><textarea
                     hlmTextarea
                     rows="3"
@@ -228,6 +280,7 @@
                     [(ngModel)]="question.prompt"
                     (ngModelChange)="vm.change()"></textarea>
                 </label>
+}
                 <div class="field-grid">
                   <label hlmField
                     ><ng-container i18n="@@ui_4b2a6a314956">Points</ng-container
@@ -239,7 +292,8 @@
                       [(ngModel)]="question.points"
                       (ngModelChange)="vm.change()"
                   /></label>
-                  <label hlmField
+                  @if (deliverable() !== 'key') {
+<label hlmField
                     ><ng-container i18n="@@ui_aad176c3bace">Answer lines</ng-container
                     ><input
                       hlmInput
@@ -249,11 +303,13 @@
                       [(ngModel)]="question.lines"
                       (ngModelChange)="vm.change()"
                   /></label>
+}
                 </div>
-                @if (vm.showTeacher()) {
+                @if (deliverable() !== 'student' && vm.settings.inclusions?.teacher !== false) {
                   <div class="teacher-fields">
+                    <h4 i18n="@@examTeacherKeyHeading">Erwartungshorizont (Teacher key)</h4>
                     <label hlmField
-                      ><ng-container i18n="@@ui_2acd294c79e0">Teacher answer</ng-container
+                      ><ng-container i18n="@@examPrep2acd294c79e0">Expected answers (Erwartungshorizont)</ng-container
                       ><textarea
                         hlmTextarea
                         [id]="'missingAnswer-' + question.id"
@@ -263,7 +319,7 @@
                         (ngModelChange)="vm.change()"></textarea>
                     </label>
                     <label hlmField
-                      ><ng-container i18n="@@ui_58c642b99773">Scoring guidance</ng-container
+                      ><ng-container i18n="@@examPrep58c642b99773">Point breakdown and scoring guidance</ng-container
                       ><textarea
                         hlmTextarea
                         [id]="'missingScoring-' + question.id"
@@ -272,8 +328,58 @@
                         [(ngModel)]="question.rubric"
                         (ngModelChange)="vm.change()"></textarea>
                     </label>
+                    @for (row of question.rubricRows ?? []; track row; let rowIndex = $index) {
+                      <div class="exam-rubric-row">
+                        <label hlmField>
+                          <ng-container i18n="@@examRubricPoints">Criterion points</ng-container>
+                          <input hlmInput type="number" min="0" max="500" [ngModel]="row.points"
+                            (ngModelChange)="row.points = $event ?? 0; vm.change()" />
+                        </label>
+                        <label hlmField>
+                          <ng-container i18n="@@examRubricCriterion">Expected answer criterion</ng-container>
+                          <textarea hlmTextarea rows="2" maxlength="600" [(ngModel)]="row.text" (ngModelChange)="vm.change()"></textarea>
+                        </label>
+                        <label hlmField>
+                          <ng-container i18n="@@examRubricTag">Criterion tag</ng-container>
+                          <select hlmInput [(ngModel)]="row.tag" (ngModelChange)="vm.change()">
+                            <option [ngValue]="undefined" i18n="@@examRubricNoTag">None</option>
+                            @for (tag of rubricTags; track tag) {
+                              <option [ngValue]="tag">
+                                @switch (tag) {
+                                  @case ('alternative') { <ng-container i18n="@@examRubricAlternative">Alternative answer</ng-container> }
+                                  @case ('misconception') { <ng-container i18n="@@examRubricMisconception">Common misconception</ng-container> }
+                                  @default { AFB {{ tag }} }
+                                }
+                              </option>
+                            }
+                          </select>
+                        </label>
+                        <label hlmField>
+                          <ng-container i18n="@@examRubricSource">Criterion source</ng-container>
+                          <select hlmInput [(ngModel)]="row.citation" (ngModelChange)="vm.change()">
+                            <option [ngValue]="undefined" i18n="@@examRubricNoSource">No passage</option>
+                            @for (source of assessment.evidence; track source.id) {
+                              @if (source.use !== 'format') {
+                                <option [ngValue]="source.id">{{ source.name }} · {{ source.ordinal + 1 }}</option>
+                              }
+                            }
+                          </select>
+                        </label>
+                        <button hlmBtn type="button" size="sm" variant="outline" (click)="removeRubricRow(question, rowIndex)"
+                          i18n="@@examRubricRemove">Remove criterion</button>
+                      </div>
+                    }
+                    <div class="button-row">
+                      <button hlmBtn type="button" variant="outline" size="sm" (click)="addRubricRow(question)"
+                        [disabled]="(question.rubricRows?.length ?? 0) >= 12" i18n="@@examRubricAdd">Add rubric criterion</button>
+                      @if (question.rubricRows?.length) {
+                        <span [class.danger]="rubricPoints(question) !== question.points" i18n="@@examRubricSum">
+                          Criteria assign {{ rubricPoints(question) }} of {{ question.points }} points
+                        </span>
+                      }
+                    </div>
                     @for (source of evidenceFor(assessment, question); track source.id) {
-                      <details class="evidence"
+                      <details class="evidence" [id]="'evidence-' + question.id + '-' + source.id"
                         ><summary
                           ><studio-icon name="paperclip" /> {{ source.name }}
                           <ng-container i18n="@@ui_4b10aa3e6014">· passage</ng-container>
@@ -284,6 +390,14 @@
                   </div>
                 }
                 <div class="button-row mt-3">
+                  @if (deliverable() !== 'key') {
+                    <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+                      (click)="vm.generate(question, false, 'wording')" i18n="@@examSimplifyTask">Simplify task wording</button>
+                  }
+                  @if (deliverable() !== 'student' && vm.settings.inclusions?.teacher !== false) {
+                    <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+                      (click)="vm.generate(question, false, 'rubric')" i18n="@@examRegenerateRubric">Regenerate rubric bullets</button>
+                  }
                   <button
                     hlmBtn
                     variant="outline"
@@ -322,7 +436,7 @@
           ><studio-icon name="plus" /> <ng-container i18n="@@ui_f2cd7c777e16">Add section</ng-container></button
         ></div
       >
-      @if (vm.showTeacher()) {
+      @if (deliverable() !== 'student') {
         <section hlmCard
           ><h2 i18n="@@ui_3fa69a4b965d">Private teacher notes</h2>
           <label hlmField
@@ -338,36 +452,60 @@
       }
     </div>
     <aside hlmCard class="editor-rail" id="editor-summary" [class.expanded]="showRail()" [attr.aria-label]="copy.summary">
-      <div class="eyebrow muted">{{ copy.summary }}</div><h2>{{ ui('Working draft') }}</h2>
+      <div class="exam-step" i18n="@@examOverview">Exam overview</div><h2 i18n="@@examBlueprintValidity">Blueprint validity</h2>
       <dl class="draft-totals"
         ><div
           ><dt>{{ ui('Total points') }}</dt
-          ><dd>{{ points(assessment) }}</dd></div
+          ><dd>{{ points(assessment) }} @if (vm.settings.brief.totalPoints; as target) { / {{ target }} }</dd></div
         ><div
           ><dt>{{ ui('Questions') }}</dt
-          ><dd>{{ questions.length }}</dd></div
+          ><dd>{{ questions.length }} @if (vm.settings.brief.duration; as duration) { · {{ duration }} min }</dd></div
         ></dl
       >
+      @if (afbOverview; as afb) {
+        <div class="exam-afb-overview">
+          <div class="exam-afb-bar" aria-hidden="true">
+            @for (area of afb.areas; track area.level) {
+              <span [style.width.%]="afb.total ? area.assigned * 100 / afb.total : 0"></span>
+            }
+          </div>
+          <div class="button-row">
+            @if (afb.balanced) {
+              <span hlmBadge variant="success" i18n="@@examAfbBalanced">AFB balanced</span>
+            } @else {
+              <span hlmBadge variant="neutral" i18n="@@examAfbCheck">Check AFB point distribution</span>
+            }
+          </div>
+          <ul class="muted">
+            @for (area of afb.areas; track area.level) {
+              <li>AFB {{ area.level }} · {{ area.assigned }} / {{ area.points }} {{ ui('pts') }}</li>
+            }
+          </ul>
+        </div>
+      }
       @if (assessment.warnings.length) {
         <a class="rail-warning" href="#draft-review-notes" (click)="$event.preventDefault(); revealReviewNotes()"
           ><studio-icon name="warning" />{{ assessment.warnings.length }}
-          <span i18n="@@reviewNotesHeading">Review notes</span></a
+          <span i18n="@@reviewNotesHeading">Exam quality checks</span></a
         >
       }
-      <div class="rail-evidence"
-        ><h3>{{ ui('Facts and source evidence') }}</h3>
-        @if (focusedQuestion; as question) {
-          <p class="rail-question">{{ question.prompt }}</p>
-          @for (source of evidenceFor(assessment, question); track source.id) {
-            <details class="evidence"
-              ><summary><studio-icon name="paperclip" />{{ source.name }}</summary
-              ><blockquote>{{ source.text }}</blockquote></details
-            >
+      @if (deliverable() !== 'student') {
+        <div class="rail-evidence">
+          <h3 i18n="@@examGrounding">Source grounding per task</h3>
+          @for (group of sourceGroups; track $index) {
+            <details class="evidence">
+              <summary><studio-icon name="paperclip" /> {{ group.name }}</summary>
+              @for (link of group.links; track link.question.id + link.evidence.id) {
+                <button hlmBtn type="button" variant="link"
+                  (click)="openCitation(link.evidence.id, link.question.id)" i18n="@@examGroundingLink"
+                  >Passage {{ link.evidence.ordinal + 1 }} → Task {{ link.number }}</button>
+              }
+            </details>
           } @empty {
             <p>{{ ui('No excerpts recorded.') }}</p>
           }
-        }
-      </div>
+        </div>
+      }
     </aside>
   </div>
 } @else {

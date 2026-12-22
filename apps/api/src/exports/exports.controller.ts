@@ -1,3 +1,4 @@
+import { zipSync } from 'fflate';
 import { BadRequestException, Controller, Get, Header, Param, Query, Res, StreamableFile } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
@@ -6,7 +7,7 @@ import { ExportDocument } from './export-document';
 import { exportDocx, exportPrint } from './assessment-export';
 
 const copySchema = z.enum(['student', 'teacher']);
-const formatSchema = z.enum(['docx', 'print']);
+const formatSchema = z.enum(['docx', 'print', 'package']);
 
 @Controller('documents/:id/export')
 export class ExportsController {
@@ -23,17 +24,34 @@ export class ExportsController {
   ) {
     const copy = check(copySchema, copyValue);
     const format = check(formatSchema, formatValue);
-    const data = await this.documents.read(id, version);
+    if (format === 'package' && copy !== 'student') throw new BadRequestException('Only student exports include original materials.');
+    const data = await this.documents.read(id, version, copy === 'student', format === 'package');
     if (!data) throw new BadRequestException('Generate a draft before exporting.');
+    if (data.settings.inclusions?.[copy] === false) throw new BadRequestException('This deliverable is disabled in the plan.');
+    if (format === 'package') {
+      const paper = await exportDocx(data.draft, data.settings, copy, data.materials);
+      const files: Record<string, Uint8Array> = { 'student-paper.docx': paper };
+      for (const { label, original } of data.materials) {
+        if (original) {
+          const extension = original.extension.replace(/^\./, '').toLowerCase();
+          if (!['pdf', 'docx', 'txt'].includes(extension)) throw new BadRequestException('Unsupported original material format.');
+          files['materials/' + label + '.' + extension] = original.bytes;
+        }
+      }
+      return new StreamableFile(zipSync(files, { level: 0 }), {
+        type: 'application/zip',
+        disposition: 'attachment; filename="classroom-studio-student.zip"',
+      });
+    }
     if (format === 'print') {
       response.type('html');
       response.set(
         'Content-Security-Policy',
         "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'",
       );
-      return exportPrint(data.draft, data.settings, copy);
+      return exportPrint(data.draft, data.settings, copy, data.materials);
     }
-    return new StreamableFile(await exportDocx(data.draft, data.settings, copy), {
+    return new StreamableFile(await exportDocx(data.draft, data.settings, copy, data.materials), {
       type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       disposition: 'attachment; filename="classroom-studio-' + copy + '.docx"',
     });

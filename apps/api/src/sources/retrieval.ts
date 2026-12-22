@@ -131,7 +131,7 @@ export async function retrieve(
       text: chunk.text,
       use,
     });
-    if (source.role !== 'content' && evidence.filter((item) => item.use === 'format').length < 8) {
+    if ((source.role === 'format' || source.role === 'both') && evidence.filter((item) => item.use === 'format').length < 8) {
       evidence.push(
         ...chunks
           .filter((chunk) => !isReferenceBoilerplate(chunk.text))

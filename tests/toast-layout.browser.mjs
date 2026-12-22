@@ -5,7 +5,7 @@ for (const width of [1280, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const document = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
     await page.goto('/?document=' + document.id + '&lang=de');
-    await page.getByLabel('Was soll Studio erstellen?').fill('Eine Geographieprüfung über Karten und Orientierung.');
+    await page.getByLabel('Verbindliche Aufgabenfolge (Aufgabenstellung)').fill('Eine Geographieprüfung über Karten und Orientierung.');
     await page.getByText('Erweiterte Einstellungen', { exact: true }).click();
     await page.getByRole('radio', { name: /^Einfach/ }).check();
     await page.getByRole('button', { name: 'Plan speichern und Entwurf erstellen', exact: true }).click();

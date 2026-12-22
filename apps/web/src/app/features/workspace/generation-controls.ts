@@ -11,7 +11,13 @@ import { ui } from '../../core/i18n/ui-messages';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: ` <section hlmCard class="generation-panel" aria-labelledby="generation-settings-heading">
     <h2 id="generation-settings-heading" i18n="@@generationSettings">Generation settings</h2>
-    <div class="generation-model-field">
+    <div class="exam-model-preset">
+      <strong i18n="@@examLocalModel">Local & private</strong>
+      <p class="muted">Ollama @if (vm.generationModel) { · {{ vm.generationModel }} }</p>
+    </div>
+    <details class="more">
+      <summary i18n="@@examChangeModel">Change drafting model</summary>
+      <div class="generation-model-field">
       <label hlmField for="document-ollama-model">
         <span>{{ ui('Ollama model') }}</span>
         <select
@@ -43,7 +49,8 @@ import { ui } from '../../core/i18n/ui-messages';
           }}</button></div
         >
       }
-    </div>
+      </div>
+    </details>
     <div class="generation-review">
       <h3 i18n="@@externalModelsHeading">External models</h3>
       @if (vm.geminiReview) {

@@ -92,7 +92,7 @@ export class DocumentChanges {
         if (current.draft.warnings.length && !acceptWarnings) {
           throw new ApplicationError('invalid', 'Review and acknowledge the warnings before marking this version ready.');
         }
-        const issues = readinessIssues(current.draft, current.settings.brief);
+        const issues = readinessIssues(current.draft, current.settings.brief, current.settings.inclusions?.teacher);
         if (issues.length) {
           const message = 'Complete the draft review before marking this version ready.';
           throw new ApplicationError('invalid', message, { message, issues });

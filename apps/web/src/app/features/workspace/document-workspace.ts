@@ -36,6 +36,8 @@ import { workspaceTabs } from './workspace-tabs';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentWorkspace {
+  protected readonly isStimulus = (source: { role: string }) => source.role === 'stimulus';
+  protected readonly approvalHelp = $localize`:@@examApprovalHelp:Confirm the exam quality checks before approving.`;
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
 

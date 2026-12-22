@@ -23,7 +23,7 @@ for (const locale of ['en', 'de']) {
             edit: 'Plan bearbeiten',
             save: 'Plan speichern',
             cancel: 'Abbrechen',
-            brief: 'Was soll Studio erstellen?',
+            brief: 'Verbindliche Aufgabenfolge (Aufgabenstellung)',
             duration: 'Dauer (Minuten)',
             more: 'Weitere Optionen',
             back: 'Zurück zu den Dokumenten',
@@ -34,7 +34,7 @@ for (const locale of ['en', 'de']) {
             edit: 'Edit plan',
             save: 'Save plan',
             cancel: 'Cancel',
-            brief: 'What should Studio create?',
+            brief: 'Mandatory task sequence (Aufgabenstellung)',
             duration: 'Duration (minutes)',
             more: 'More options',
             back: 'Back to documents',
@@ -74,7 +74,7 @@ test('a failed Plan save keeps edits available for retry', async ({ page }) => {
   const id = await createPlan(page);
   await page.goto('/?document=' + id + '&view=brief&lang=en');
   await page.getByRole('button', { name: 'Edit plan', exact: true }).click();
-  const brief = page.getByLabel('What should Studio create?');
+  const brief = page.getByLabel('Mandatory task sequence (Aufgabenstellung)');
   await brief.fill('My plan survives a failed save');
   let fail = true;
   await page.route('**/api/documents/' + id, (route) => {
@@ -103,7 +103,7 @@ test('Plan save conflicts preserve edits and can be resolved from the toast', as
   const id = await createPlan(page);
   await page.goto('/?document=' + id + '&view=brief&lang=en');
   await page.getByRole('button', { name: 'Edit plan', exact: true }).click();
-  const brief = page.getByLabel('What should Studio create?');
+  const brief = page.getByLabel('Mandatory task sequence (Aufgabenstellung)');
   await brief.fill('My explicitly retained plan');
   const remote = await (await page.request.get('/api/documents/' + id)).json();
   expect(

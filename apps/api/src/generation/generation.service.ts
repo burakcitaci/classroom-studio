@@ -173,8 +173,9 @@ export class GenerationService {
     await this.jobs.transaction(async () => {
       if (existing) {
         audit.preview = draft.sections[0].questions[0];
+        if (settings.taskEdit) audit.taskBase = existing;
       } else {
-        const { questionId: _questionId, review: _review, adaptation: _adaptation, ...snapshotSettings } = settings;
+        const { questionId: _questionId, taskEdit: _taskEdit, taskFinding: _taskFinding, review: _review, adaptation: _adaptation, ...snapshotSettings } = settings;
         const revision = await this.jobs.saveRevision(row, draft, snapshotSettings);
         audit.versionId = revision.id;
         if (!revision.updated) audit.warnings.push('Teacher edits were kept. Open the generated version in History.');

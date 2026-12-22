@@ -154,7 +154,7 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await dialog.getByLabel('Document type').selectOption({ label: 'Quiz' });
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Plant and animal cells · Quiz', exact: true })).toBeVisible();
-  await expect(page.getByLabel('What should Studio create?')).toHaveValue(/Identify the cell wall and nucleus/);
+  await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toHaveValue(/Identify the cell wall and nucleus/);
   await page.getByText('More options', { exact: true }).click();
   await expect(page.getByLabel('Subject', { exact: true })).toHaveValue('Biology');
   await expect(page.getByLabel('Grade / year', { exact: true })).toHaveValue('Grade 5');
@@ -214,7 +214,7 @@ test('class materials and duplicates can be reused from a filed document', async
   await page.getByText('Class materials', { exact: true }).click();
   await page.getByRole('button', { name: 'Use material' }).click();
   await expect(page.getByRole('button', { name: 'Added', exact: true })).toBeDisabled();
-  await page.getByLabel('What should Studio create?').fill('A worksheet about map scales.');
+  await page.getByLabel('Mandatory task sequence (Aufgabenstellung)').fill('A worksheet about map scales.');
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
   await page.getByText('Document actions', { exact: true }).click();
   await page.getByRole('button', { name: 'Duplicate document' }).click();

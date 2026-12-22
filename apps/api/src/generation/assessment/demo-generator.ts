@@ -166,6 +166,15 @@ export class DemoGenerator implements Generator {
       const [prompt, answer] = bank[1];
       questions[0] = { ...questions[0], prompt, answer, citations: [] };
     }
+    if (existing && settings.taskEdit === 'wording') {
+      questions[0] = { ...questions[0], prompt: existing.prompt.replace(/^(?:Please|Bitte)\s+(.)/i, (_, first: string) => first.toUpperCase()), answer: existing.answer };
+    }
+    if (existing && settings.taskEdit === 'rubric') {
+      questions[0] = {
+        ...questions[0], prompt: existing.prompt, answer: existing.answer,
+        rubricRows: [{ points: existing.points, text: labels.rubric(existing.points) }],
+      };
+    }
     const split = Math.ceil(count / 2);
     const titleTopic = isEcosystem ? (language === 'de' ? 'Ökosysteme' : 'Ecosystems') : topic;
     const kind =

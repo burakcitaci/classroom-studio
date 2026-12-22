@@ -153,7 +153,7 @@ export class PostgresDocuments {
         `SELECT id, stage, created, audit->>'model' AS model,
         audit->>'error' AS error, audit->>'versionId' AS "versionId", audit->'settings'->>'questionId' AS "questionId",
         audit->>'reviewStep' AS "reviewStep", audit->'settings'->>'review' AS review,
-        audit->'settings'->>'adaptation' AS adaptation,
+        audit->'settings'->>'adaptation' AS adaptation, audit->'settings'->>'taskEdit' AS "taskEdit",
         audit->'settings'->>'rag' AS rag, (audit->>'preview' IS NOT NULL OR audit->>'adaptationPreview' IS NOT NULL) AS "hasPreview"
         FROM jobs WHERE doc_id = $1 ORDER BY created DESC, position DESC`,
         id,
@@ -166,7 +166,7 @@ export class PostgresDocuments {
         error: source.error ?? undefined,
         retryable: Boolean(source.retryable),
       })),
-      jobs: rows.map(({ rag, questionId, adaptation, review, reviewStep, error, versionId, ...job }) => ({
+      jobs: rows.map(({ rag, questionId, taskEdit, adaptation, review, reviewStep, error, versionId, ...job }) => ({
         ...job,
         reviewStep: reviewStep ?? undefined,
         error: error ?? undefined,
@@ -174,6 +174,7 @@ export class PostgresDocuments {
         settings: {
           rag,
           questionId: questionId ?? undefined,
+          taskEdit: taskEdit ?? undefined,
           adaptation: adaptation ?? undefined,
           review: review ? decode(review) : undefined,
         },

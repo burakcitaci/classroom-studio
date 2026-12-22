@@ -50,10 +50,10 @@ test('language switching saves document edits and preserves exam language and en
     .getByRole('combobox', { name: /^Document type/ })
     .selectOption({ label: 'Exam' });
   await page.getByRole('dialog').getByRole('button', { name: 'Create document', exact: true }).click();
-  await expect(page.getByLabel('What should Studio create?')).toBeVisible();
+  await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toBeVisible();
   const documentId = new URL(page.url()).searchParams.get('document');
   const brief = 'An English geography exam with original questions about maps.';
-  await page.getByLabel('What should Studio create?').fill(brief);
+  await page.getByLabel('Mandatory task sequence (Aufgabenstellung)').fill(brief);
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
   await page.locator('#interface-language').selectOption('de');
   await page
@@ -61,7 +61,7 @@ test('language switching saves document edits and preserves exam language and en
     .getByRole('button', { name: /^(Sprache der Oberfläche|Interface language):/ })
     .click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'de');
-  await expect(page.getByLabel('Was soll Studio erstellen?')).toHaveValue(brief);
+  await expect(page.getByLabel('Verbindliche Aufgabenfolge (Aufgabenstellung)')).toHaveValue(brief);
   const current = await (await page.request.get('/api/documents/' + documentId)).json();
   await expect(page.locator('studio-assessment-brief').getByLabel('Dokumenttyp')).toHaveValue(
     current.settings.brief.documentType.id,
@@ -82,7 +82,7 @@ test('language switching saves document edits and preserves exam language and en
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   const saved = await (await page.request.get('/api/documents/' + documentId)).json();
   expect(saved.settings.brief).toMatchObject({ brief, kind: 'Custom', language: 'en', difficulty: 'Challenging' });
-  await expect(page.getByLabel('What should Studio create?')).toHaveValue(brief);
+  await expect(page.getByLabel('Mandatory task sequence (Aufgabenstellung)')).toHaveValue(brief);
 });
 
 test('German document creation sends stable schema values and fits a mobile viewport', async ({ page }) => {

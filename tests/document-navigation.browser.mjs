@@ -24,13 +24,13 @@ for (const locale of ['en', 'de']) {
             library: 'Dokumente',
             navigation: 'Dokumentnavigation',
             back: 'Zurück zu den Dokumenten',
-            brief: 'Was soll Studio erstellen?',
+            brief: 'Verbindliche Aufgabenfolge (Aufgabenstellung)',
           }
         : {
             library: 'Documents',
             navigation: 'Document navigation',
             back: 'Back to documents',
-            brief: 'What should Studio create?',
+            brief: 'Mandatory task sequence (Aufgabenstellung)',
           };
     await page.goto('/?view=documents&lang=' + locale);
     await page.getByRole('table').getByRole('button', { name: new RegExp(lesson.title) }).click();

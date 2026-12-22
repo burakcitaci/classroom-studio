@@ -7,7 +7,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
-import { roleLabels, roles, type ClassMaterial, type Source } from '../../../../../../libs/contracts/src';
+import { roleLabels, type ClassMaterial, type Source, type SourceRole } from '../../../../../../libs/contracts/src';
 
 @Component({
   selector: 'studio-source-materials',
@@ -22,8 +22,18 @@ export class SourceMaterials {
   protected get vm() {
     return this.workspace.view;
   }
-  protected readonly roles = roles;
+  protected sourceRoles(selected: SourceRole): SourceRole[] {
+    const choices: SourceRole[] = ['stimulus', 'answerKey', 'format', 'teacherReference'];
+    if (selected === 'content' || selected === 'both') choices.push(selected);
+    return choices;
+  }
+
   protected readonly roleLabels = roleLabels;
+  protected materialLabel(id: string) {
+    const index = this.vm.settings.sources.filter((source) => source.role === 'stimulus').findIndex((source) => source.id === id);
+    return index < 0 ? undefined : 'M' + (index + 1);
+  }
+
   protected openSource?: string;
   protected drag = false;
   protected readonly materials = signal<ClassMaterial[]>([]);

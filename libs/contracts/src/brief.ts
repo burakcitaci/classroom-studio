@@ -19,3 +19,56 @@ export const briefSchema = z.strictObject({
   totalPoints: z.number().int().min(1).max(500).nullable().default(null),
 });
 export type Brief = z.infer<typeof briefSchema>;
+
+export const abiturTaskExample = [
+  'Teilaufgabe 1: Lokalisierung und Beschreibung der sozialräumlichen Entwicklung Berlin-Neukölln anhand M1 (AFB I, 20 Pkt).',
+  'Teilaufgabe 2: Ursachen und Phasen des Gentrifizierungsprozesses mithilfe M2 und M3 analysieren (AFB II, 35 Pkt).',
+  'Teilaufgabe 3: Wirksamkeit kommunaler Gegenmaßnahmen (Milieuschutzsatzung) erörtern (AFB III, 25 Pkt).',
+].join('\n');
+
+export function isExamPlan(brief: Brief) {
+  const { kind, documentType } = brief;
+  return documentType
+    ? documentType.audience === 'student' && /\b(?:exam|abitur|klausur|prüfung)/i.test(documentType.title)
+    : kind === 'Exam' || kind === 'Practice Test';
+}
+
+export function isLegacyGradingPrompt(text: string) {
+  return /eingereichte\s+schülerantwort/i.test(text) && (/abiturprüfer|gymnasiallehrer|eingabedaten/i.test(text));
+}
+
+
+export function afbTargets(brief: Brief) {
+  const levels = ['I', 'II', 'III'] as const;
+  const explicitPoints = new Map(
+    [...brief.brief.matchAll(/\bAFB\s+(III|II|I)\b\s*[,·:-]?\s*(\d{1,3})\s*(?:Pkt\.?|Punkte\b|points\b)/gi)]
+      .map((match) => [match[1].toUpperCase(), Number(match[2])]),
+  );
+  if (explicitPoints.size) {
+    const total = brief.totalPoints ?? 0;
+    const points = levels.map((level) => explicitPoints.get(level) ?? 0);
+    return {
+      valid: total > 0 && points.every((value) => value > 0) && points.reduce((sum, value) => sum + value, 0) === total,
+      areas: levels.map((level, index) => ({ level, points: points[index], share: total ? Math.round(points[index] * 100 / total) : 0 })),
+    };
+  }
+  const weights = new Map(
+    [...brief.brief.matchAll(/\bAFB\s+(III|II|I)\b[^%\r\n]{0,120}?(\d{1,3})\s*%/gi)].map((match) => [
+      match[1].toUpperCase(),
+      Number(match[2]),
+    ]),
+  );
+  if (!weights.size) return;
+  const shares = levels.map((level) => weights.get(level) ?? 0);
+  const total = brief.totalPoints ?? 0;
+  const first = Math.round((total * shares[0]) / 100);
+  const second = Math.round((total * shares[1]) / 100);
+  const budgets = [first, second, total - first - second];
+  return {
+    valid:
+      shares.every((share) => share > 0) &&
+      shares.reduce((sum, share) => sum + share, 0) === 100 &&
+      budgets.every((points) => points > 0),
+    areas: levels.map((level, index) => ({ level, share: shares[index], points: budgets[index] })),
+  };
+}

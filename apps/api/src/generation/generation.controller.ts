@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/c
 import { z } from 'zod';
 import { generationSchema, uuid } from '../../../../libs/contracts/src/index';
 import { check, editSchema } from '../http/validation';
+import { assessmentDraftInstructions } from './assessment/assessment-draft-request';
 import { GenerationRequests } from './generation-requests';
 import { GenerationWorker } from './generation-worker';
 
@@ -17,6 +18,11 @@ export class GenerationController {
   @Get()
   attempts(@Param('id') id: string) {
     return this.jobs.list(id);
+  }
+
+  @Get('draft-instructions')
+  draftInstructions() {
+    return { instructions: assessmentDraftInstructions };
   }
 
   @Get(':job')

@@ -16,8 +16,17 @@ export const uuid = z.uuid();
 const text = (max: number) => z.string().trim().min(1).max(max);
 
 export const selectionSchema = z.strictObject({ id: uuid, role: z.enum(roles) });
+export const defaultInclusions = { student: true, teacher: true, alternatives: true, citations: true };
+const inclusionsSchema = z.strictObject({
+  student: z.boolean(),
+  teacher: z.boolean(),
+  alternatives: z.boolean(),
+  citations: z.boolean(),
+}).refine((value) => value.student || value.teacher, { message: 'Select at least one deliverable.' });
+
 export const settingsSchema = z.strictObject({
   brief: briefSchema,
+  inclusions: inclusionsSchema.optional(),
   sources: z
     .array(selectionSchema)
     .max(sourceLimit)
@@ -32,9 +41,12 @@ export type Settings = z.infer<typeof settingsSchema>;
 export const generationSchema = settingsSchema
   .extend({
     questionId: uuid.optional(),
+    taskEdit: z.enum(['wording', 'rubric']).optional(),
+    taskFinding: text(500).optional(),
     adaptation: z.literal('simpler-wording').optional(),
     review: z.strictObject({ localModel: text(240), gemini: z.boolean() }).optional(),
   })
+  .refine((value) => (!value.taskEdit || !!value.questionId) && (!value.taskFinding || value.taskEdit === 'rubric'))
   .refine((value) => !value.review || !value.questionId, { message: 'Review is available for full drafts.' })
   .refine((value) => !value.adaptation || (!value.questionId && !value.review), {
     message: 'Simpler wording is a separate document preview.',
@@ -54,12 +66,21 @@ export const evidenceSchema = z.strictObject({
   use: z.enum(['content', 'notes', 'format']),
 });
 export type Evidence = z.infer<typeof evidenceSchema>;
+export const rubricRowSchema = z.strictObject({
+  points: z.number().int().min(0).max(500),
+  text: z.string().max(600),
+  tag: z.enum(['I', 'II', 'III', 'alternative', 'misconception']).optional(),
+  citation: uuid.optional(),
+});
+export type RubricRow = z.infer<typeof rubricRowSchema>;
+
 export const questionBodySchema = z.strictObject({
   prompt: text(2200),
   points: z.number().int().min(0).max(500),
   lines: z.number().int().min(0).max(12),
   answer: z.string().max(3500),
   rubric: z.string().max(3500),
+  rubricRows: z.array(rubricRowSchema).max(12).optional(),
   citations: z
     .array(uuid)
     .max(12)
@@ -94,7 +115,7 @@ export const assessmentSchema = z
       ctx.addIssue({ code: 'custom', message: 'Use unique IDs and at most 40 questions.' });
     }
     if (
-      questions.some((question) => question.citations.some((id) => !evidence.has(id) || evidence.get(id) === 'format'))
+      questions.some((question) => [...question.citations, ...(question.rubricRows ?? []).flatMap((row) => row.citation ? [row.citation] : [])].some((id) => !evidence.has(id) || evidence.get(id) === 'format'))
     ) {
       ctx.addIssue({ code: 'custom', message: 'Question citations must link to supplied content or notes.' });
     }
@@ -184,6 +205,7 @@ export interface Job {
   usage?: { input?: number; output?: number };
   versionId?: string;
   preview?: Question;
+  taskBase?: Question;
   adaptationPreview?: { original: Assessment; draft: Assessment; settings: Settings; baseEdit: number };
   adaptedDocumentId?: string;
   review?: GenerationReview;
@@ -191,7 +213,7 @@ export interface Job {
 }
 export interface JobSummary
   extends Pick<Job, 'id' | 'stage' | 'created' | 'model' | 'error' | 'versionId' | 'reviewStep'> {
-  settings: Pick<Generation, 'questionId' | 'rag' | 'review' | 'adaptation'>;
+  settings: Pick<Generation, 'questionId' | 'rag' | 'review' | 'adaptation' | 'taskEdit'>;
   hasPreview: boolean;
 }
 
@@ -206,6 +228,7 @@ export function summarizeJob(job: Job): JobSummary {
     reviewStep: job.reviewStep,
     settings: {
       questionId: job.settings.questionId,
+      taskEdit: job.settings.taskEdit,
       rag: job.settings.rag,
       review: job.settings.review,
       adaptation: job.settings.adaptation,
@@ -227,9 +250,9 @@ export const totalPoints = (draft: Assessment) =>
 export type ReadinessIssue =
   | { code: 'noQuestions' }
   | { code: 'pointsMismatch'; actual: number; expected: number }
-  | { code: 'missingAnswer' | 'missingScoring'; questionId: string; question: number };
+  | { code: 'missingAnswer' | 'missingScoring' | 'rubricPointsMismatch'; questionId: string; question: number };
 
-export function readinessIssues(draft: Assessment, brief: Brief): ReadinessIssue[] {
+export function readinessIssues(draft: Assessment, brief: Brief, teacherKey = true): ReadinessIssue[] {
   const questions = draft.sections.flatMap((section) => section.questions);
   if (!questions.length) return [{ code: 'noQuestions' }];
   const issues: ReadinessIssue[] = [];
@@ -238,10 +261,13 @@ export function readinessIssues(draft: Assessment, brief: Brief): ReadinessIssue
     issues.push({ code: 'pointsMismatch', actual, expected: brief.totalPoints });
   }
   questions.forEach((question, index) => {
-    if (brief.documentType?.audience === 'teacher' || question.points > 0) {
+    if (teacherKey && (brief.documentType?.audience === 'teacher' || question.points > 0)) {
       const location = { questionId: question.id, question: index + 1 };
+      if (question.rubricRows?.length && question.rubricRows.reduce((sum, row) => sum + row.points, 0) !== question.points) {
+        issues.push({ code: 'rubricPointsMismatch', ...location });
+      }
       if (!question.answer.trim()) issues.push({ code: 'missingAnswer', ...location });
-      if (question.points > 0 && !question.rubric.trim()) issues.push({ code: 'missingScoring', ...location });
+      if (question.points > 0 && !(question.rubricRows?.length ? question.rubricRows.some((row) => row.text.trim()) : question.rubric.trim())) issues.push({ code: 'missingScoring', ...location });
     }
   });
   return issues;

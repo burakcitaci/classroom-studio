@@ -61,6 +61,12 @@ To adapt a student worksheet, choose **Simpler wording → Generate simpler word
 
 The **Classes**, **Documents**, and **Document types** lists share search, sorting, view options, and page-size controls. Select rows to download one JSON file. In **Classes**, the selection bar also lets you archive or reopen classes together.
 
+## Prepare an exam
+
+In **Plan**, set a point target and write the mandatory task sequence. Select indexed sources and assign their roles. **Student stimulus** assigns M-numbers in selection order. The student paper includes extracted text, and **Export student paper** bundles it with the original stimulus files when any are selected. The original files preserve maps, figures, and layout. Keep answer keys, templates, and private references in their own roles. Choose which deliverables to generate and whether to include alternative answers and citations.
+
+In **Editor**, switch between combined preparation, the student paper, and the Erwartungshorizont. Open passage links to inspect evidence. Edit rubric criteria with individual points, tags, and source passages. Preview a wording edit or rubric fix before applying it to its task. Confirm any draft quality checks and approve the exam. Download each deliverable separately. Use **Save version** for a snapshot of the draft and plan.
+
 ## Run Studio with Ollama
 
 Install Ollama on the computer running the Studio backend and make sure Ollama is running. Two model downloads serve different purposes. `qwen3:8b` writes text. `nomic-embed-text` turns passages into lists of numbers so Studio can look up passages with similar meaning. If you already have suitable local models, check them with `ollama list` and use their names in `.env`. [Ollama setup and API overview](https://docs.ollama.com/api/introduction)
@@ -84,7 +90,7 @@ OLLAMA_EMBED_MODEL=nomic-embed-text
 QDRANT_URL=http://127.0.0.1:6335
 ```
 
-Stop the running Studio process and start it again with `yarn start` so it reads the new settings. In the document’s **Plan**, open the **Ollama model** picker and choose a text model. Studio uses `OLLAMA_MODEL` as its default and saves the document’s selection for future drafts. Ollama’s local API accepts requests without an API key. [Environment template](.env.example) · [Ollama local API](https://docs.ollama.com/api/introduction)
+Stop the running Studio process and start it again with `yarn start` so it reads the new settings. In the document’s **Plan**, open **Change drafting model** and choose a text model. Studio uses `OLLAMA_MODEL` as its default and saves the document’s selection for future drafts. Ollama’s local API accepts requests without an API key. [Environment template](.env.example) · [Ollama local API](https://docs.ollama.com/api/introduction)
 
 ### If you get stuck
 

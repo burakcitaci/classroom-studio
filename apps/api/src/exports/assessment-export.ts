@@ -14,6 +14,8 @@ import {
 import type { Assessment, Settings } from '../../../../libs/contracts/src/index';
 import { normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index';
 
+import type { StudentMaterial } from './export-document';
+
 type Copy = 'student' | 'teacher';
 
 function presentation(draft: Assessment, settings: Settings, copy: Copy) {
@@ -36,6 +38,7 @@ function presentation(draft: Assessment, settings: Settings, copy: Copy) {
         answer: 'Lösung',
         rubric: 'Bewertung',
         references: 'Quellen',
+        materials: 'Prüfungsmaterialien (extrahierter Text)',
         review: 'Hinweise für die Lehrkraft',
         print: 'Drucken / als PDF speichern',
         printHint: 'Für eine saubere Druckfassung „Kopf- und Fußzeilen“ im Druckdialog deaktivieren.',
@@ -57,6 +60,7 @@ function presentation(draft: Assessment, settings: Settings, copy: Copy) {
         answer: 'Answer',
         rubric: 'Scoring',
         references: 'Sources',
+        materials: 'Exam materials (extracted text)',
         review: 'Teacher notes',
         print: 'Print / save as PDF',
         printHint: 'Turn off “Headers and footers” in the print dialog to remove the browser’s URL and date.',
@@ -73,7 +77,18 @@ function presentation(draft: Assessment, settings: Settings, copy: Copy) {
         const source = evidence.get(id);
         return source ? [source.name + ' §' + (source.ordinal + 1) + ' — ' + source.text] : [];
       });
-      return { ...student, teacher: { answer: question.answer, rubric: question.rubric, references } };
+      const structured = (question.rubricRows ?? []).map((row) => {
+        const source = row.citation ? evidence.get(row.citation) : undefined;
+        const tag = row.tag === 'alternative'
+          ? (german ? 'Alternativlösung' : 'Alternative answer')
+          : row.tag === 'misconception'
+            ? (german ? 'Typischer Fehler' : 'Common misconception')
+            : row.tag ? 'AFB ' + row.tag : '';
+        return [row.points + ' ' + labels.points, row.text, tag, source ? source.name + ' §' + (source.ordinal + 1) : '']
+          .filter(Boolean).join(' · ');
+      });
+      const rubric = [question.rubric, ...structured].filter(Boolean).join('\n');
+      return { ...student, teacher: { answer: question.answer, rubric, references } };
     }),
   }));
   const { subject, grade, duration } = settings.brief;
@@ -105,7 +120,7 @@ const pageWidth = 11906;
 const sideMargin = 1134;
 const textWidth = pageWidth - 2 * sideMargin;
 
-export function exportDocx(draft: Assessment, settings: Settings, copy: Copy) {
+export function exportDocx(draft: Assessment, settings: Settings, copy: Copy, materials: StudentMaterial[] = []) {
   const data = presentation(draft, settings, copy);
   const labels = data.labels;
   const children: Paragraph[] = [];
@@ -200,6 +215,13 @@ export function exportDocx(draft: Assessment, settings: Settings, copy: Copy) {
     children.push(new Paragraph({ text: labels.review, heading: HeadingLevel.HEADING_1, keepNext: true }));
     for (const note of data.notes) children.push(paragraph(note));
   }
+  if (copy === 'student' && materials.length) {
+    children.push(new Paragraph({ text: labels.materials, heading: HeadingLevel.HEADING_1, pageBreakBefore: true }));
+    for (const material of materials) {
+      children.push(new Paragraph({ text: material.label + ' · ' + material.name, heading: HeadingLevel.HEADING_2 }));
+      children.push(...material.passages.map((passage) => paragraph(passage)));
+    }
+  }
   return Packer.toBuffer(
     new Document({
       title: data.title,
@@ -249,7 +271,7 @@ export function exportDocx(draft: Assessment, settings: Settings, copy: Copy) {
 const escape = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 
-export function exportPrint(draft: Assessment, settings: Settings, copy: Copy) {
+export function exportPrint(draft: Assessment, settings: Settings, copy: Copy, materials: StudentMaterial[] = []) {
   const data = presentation(draft, settings, copy);
   const labels = data.labels;
   const text = (value: string) => escape(value).replaceAll('\n', '<br>');
@@ -279,6 +301,12 @@ export function exportPrint(draft: Assessment, settings: Settings, copy: Copy) {
     .join('');
   const notes = data.notes.length
     ? `<section class="notes"><h2>${labels.review}</h2>${data.notes.map((note) => '<p>' + text(note) + '</p>').join('')}</section>`
+    : '';
+  const appendix = copy === 'student' && materials.length
+    ? '<section><h2>' + labels.materials + '</h2>' + materials.map((material) =>
+      '<h3>' + escape(material.label + ' · ' + material.name) + '</h3>' +
+      material.passages.map((passage) => '<p>' + text(passage) + '</p>').join(''),
+    ).join('') + '</section>'
     : '';
   return `<!doctype html><html lang="${data.german ? 'de' : 'en'}"><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(data.title)}</title>
@@ -327,5 +355,5 @@ export function exportPrint(draft: Assessment, settings: Settings, copy: Copy) {
   <p class="copy">${labels[copy]}</p>
   <h1>${escape(data.title)}</h1><dl class="details">${details}</dl></header>
   ${data.instructions ? `<p class="instructions"><b>${labels.instructions}:</b> ${text(data.instructions)}</p>` : ''}
-  ${sections}${notes}</main></body></html>`;
+  ${sections}${notes}${appendix}</main></body></html>`;
 }

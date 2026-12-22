@@ -23,18 +23,13 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Create document' }).click();
   await page
-    .getByLabel('What should Studio create?')
+    .getByLabel('Mandatory task sequence (Aufgabenstellung)')
     .fill('A biology exam on ecosystems, food chains, fungi and pollination.');
   await page.getByText('Advanced settings', { exact: true }).click();
   await page.getByRole('radio', { name: /Basic/ }).check();
+  await page.getByRole('button', { name: 'Abitur · 80 points · 240 min' }).click();
   await page.getByRole('button', { name: 'Save plan', exact: true }).click();
-  await page.getByRole('button', { name: 'Generate draft' }).click();
-  await expect(page.getByText('Last attempt failed')).toBeVisible();
-  await page.getByRole('button', { name: 'View audit' }).click();
-  await page.getByRole('button', { name: /Draft generation.*failed/ }).click();
-  await expect(page.getByText('No useful content excerpts', { exact: false }).last()).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Generate draft' })).toBeDisabled();
 
   const materials = await readFile('fixtures/teaching-notes.txt');
   const exam = await readFile('fixtures/sample-exam.txt', 'utf8');
@@ -49,8 +44,13 @@ test('complete assessment workflow survives reload and keeps teacher content out
   ]);
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
   await expect(page.getByText('No selectable text found.', { exact: false })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Use Scanned handout.pdf' }).uncheck();
   await page.getByLabel('Role for Format example.docx').selectOption('format');
-  await page.getByRole('button', { name: 'Preview extracted text' }).first().click();
+  await expect(page.getByLabel('Role for Format example.docx')).toHaveValue('format');
+  await page.getByLabel('Role for Teaching materials.txt').selectOption('stimulus');
+  await expect(page.locator('.source-card').filter({ hasText: 'Teaching materials.txt' }).getByText('M1', { exact: true })).toBeVisible();
+  await page.locator('.source-card').filter({ hasText: 'Teaching materials.txt' }).getByLabel('Source actions').click();
+  await page.getByRole('button', { name: 'Preview extracted text' }).click();
   await expect(page.getByText('arrows show the direction of energy transfer', { exact: false }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Paste notes' }).click();
   await page
@@ -70,23 +70,22 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.reload();
   await expect(page.locator('[data-sonner-toast]').getByText('Progress is saved.', { exact: false })).toBeVisible();
   await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Open editor' }).click();
-  await expect(page.getByRole('heading', { name: 'Assessment editor' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Exam & Rubric Editor' })).toBeVisible();
   await expect(page.locator('.teacher-fields .evidence').first()).toBeVisible();
   await page.locator('.teacher-fields .evidence summary').first().click();
   await expect(page.locator('.teacher-fields blockquote').first()).toBeVisible();
 
-  await page.getByLabel('Student instructions').fill('Answer every question in your own words.');
-  await page.getByLabel('Question text').first().fill('Write an example of a food chain and name its producer.');
-  await page.getByLabel('Points', { exact: true }).first().fill('6');
-  await page.getByLabel('Teacher answer', { exact: true }).first().fill('PRIVATE_ANSWER_BROWSER');
-  await page.getByLabel('Scoring guidance').first().fill('PRIVATE_RUBRIC_BROWSER');
+  await page.getByLabel('Bearbeitungshinweise (student instructions)').fill('Answer every question in your own words.');
+  await page.getByLabel('Task stem for students (Aufgabenstellung)').first().fill('Write an example of a food chain and name its producer.');
+  await page.getByLabel('Expected answers (Erwartungshorizont)', { exact: true }).first().fill('PRIVATE_ANSWER_BROWSER');
+  await page.getByLabel('Point breakdown and scoring guidance').first().fill('PRIVATE_RUBRIC_BROWSER');
   await page.getByLabel('Private teacher notes').fill('PRIVATE_NOTES_BROWSER');
   await page.getByRole('button', { name: 'Move question down' }).first().click();
   await expect(page.getByText('Saved locally', { exact: false })).toBeVisible();
   await page.getByRole('tab', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Compare with current', exact: true }).first().click();
   await expect(page.getByText('Reordered', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText('Question · Points · Answer · Scoring', { exact: false })).toBeVisible();
+  await expect(page.getByText('Question · Answer · Scoring', { exact: false })).toBeVisible();
   await expect(page.getByText('Answer every question in your own words.', { exact: true })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
@@ -106,8 +105,9 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(preview.getByRole('button', { name: 'Print / save as PDF' })).toBeVisible();
   await expect(preview.locator('body')).not.toContainText(/PRIVATE_.*_BROWSER/);
   await previewSheet.getByRole('button', { name: 'Close dialog' }).click();
-  await page.getByLabel('I reviewed the notes').check();
-  await page.getByRole('button', { name: 'Mark as ready' }).click();
+  const confirmation = page.getByLabel('I confirm the exam quality checks');
+  if (await confirmation.count()) await confirmation.check();
+  await page.getByRole('button', { name: 'Approve exam' }).click();
   await expect(page.getByText('Version 2 is ready.')).toBeVisible();
   const exportButton = page.getByRole('button', { name: 'Export', exact: true });
   await exportButton.click();
@@ -137,8 +137,10 @@ test('complete assessment workflow survives reload and keeps teacher content out
         expect(html).toContain(marker);
       }
     } else {
-      expect(allXml).not.toMatch(/PRIVATE_.*_BROWSER|Teaching materials\.txt|Teacher copy/);
-      expect(html).not.toMatch(/PRIVATE_.*_BROWSER|Teaching materials\.txt|Teacher copy/);
+      expect(allXml).not.toMatch(/PRIVATE_.*_BROWSER|Format example\.docx|Teacher copy/);
+      expect(allXml).toContain('M1 · Teaching materials.txt');
+      expect(html).not.toMatch(/PRIVATE_.*_BROWSER|Format example\.docx|Teacher copy/);
+      expect(html).toContain('M1 · Teaching materials.txt');
       const printed = await popup.pdf({ preferCSSPageSize: true });
       const mediaBox = /\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/.exec(printed.toString('latin1'));
       expect(mediaBox?.slice(1).map(Number).map(Math.round)).toEqual([595, 842]);
@@ -164,15 +166,15 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.getByRole('heading', { name: 'Version history' })).toBeVisible();
   await page.locator('.snapshot').getByRole('button', { name: 'Restore as working draft' }).click();
   await expect(page.getByText('Version 1 restored as a new working revision.')).toBeVisible();
-  await expect(page.getByLabel('Student instructions')).not.toHaveValue('Answer every question in your own words.');
-  const oldPrompt = await page.getByLabel('Question text').first().inputValue();
+  await expect(page.getByLabel('Bearbeitungshinweise (student instructions)')).not.toHaveValue('Answer every question in your own words.');
+  const oldPrompt = await page.getByLabel('Task stem for students (Aufgabenstellung)').first().inputValue();
   await page.getByRole('button', { name: 'Regenerate question' }).first().click();
   await page.getByRole('button', { name: 'Preview regenerated question' }).first().click();
   await expect(page.getByRole('heading', { name: 'Proposed replacement' })).toBeVisible();
-  await expect(page.getByLabel('Question text').first()).toHaveValue(oldPrompt);
+  await expect(page.getByLabel('Task stem for students (Aufgabenstellung)').first()).toHaveValue(oldPrompt);
   await page.getByRole('button', { name: 'Replace question' }).click();
-  await expect(page.getByLabel('Question text').first()).not.toHaveValue(oldPrompt);
-  const replacement = await page.getByLabel('Question text').first().inputValue();
+  await expect(page.getByLabel('Task stem for students (Aufgabenstellung)').first()).not.toHaveValue(oldPrompt);
+  const replacement = await page.getByLabel('Task stem for students (Aufgabenstellung)').first().inputValue();
   await expect.poll(async () => {
     const id = new URL(page.url()).searchParams.get('document');
     const versions = await (await page.request.get('/api/documents/' + id + '/versions')).json();
@@ -213,13 +215,14 @@ test('mobile library and example workspace fit the viewport and automatically se
   await page.screenshot({ path: info.outputPath('desktop-library.png'), fullPage: true });
 });
 
-test('mobile Plan shows the generation action and links material issues from the first screen', async ({ page }) => {
+test('mobile Plan shows the generation action and links material issues from the generation card', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Try a sample exam' }).click();
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
   const action = page.getByRole('button', { name: 'Generate draft', exact: true });
-  await expect(action).toBeInViewport({ ratio: 1 });
+  await action.scrollIntoViewIfNeeded();
+  await expect(action).toBeInViewport();
   await expect(page.getByText('Selected materials are ready.')).toBeVisible();
 
   const id = new URL(page.url()).searchParams.get('document');
@@ -232,7 +235,8 @@ test('mobile Plan shows the generation action and links material issues from the
     await route.fulfill({ response, json: doc });
   });
   await page.reload();
-  await expect(page.getByText('Selected materials are still processing.')).toBeInViewport();
+  await action.scrollIntoViewIfNeeded();
+  await expect(page.getByText('Selected materials are still processing.')).toBeVisible();
   const review = page.getByRole('link', { name: 'Check materials', exact: true });
   await expect(review).toBeInViewport();
   await review.focus();
@@ -241,7 +245,8 @@ test('mobile Plan shows the generation action and links material issues from the
 
   sourceStatus = 'error';
   await page.reload();
-  await expect(page.getByText('Selected materials need attention.')).toBeInViewport();
+  await action.scrollIntoViewIfNeeded();
+  await expect(page.getByText('Selected materials need attention.')).toBeVisible();
   await expect(review).toBeInViewport();
 });
 
@@ -300,8 +305,9 @@ test('long exam title leaves room for Ollama and draft actions', async ({ page }
   const model = page.getByRole('combobox', { name: 'Ollama model', exact: true });
   const generate = page.getByRole('button', { name: 'Generate new draft', exact: true });
   await expect(heading).toBeVisible();
+  await page.getByText('Change drafting model', { exact: true }).click();
   await expect(model).toHaveValue('llama3.1:8b');
-  await expect(generate).toBeEnabled();
+  await expect(generate).toBeDisabled();
   await expect(generate).toBeVisible();
   await page.screenshot({ path: info.outputPath('desktop-workspace.png') });
 

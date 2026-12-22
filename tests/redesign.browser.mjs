@@ -78,7 +78,7 @@ test('workspace tabs support arrow keys and audit drawer restores focus', async 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('redesigned-editor-desktop.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Move question down', exact: true }).first().click();
-  await expect(page.getByLabel('Question text', { exact: true }).first()).toHaveValue('Name a decomposer.');
+  await expect(page.getByLabel('Task stem for students (Aufgabenstellung)', { exact: true }).first()).toHaveValue('Name a decomposer.');
   await page.getByRole('button', { name: 'Save version', exact: true }).click();
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();
   await tabs.getByRole('tab', { name: 'History' }).click();
@@ -87,7 +87,7 @@ test('workspace tabs support arrow keys and audit drawer restores focus', async 
   await expect(tabs.getByRole('tab', { name: 'History' })).toHaveAttribute('aria-selected', 'true');
   await tabs.getByRole('tab', { name: 'Plan', exact: true }).click();
   await expect(tabs.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('heading', { name: 'Add your materials' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Source materials & reference horizon' })).toBeVisible();
 });
 
 test('mobile sheet and status filters remain usable at narrow widths', async ({ page }, info) => {

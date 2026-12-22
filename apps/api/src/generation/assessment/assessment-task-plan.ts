@@ -1,29 +1,17 @@
 import { z } from 'zod';
-import type { Brief } from '../../../../../libs/contracts/src/index';
+import { afbTargets, type Brief } from '../../../../../libs/contracts/src/index';
 import { modelAssessmentSchema } from './assessment-output-schema';
-import { afbAreas, assessmentRequirements, requestedTaskCount } from './assessment-requirements';
+import { assessmentRequirements, requestedTaskCount } from './assessment-requirements';
 
-const areas = afbAreas.map((area) => area.level);
 const section = modelAssessmentSchema.shape.sections.element;
 const task = section.shape.questions.element.omit({ points: true });
 
 export function assessmentMarkPlan(brief: Brief) {
   const total = brief.totalPoints;
   if (!total || brief.mix || requestedTaskCount(brief) !== undefined) return;
-  const weights = new Map(
-    [...brief.brief.matchAll(/\bAFB\s+(III|II|I)\b[^%\r\n]{0,120}?(\d{1,3})\s*%/gi)].map((match) => [
-      match[1].toUpperCase(),
-      Number(match[2]),
-    ]),
-  );
-  const shares = areas.map((area) => weights.get(area) ?? 0);
-  if (shares.some((share) => share <= 0) || shares.reduce((sum, share) => sum + share, 0) !== 100) return;
-  const first = Math.round((total * shares[0]) / 100);
-  const second = Math.round((total * shares[1]) / 100);
-  const budgets = [first, second, total - first - second];
-  if (budgets.some((points) => points < 1)) return;
-  return areas.map((area, i) => {
-    const points = budgets[i];
+  const target = afbTargets(brief);
+  if (!target?.valid) return;
+  return target.areas.map(({ level: area, points }) => {
     const split = Math.ceil(points / 2);
     return {
       key: 'afb' + area,
