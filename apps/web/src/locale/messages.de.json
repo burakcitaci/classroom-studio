@@ -905,6 +905,11 @@
     "examTabSaveHelp": "Änderungen werden gespeichert…",
     "examEditorKicker": "Entwurf · Prüfungs- und Erwartungshorizont-Editor",
     "examEditorSummary": "Bearbeite Aufgaben, Punkteverteilung und erwartete Antworten. Exportiere Aufgabenblatt und Erwartungshorizont getrennt.",
-    "examTaskActionScope": "Diese Aktionen gelten für Aufgabe {$INTERPOLATION}. Wähle unten eine andere aktive Aufgabe aus."
+    "examTaskActionScope": "Diese Aktionen gelten für Aufgabe {$INTERPOLATION}. Wähle unten eine andere aktive Aufgabe aus.",
+    "examSaveBeforeGenerating": "Speichere den Plan, um die Generierung zu aktivieren.",
+    "examSavedTaskSequence": "Gespeicherte Aufgabenfolge",
+    "examMissingPoints": "Fehlende Punkte: {$difference} ({$actual}/{$expected} vergeben).",
+    "examExcessPoints": "Punkte über dem Ziel: {$difference} ({$actual}/{$expected} vergeben).",
+    "examPointsApprovalHelp": "Gleiche die vergebenen Punkte vor der Freigabe mit dem Plan ab."
   }
 }

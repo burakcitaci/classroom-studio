@@ -21,6 +21,7 @@ export class DocumentHeader {
   protected readonly ui = ui;
   protected readonly isStimulus = (source: { role: string }) => source.role === 'stimulus';
   protected readonly auditTitle = generationAuditTitle;
+  protected readonly pointsApprovalHelp = $localize`:@@examPointsApprovalHelp:Match the assigned points to the plan before approving.`;
   protected readonly approvalHelp = $localize`:@@examApprovalHelp:Confirm the exam quality checks before approving.`;
   readonly auditRequested = output();
   readonly organizeRequested = output();

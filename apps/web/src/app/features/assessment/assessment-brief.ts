@@ -92,11 +92,13 @@ export class AssessmentBrief {
   }
 
   protected get canGenerate() {
-    return !!this.vm.provider && !this.vm.busy && !this.vm.active && !this.vm.reviewBlocked &&
+    return !this.vm.planEditing && !!this.vm.provider && !this.vm.busy && !this.vm.active && !this.vm.reviewBlocked &&
       !!this.taskSequence.trim() &&
       (!this.examPlan || (!!this.vm.settings.brief.totalPoints && this.hasIndexedMaterial && this.targetAfb?.valid !== false)) &&
       (this.vm.provider !== 'ollama' || !!this.vm.generationModel);
   }
+
+  protected readonly saveBeforeGenerating = $localize`:@@examSaveBeforeGenerating:Save the plan to enable generation.`;
 
   protected readonly generateHelp = $localize`:@@examGenerateHelp:Enter a task sequence and point target, then select at least one indexed source.`;
 

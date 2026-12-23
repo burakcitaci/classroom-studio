@@ -80,7 +80,7 @@
         </details>
       <button hlmBtn type="button" variant="default" size="sm" class="document-action ready-action"
         [disabled]="vm.examApprovalDisabled"
-        [attr.title]="vm.openExamChecks ? approvalHelp : null"
+        [attr.title]="vm.examPointsMismatch ? pointsApprovalHelp : vm.openExamChecks ? approvalHelp : null"
         (click)="vm.approveExam()">
         <studio-icon name="check" />
         @if (doc.ready) {

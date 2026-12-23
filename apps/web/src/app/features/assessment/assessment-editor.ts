@@ -13,6 +13,7 @@ import {
   examQualityCheck,
   examStudentInstructions,
   isExamPlan,
+  isLegacyGradingPrompt,
   questionSchema,
   totalPoints,
   type Assessment,
@@ -90,6 +91,11 @@ export class AssessmentEditor {
 
   protected readonly activeTaskId = signal('');
   protected showWorksheetWording = false;
+
+  protected get savedTaskSequence() {
+    const sequence = this.vm.doc?.settings.brief.brief;
+    return sequence && !isLegacyGradingPrompt(sequence) ? sequence : undefined;
+  }
 
   protected get examPlan() {
     return isExamPlan(this.vm.settings.brief);
@@ -211,6 +217,12 @@ export class AssessmentEditor {
     const notes = document.getElementById('draft-review-notes');
     notes?.scrollIntoView({ block: 'center', behavior: 'auto' });
     notes?.focus({ preventScroll: true });
+  }
+
+  protected pointsCheckMessage(actual: number, expected: number) {
+    return actual < expected
+      ? $localize`:@@examMissingPoints:Missing points: ${expected - actual}:difference: (${actual}:actual:/${expected}:expected: assigned).`
+      : $localize`:@@examExcessPoints:Points above target: ${actual - expected}:difference: (${actual}:actual:/${expected}:expected: assigned).`;
   }
 
   protected issueMessage(issue: ReadinessIssue) {

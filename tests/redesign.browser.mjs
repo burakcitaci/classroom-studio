@@ -296,9 +296,9 @@ test('generation explains the locked plan and model errors provide retry', async
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Ollama is offline' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit plan', exact: true }).click();
-  const generate = page.getByRole('button', { name: 'Save plan and generate', exact: true });
+  const generate = page.getByRole('button', { name: 'Generate new draft', exact: true });
   await expect(generate).toBeDisabled();
-  await expect(generate).toHaveAccessibleDescription('Choose an Ollama model before generating.');
+  await expect(generate).toHaveAccessibleDescription('Save the plan to enable generation.');
 });
 
 test('mobile review setup requires confirmation before requesting Gemini', async ({ page }) => {

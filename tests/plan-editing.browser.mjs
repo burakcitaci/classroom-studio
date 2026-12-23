@@ -128,3 +128,58 @@ test('Plan save conflicts preserve edits and can be resolved from the toast', as
     'My explicitly retained plan',
   );
 });
+
+test('saving an edited plan updates Editor metadata and the saved task sequence without generating or replacing its draft', async ({ page }) => {
+  const id = await createPlan(page);
+  const url = '/api/documents/' + id;
+  const doc = await (await page.request.get(url)).json();
+  const draft = {
+    title: 'Geography exam',
+    instructions: 'Use the supplied maps.',
+    teacherNotes: '',
+    evidence: [],
+    warnings: [],
+    sections: [{
+      id: crypto.randomUUID(),
+      title: 'Map skills',
+      instructions: '',
+      questions: [{
+        id: crypto.randomUUID(), prompt: 'Explain how to read a map scale.', points: 20,
+        lines: 2, answer: 'Use the ratio.', rubric: 'Explain both units.', citations: [],
+      }],
+    }],
+  };
+  expect((await page.request.patch(url, { data: { edit: doc.edit, settings: doc.settings, draft } })).ok()).toBe(true);
+  await page.goto('/?document=' + id + '&view=brief&lang=en');
+  const generationRequests = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname === url + '/jobs') {
+      generationRequests.push(request);
+    }
+  });
+
+  await page.getByRole('button', { name: 'Edit plan', exact: true }).click();
+  const save = page.getByRole('button', { name: 'Save plan', exact: true });
+  await expect(page.locator('.section-head').filter({ has: save })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Generate exam draft', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: '+ Preset', exact: true }).click();
+  const updatedSequence = 'Compare two map scales.\nExplain when to use each scale.';
+  await page.getByLabel('Mandatory task sequence (Aufgabenstellung)').fill(updatedSequence);
+  await page.getByLabel('Duration (minutes)').fill('45');
+  await page.getByLabel('Total points', { exact: true }).fill('25');
+  await save.click();
+
+  await expect(page.getByText('Plan saved.', { exact: true })).toBeVisible();
+  await page.getByRole('tab', { name: 'Editor', exact: true }).click();
+  await expect(page.locator('.document-header .metadata')).toContainText('45 min · 25 points');
+  await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toHaveValue('Explain how to read a map scale.');
+  const sequence = page.locator('details').filter({ has: page.getByText('Saved task sequence', { exact: true }) });
+  await expect(sequence.locator('p')).toBeVisible();
+  expect(await sequence.locator('p').textContent()).toBe(updatedSequence);
+  await expect(page.getByLabel('Point breakdown and scoring guidance')).toHaveValue('Explain both units.');
+  await page.getByRole('radio', { name: 'Schülerblatt (Exam)' }).check();
+  await expect(sequence).toHaveCount(0);
+  const saved = await (await page.request.get(url)).json();
+  expect(saved.draft).toEqual(draft);
+  expect(generationRequests).toHaveLength(0);
+});

@@ -1,5 +1,6 @@
 @if (vm.draft; as assessment) {
-      @if (assessment.warnings.length) {
+      @let pointsMismatch = vm.examPointsMismatch;
+      @if (assessment.warnings.length || pointsMismatch) {
         <section hlmCard
           class="review-warnings"
           id="draft-review-notes"
@@ -9,15 +10,22 @@
             <h3 id="draft-review-heading">
               <studio-icon name="warning" />
               <span i18n="@@reviewNotesHeading">Exam quality checks</span>
-              <span class="count" i18n="@@examOpenChecks">{{ vm.openExamChecks }} open</span>
+              <span class="count" i18n="@@examOpenChecks">{{ vm.openExamChecks + (pointsMismatch ? 1 : 0) }} open</span>
             </h3>
-            <label class="check-label exam-acknowledgement">
-              <input hlmCheckbox type="checkbox" [ngModel]="vm.openExamChecks === 0" (ngModelChange)="vm.acknowledgeExamChecks($event)" />
-              <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - vm.openExamChecks }}/{{ assessment.warnings.length }}) before approving exam</span>
-            </label>
+            @if (assessment.warnings.length) {
+              <label class="check-label exam-acknowledgement">
+                <input hlmCheckbox type="checkbox" [ngModel]="vm.openExamChecks === 0" (ngModelChange)="vm.acknowledgeExamChecks($event)" />
+                <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - vm.openExamChecks }}/{{ assessment.warnings.length }}) before approving exam</span>
+              </label>
+            }
           </div>
           <p i18n="@@reviewNotesHelp">Review the checks on this exam draft before approving it.</p>
           <ul>
+            @if (pointsMismatch) {
+              <li class="exam-check-row">
+                <span>{{ pointsCheckMessage(pointsMismatch.actual, pointsMismatch.expected) }}</span>
+              </li>
+            }
             @for (warning of assessment.warnings; track $index) {
               <li class="exam-check-row">
                 <span>{{ qualityCheck(warning) }}</span>
@@ -199,6 +207,12 @@
           <studio-icon name="audit" />{{ copy.summary }}
         </button>
       </section>
+      @if (deliverable() !== 'student' && savedTaskSequence; as sequence) {
+        <details hlmCard open class="more">
+          <summary i18n="@@examSavedTaskSequence">Saved task sequence</summary>
+          <p class="long-text mt-2">{{ sequence }}</p>
+        </details>
+      }
       @for (section of assessment.sections; track section.id; let sectionIndex = $index) {
         <section hlmCard>
           <div class="section-head">
@@ -473,7 +487,7 @@
       <dl class="draft-totals"
         ><div
           ><dt>{{ ui('Total points') }}</dt
-          ><dd>{{ points(assessment) }} @if (vm.settings.brief.totalPoints; as target) { / {{ target }} }</dd></div
+          ><dd class="assigned-points">{{ points(assessment) }}@if (vm.settings.brief.totalPoints; as target) {/{{ target }}}</dd></div
         ><div
           ><dt>{{ ui('Questions') }}</dt
           ><dd>{{ questions.length }} @if (vm.settings.brief.duration; as duration) { · {{ duration }} min }</dd></div
@@ -500,9 +514,9 @@
           </ul>
         </div>
       }
-      @if (assessment.warnings.length) {
+      @if (assessment.warnings.length || pointsMismatch) {
         <a class="rail-warning" href="#draft-review-notes" (click)="$event.preventDefault(); revealReviewNotes()"
-          ><studio-icon name="warning" /><span i18n="@@examJumpChecks">{{ vm.openExamChecks }} open checks · Jump to checks</span></a
+          ><studio-icon name="warning" /><span i18n="@@examJumpChecks">{{ vm.openExamChecks + (pointsMismatch ? 1 : 0) }} open checks · Jump to checks</span></a
         >
       }
       @if (deliverable() !== 'student') {

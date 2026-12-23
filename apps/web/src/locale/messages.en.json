@@ -905,6 +905,11 @@
     "examTabSaveHelp": "Saving changes…",
     "examEditorKicker": "Working draft · Exam & rubric editor",
     "examEditorSummary": "Edit tasks, point splits, and expected answers. Export the student sheet and teacher key separately.",
-    "examTaskActionScope": "These actions apply to task {$INTERPOLATION}. Choose another active task below."
+    "examTaskActionScope": "These actions apply to task {$INTERPOLATION}. Choose another active task below.",
+    "examSaveBeforeGenerating": "Save the plan to enable generation.",
+    "examSavedTaskSequence": "Saved task sequence",
+    "examMissingPoints": "Missing points: {$difference} ({$actual}/{$expected} assigned).",
+    "examExcessPoints": "Points above target: {$difference} ({$actual}/{$expected} assigned).",
+    "examPointsApprovalHelp": "Match the assigned points to the plan before approving."
   }
 }

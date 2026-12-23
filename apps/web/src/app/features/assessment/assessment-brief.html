@@ -11,7 +11,17 @@
             <button type="button" hlmBtn variant="outline" size="sm" (click)="vm.editPlan()" [disabled]="vm.busy"
               ><studio-icon name="edit" /><ng-container i18n="@@editPlan">Edit plan</ng-container></button>
           } @else {
-            <span hlmBadge i18n="@@editingPlan">Editing plan</span>
+            <button type="button" hlmBtn variant="default" size="sm" (click)="vm.savePlan()"
+              [disabled]="vm.busy || !taskSequence.trim()">
+              <studio-icon name="check" />
+              @if (vm.savingPlan) {
+                <ng-container i18n="@@savingPlan">Saving plan…</ng-container>
+              } @else {
+                <ng-container i18n="@@savePlan">Save plan</ng-container>
+              }
+            </button>
+            <button type="button" hlmBtn variant="outline" size="sm" (click)="vm.cancelPlan()"
+              [disabled]="vm.busy" i18n="@@ui_77dfd2135f4d">Cancel</button>
           }
         </div>
       </div>
@@ -138,33 +148,6 @@
           </div>
         }
       </fieldset>
-      @if (vm.planEditing) {
-        <p class="form-help mt-3" i18n="@@planSaveHelp">Changes take effect after you save the plan.</p>
-        <div class="button-row mt-3">
-          <button
-            type="button"
-            hlmBtn
-            variant="outline"
-            size="sm"
-            (click)="vm.savePlan()"
-            [disabled]="vm.busy || !taskSequence.trim()"
-            ><studio-icon name="check" /><ng-container i18n="@@savePlan">Save plan</ng-container></button
-          >
-          <button
-            type="button"
-            hlmBtn
-            variant="outline"
-            size="sm"
-            (click)="vm.cancelPlan()"
-            [disabled]="vm.busy"
-            i18n="@@ui_77dfd2135f4d"
-            >Cancel</button
-          >
-          @if (vm.savingPlan) {
-            <span role="status" i18n="@@savingPlan">Saving plan…</span>
-          }
-        </div>
-      }
     </section>
     <div #sourcesPanel id="sources-panel" role="region" aria-labelledby="source-materials-heading" tabindex="-1"
       ><studio-source-materials
@@ -317,6 +300,8 @@
       <p class="generation-help" id="generation-help">
         @if (vm.active) {
           {{ ui('Progress is saved. You can leave or refresh this page.') }}
+        } @else if (vm.planEditing) {
+          {{ saveBeforeGenerating }}
         } @else if (vm.provider === 'demo') {
           {{ ui('Demo mode generates sample questions.') }}
         } @else if (vm.provider === 'ollama' && !vm.generationModel) {
@@ -328,9 +313,9 @@
       hlmBtn
       class="plan-generate-action"
       variant="default"
-      (click)="vm.planEditing ? vm.savePlanAndGenerate() : vm.generate()"
+      (click)="vm.generate()"
       aria-describedby="generation-material-status generation-help"
-      [attr.title]="!canGenerate && !vm.active ? generateHelp : null"
+      [attr.title]="!canGenerate && !vm.active ? (vm.planEditing ? saveBeforeGenerating : generateHelp) : null"
       [disabled]="!canGenerate">
       @if (vm.active || vm.busy) {
         <span class="spinner"></span>
@@ -339,10 +324,6 @@
       }
       @if (vm.active) {
         {{ ui('Generating…') }}
-      } @else if (vm.planEditing && vm.reviewMode() !== 'standard') {
-        <ng-container i18n="@@savePlanAndReview">Save plan and generate with review</ng-container>
-      } @else if (vm.planEditing) {
-        <ng-container i18n="@@savePlanAndGenerate">Save plan and generate</ng-container>
       } @else if (vm.reviewMode() !== 'standard') {
         <ng-container i18n="@@generateReviewedDraft">Generate with review</ng-container>
       } @else if (examPlan) {

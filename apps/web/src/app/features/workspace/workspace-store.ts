@@ -202,8 +202,12 @@ export class WorkspaceStore implements OnDestroy {
     return this.draft ? readinessIssues(this.draft, this.settings.brief, this.settings.inclusions?.teacher) : [];
   }
 
+  get examPointsMismatch() {
+    return this.examReadiness.find((issue) => issue.code === 'pointsMismatch');
+  }
+
   get examApprovalDisabled() {
-    return !this.draft || this.busy || this.doc?.ready || (this.planEditing && this.dirty) || this.openExamChecks > 0;
+    return !this.draft || this.busy || this.doc?.ready || (this.planEditing && this.dirty) || this.openExamChecks > 0 || !!this.examPointsMismatch;
   }
 
   approveExam() {
@@ -1083,11 +1087,6 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
-  async savePlanAndGenerate() {
-    if (this.reviewBlocked) return;
-    if (await this.savePlan()) await this.generate();
-  }
-
   private materialsPath() {
     return '/documents/' + this.doc?.id + '/materials';
   }
@@ -1135,7 +1134,7 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   async generate(question?: Question, adaptation = false, taskEdit?: Generation['taskEdit'], taskFinding?: string) {
-    if (!this.doc || this.active || this.busy || !this.provider) return;
+    if (!this.doc || this.planEditing || this.active || this.busy || !this.provider) return;
     if (!question && !adaptation && this.reviewBlocked) return;
     const review =
       !question && !adaptation && this.provider === 'ollama' && this.reviewMode() !== 'standard'

@@ -90,7 +90,7 @@ test('German document creation sends stable schema values and fits a mobile view
   await page.getByRole('dialog').getByRole('button', { name: 'Dokument erstellen', exact: true }).click();
   await expect(page.locator('.document-header .metadata')).toContainText('Worksheet');
   await expect(page.getByRole('tab', { name: 'Plan', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Plan speichern und Entwurf erstellen', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Plan speichern', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Menü öffnen', exact: true }).click();
   await page.locator('#mobile-interface-language').selectOption('en');
@@ -98,6 +98,6 @@ test('German document creation sends stable schema values and fits a mobile view
     .getByRole('dialog')
     .getByRole('button', { name: /^(Sprache der Oberfläche|Interface language):/ })
     .click();
-  await expect(page.getByRole('button', { name: 'Save plan and generate', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save plan', exact: true })).toBeVisible();
   await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });

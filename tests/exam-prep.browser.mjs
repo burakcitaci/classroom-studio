@@ -4,7 +4,7 @@ import { Document, ImageRun, Packer, Paragraph } from 'docx';
 import { unzipSync } from 'fflate';
 import { pdf } from './fixtures.mjs';
 
-async function seed(page, { draft = true, warnings = [] } = {}) {
+async function seed(page, { draft = true, warnings = [], targetPoints = 12 } = {}) {
   const created = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
   const url = '/api/documents/' + created.id;
   const question = {
@@ -27,7 +27,7 @@ async function seed(page, { draft = true, warnings = [] } = {}) {
       { ...question, id: crypto.randomUUID(), prompt: 'Define scale.' },
     ] }],
   } : null;
-  const settings = { ...created.settings, brief: { ...created.settings.brief, brief: 'Describe map features and explain scale.', totalPoints: 12 } };
+  const settings = { ...created.settings, brief: { ...created.settings.brief, brief: 'Describe map features and explain scale.', totalPoints: targetPoints } };
   const saved = await page.request.patch(url, { data: { edit: created.edit, settings, draft: working } });
   expect(saved.ok()).toBe(true);
   await page.goto('/?document=' + created.id + '&view=' + (draft ? 'editor' : 'brief') + '&lang=en');
@@ -158,6 +158,13 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
   await expect(page.locator('.document-header-actions > .document-action, .document-header-actions > details > summary')).toHaveCount(4);
   await expect(page.getByRole('button', { name: 'Simpler wording', exact: true })).toHaveCount(0);
   await expect(page.getByLabel('General student instructions (Bearbeitungshinweise)')).toHaveValue(/^Bearbeitungszeit: 240 Minuten/);
+  const overviewPoints = page.locator('.draft-totals .assigned-points');
+  await expect(overviewPoints).toHaveText('12/12');
+  expect(await overviewPoints.evaluate((element) =>
+    element.scrollWidth <= element.clientWidth &&
+    element.getBoundingClientRect().height <= parseFloat(getComputedStyle(element).lineHeight) + 1,
+  )).toBe(true);
+
   const editorCard = page.locator('.editor-head');
   expect(await editorCard.evaluate((card) => {
     const rect = (selector) => card.querySelector(selector).getBoundingClientRect();
@@ -333,4 +340,21 @@ test('document header stays mounted without a document refetch across keyboard a
 
   await approve.click();
   await expect(header.getByRole('button', { name: 'Freigegeben', exact: true })).toBeDisabled();
+});
+
+test('a point shortfall is visible before approval and clears when the points match', async ({ page }) => {
+  await seed(page, { targetPoints: 50 });
+  const checks = page.locator('#draft-review-notes');
+  const approval = page.getByRole('button', { name: 'Approve exam', exact: true });
+  await expect(checks).toContainText('Missing points: 38 (12/50 assigned).');
+  await expect(checks.getByRole('checkbox')).toHaveCount(0);
+  await expect(approval).toBeDisabled();
+
+  const taskPoints = page.locator('.question').first().getByRole('spinbutton', { name: 'Points', exact: true });
+  await taskPoints.fill('45');
+  await expect(checks).toContainText('Points above target: 1 (51/50 assigned).');
+  await expect(approval).toBeDisabled();
+  await taskPoints.fill('44');
+  await expect(checks).toHaveCount(0);
+  await expect(approval).toBeEnabled();
 });

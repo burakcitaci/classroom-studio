@@ -8,7 +8,8 @@ for (const width of [1280, 390, 320]) {
     await page.getByLabel('Verbindliche Aufgabenfolge (Aufgabenstellung)').fill('Ein Geographiequiz über Karten und Orientierung.');
     await page.getByText('Erweiterte Einstellungen', { exact: true }).click();
     await page.getByRole('radio', { name: /^Einfach/ }).check();
-    await page.getByRole('button', { name: 'Plan speichern und Entwurf erstellen', exact: true }).click();
+    await page.getByRole('button', { name: 'Plan speichern', exact: true }).click();
+    await page.getByRole('button', { name: 'Entwurf erstellen', exact: true }).click();
     const failure = page
       .locator('[data-sonner-toast][data-type="error"]')
       .filter({ hasText: 'Letzter Versuch fehlgeschlagen' });
