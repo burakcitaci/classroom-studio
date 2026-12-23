@@ -1,17 +1,17 @@
 # Graph Report - classroom-studio  (2026-12-23)
 
 ## Corpus Check
-- 201 files · ~122,182 words
+- 201 files · ~122,192 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 16 file(s) not represented in the graph (top: .css 9, (none) 6, .example 1)
 
 ## Summary
-- 1978 nodes · 5125 edges · 107 communities (63 shown, 44 thin omitted)
+- 1978 nodes · 5126 edges · 107 communities (63 shown, 44 thin omitted)
 - Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 320 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `dd37a5a6`
+- Built from commit: `f41bbf40`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -47,7 +47,7 @@
 - compiler Options
 - generation.service.ts
 - PostgresDatabase
-- reflect-metadata
+- @typescript-eslint/parser
 - StudioStore
 - AssessmentEditor
 - GenerationWorker
@@ -108,18 +108,18 @@
 - saxes
 - Notifications
 - totalPoints
-- tw-animate-css@1.4.0
+- clsx
 - exam-reference.ts
 - yauzl
-- @angular/compiler-cli@22.2.5
+- fflate
 - examQualityCheck
 - documents.service.ts
 - examStudentInstructions
-- @angular-devkit/core@22.2.6
-- concurrently@10.0.7
+- @opentelemetry/resources
+- tailwind-merge
 - @nx/angular@24.0.5
-- @types/express@5.0.6
-- typescript
+- tailwindcss@4.3.5
+- @types/node@26.6.6
 
 ## God Nodes (most connected - your core abstractions)
 1. `WorkspaceStore` - 122 edges
@@ -163,8 +163,8 @@ Cohesion: 0.11
 Nodes (8): ClassLibrary, ClassLibraryController, uploadSchema, LibraryClassrooms, ClassLibrary, classMaterialSchema, @nestjs/platform-express@12.4.2, @nestjs/platform-express
 
 ### Community 4 - "package.json"
-Cohesion: 0.07
-Nodes (26): devDependencies, @angular/build@22.2.6, @angular-devkit/schematics@22.2.6, eslint@10.14.0, nx@24.0.5, @playwright/test@1.65.0, @schematics/angular@22.2.6, tailwindcss@4.3.5 (+18 more)
+Cohesion: 0.08
+Nodes (26): devDependencies, @angular/build@22.2.6, @angular-devkit/core@22.2.6, @angular-devkit/schematics@22.2.6, concurrently@10.0.7, eslint@10.14.0, @playwright/test@1.65.0, postcss@^8.5.0 (+18 more)
 
 ### Community 6 - "Documented Teacher Workflow"
 Cohesion: 0.09
@@ -180,7 +180,7 @@ Nodes (18): classChanges, ClassChat, demoChanges(), isClassRequest(), missingFie
 
 ### Community 10 - "dependencies Configuration"
 Cohesion: 0.07
-Nodes (28): dependencies, @angular/cdk@22.2.6, @angular/common@22.2.5, @angular/compiler@22.2.5, @angular/core@22.2.5, @angular/forms@22.2.5, @angular/platform-browser@22.2.5, clsx@2.1.1 (+20 more)
+Nodes (28): dependencies, @angular/cdk@22.2.6, @angular/common@22.2.5, @angular/core@22.2.5, @angular/forms@22.2.5, @angular/localize@22.2.5, @angular/platform-browser@22.2.5, luxon@3.7.2 (+20 more)
 
 ### Community 11 - "hlm.ts"
 Cohesion: 0.12
@@ -283,8 +283,8 @@ Cohesion: 0.13
 Nodes (21): ProviderError, removeCopiedInstructions(), pastExamFactInstructions, pastExamFactSchema, quotedExamEvidence(), wordingInput(), defaultSampling, FactPassage (+13 more)
 
 ### Community 46 - "package.json"
-Cohesion: 0.11
-Nodes (17): @angular/localize@22.2.5, @opentelemetry/api-logs@0.222.0, pg@^8.23.1, rxjs@7.8.2, postcss@^8.5.0, engines, node, name (+9 more)
+Cohesion: 0.12
+Nodes (15): @angular/compiler@22.2.5, @angular/compiler-cli@22.2.5, nx@24.0.5, @schematics/angular@22.2.6, engines, node, name, packageManager (+7 more)
 
 ### Community 47 - "@angular/core"
 Cohesion: 0.17
@@ -351,8 +351,8 @@ Cohesion: 0.13
 Nodes (20): initializeLocale(), interfaceLocale, requested, durationFormat, numberFormat, RemoteTablePage, SortDirection, TableColumn (+12 more)
 
 ### Community 71 - "smoke-ollama.mjs"
-Cohesion: 0.17
-Nodes (9): api, directory, client, port, server, withStore(), teardown(), dropTestSchema() (+1 more)
+Cohesion: 0.15
+Nodes (11): pg@^8.23.1, pg, api, directory, client, port, server, withStore() (+3 more)
 
 ### Community 74 - "http/application-error.ts"
 Cohesion: 0.29
@@ -383,7 +383,7 @@ Cohesion: 0.07
 Nodes (17): AuditController, AuditRecords, AuditService, AuditResult, AuditRow, orderBy, PostgresAuditRecords, AuditApi (+9 more)
 
 ### Community 85 - "ref_node_crypto"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (13): docx@9.15.3, docx, client, start(), terminalJob(), apiClient(), json(), send() (+5 more)
 
 ### Community 88 - "SourceProcessingStorage"

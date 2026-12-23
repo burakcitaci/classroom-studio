@@ -29,9 +29,9 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=audit&lang=en');
   await expect(page.getByRole('heading', { name: 'Audit', exact: true })).toBeVisible();
-  await expect(page.getByText('Classroom templates (demo)', { exact: true })).toBeVisible();
-  await expect(page.getByText(marker + ' · Exam')).toBeVisible();
   const table = page.getByRole('table');
+  const row = table.getByRole('row').filter({ hasText: marker + ' · Exam' });
+  await expect(row.getByText('Classroom templates (demo)', { exact: true })).toBeVisible();
   await expect(table.getByRole('columnheader', { name: 'Generation parameters', exact: true })).toHaveCount(0);
   await expect(table.getByRole('columnheader', { name: 'Run configuration', exact: true })).toHaveCount(0);
   await expect(table.getByRole('columnheader', { name: 'Review usage', exact: true })).toHaveCount(0);
@@ -39,12 +39,11 @@ test('global audit shows model runs, filters them and opens a document audit', a
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByLabel('Search audit records').fill(marker);
-  await expect(page.getByText(marker + ' · Exam')).toBeVisible();
   await page.getByLabel('Filter by stage').selectOption('succeeded');
-  await expect(page.getByRole('table').getByText('succeeded', { exact: true })).toBeVisible();
+  await expect(row.getByText('succeeded', { exact: true })).toBeVisible();
   await expect(page.getByText('Reported for 0 of 1 runs', { exact: true })).toHaveCount(2);
 
-  await table.getByRole('button', { name: new RegExp(marker) }).click();
+  await row.getByRole('button', { name: new RegExp(marker) }).click();
   const detailSheet = page.getByRole('dialog');
   await expect(detailSheet).toBeVisible();
   await expect(detailSheet.getByRole('heading', { name: 'Token usage', exact: true })).toBeVisible();
@@ -61,21 +60,22 @@ test('global audit shows model runs, filters them and opens a document audit', a
   });
   expect(edgeGap).toBeLessThan(1);
   await seeDocument.click();
-  await expect(page.getByRole('heading', { name: 'Generation audit', exact: true })).toBeVisible();
+  const audit = page.getByRole('dialog', { name: 'Generation audit', exact: true });
+  const run = audit.getByRole('button', { name: /^Draft generation/ });
+  await expect(audit).toBeVisible();
   await expect(page).toHaveURL(new RegExp('run=' + job.id));
-  await expect(page.getByRole('button', { name: /^Draft generation/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(run).toHaveAttribute('aria-expanded', 'true');
   await page.reload();
-  await expect(page.getByRole('button', { name: /^Draft generation/ })).toHaveAttribute('aria-expanded', 'true');
-  await page.getByRole('dialog').getByRole('button', { name: 'Close dialog' }).click();
+  await expect(run).toHaveAttribute('aria-expanded', 'true');
+  await audit.getByRole('button', { name: 'Close dialog' }).click();
   await page.getByRole('button', { name: 'Generation audit', exact: true }).click();
-  const run = page.getByRole('button', { name: /^Draft generation/ });
   await run.click();
-  await page.getByText('Brief and options', { exact: true }).click();
+  await audit.getByText('Brief and options', { exact: true }).click();
   const activity = (response) => response.url().endsWith('/api/documents/' + document.id + '/activity');
   await page.waitForResponse(activity);
   await page.waitForResponse(activity);
   await expect(run).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByText(settings.brief.brief, { exact: true })).toBeVisible();
+  await expect(audit.getByText(settings.brief.brief, { exact: true })).toBeVisible();
 });
 
 test('audit refresh keeps the last results and retry requests the failed page', async ({ page }) => {

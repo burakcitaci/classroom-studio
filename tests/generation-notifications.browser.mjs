@@ -104,4 +104,5 @@ test('a delayed generation response does not repeat the writing notification', a
   await expect.poll(() => polls).toBeGreaterThan(priorPolls + 1);
   await expect(writing).toHaveCount(1);
   expect(await originalNode.evaluate((element) => element.isConnected)).toBe(true);
+  await page.unrouteAll({ behavior: 'wait' });
 });

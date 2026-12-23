@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { Document, ImageRun, Packer, Paragraph } from 'docx';
 import { unzipSync } from 'fflate';
-import { pdf } from './fixtures.mjs';
+import { pdf, until } from './fixtures.mjs';
 
 async function seed(page, { draft = true, warnings = [], targetPoints = 12 } = {}) {
   const created = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
@@ -90,13 +90,16 @@ test('generation honors the selected deliverables and citation setting', async (
   await page.getByLabel('Teacher Erwartungshorizont with point breakdown').uncheck();
   await expect(page.getByLabel('Student exam sheet (clean tasks + materials)')).toBeDisabled();
   await page.getByRole('button', { name: 'Generate exam draft', exact: true }).click();
-  await expect.poll(async () => {
-    const doc = await (await page.request.get(url)).json();
-    return doc.draft?.sections.flatMap((section) => section.questions).length;
-  }).toBeGreaterThan(0);
+  const job = await until(async () => {
+    const [latest] = await (await page.request.get(url + '/jobs')).json();
+    return ['succeeded', 'failed'].includes(latest?.stage) ? latest : undefined;
+  });
+  expect(job.stage, job.error).toBe('succeeded');
   const doc = await (await page.request.get(url)).json();
   expect(doc.settings.inclusions).toMatchObject({ student: true, teacher: false, citations: false });
-  for (const task of doc.draft.sections.flatMap((section) => section.questions)) {
+  const tasks = doc.draft.sections.flatMap((section) => section.questions);
+  expect(tasks.length).toBeGreaterThan(0);
+  for (const task of tasks) {
     expect(task).toMatchObject({ answer: '', rubric: '', citations: [] });
   }
   expect((await page.request.get(url + '/export?copy=teacher&format=docx')).status()).toBe(400);
