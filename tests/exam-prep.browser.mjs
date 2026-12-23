@@ -182,6 +182,14 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
   ))).toBe(true);
   await editorCard.screenshot({ path: info.outputPath('editor-controls.png'), animations: 'disabled' });
   const checks = page.locator('#draft-review-notes');
+  expect(await checks.evaluate((banner) => {
+    const heading = banner.querySelector('h3').getBoundingClientRect();
+    const acknowledgement = banner.querySelector('.exam-acknowledgement').getBoundingClientRect();
+    const description = banner.querySelector('p').getBoundingClientRect();
+    return acknowledgement.left >= heading.right &&
+      acknowledgement.top < heading.bottom &&
+      description.top >= Math.max(heading.bottom, acknowledgement.bottom);
+  })).toBe(true);
   await expect(checks).not.toContainText('Der Schüler');
   await expect(checks.getByRole('button', { name: 'Locate in Task 1' })).toBeVisible();
   await checks.getByRole('button', { name: 'Locate in Task 1' }).click();

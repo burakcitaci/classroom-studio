@@ -1005,8 +1005,21 @@ studio-assessment-editor > .review-warnings {
   margin-bottom: 20px;
 }
 
+#draft-review-notes .exam-review-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 8px;
+}
+
 .exam-acknowledgement {
-  margin-top: 12px;
+  margin-inline-start: auto;
+}
+
+#draft-review-notes .exam-review-heading h3 {
+  margin-bottom: 0;
 }
 
 .exam-acknowledgement input:not(:checked) {
@@ -1024,7 +1037,12 @@ studio-assessment-editor > .review-warnings {
 
 #draft-review-notes .exam-check-row {
   border-top: 1px solid var(--warning-border);
-  padding-block: 8px;
+  padding-block: var(--space-1);
+}
+
+#draft-review-notes .exam-dismiss-check {
+  min-height: calc(var(--control-compact) - var(--space-1));
+  padding-inline: var(--space-2);
 }
 
 .exam-segments {

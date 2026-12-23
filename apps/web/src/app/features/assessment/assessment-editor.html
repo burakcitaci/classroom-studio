@@ -5,16 +5,18 @@
           id="draft-review-notes"
           tabindex="-1"
           aria-labelledby="draft-review-heading">
-          <h3 id="draft-review-heading">
-            <studio-icon name="warning" />
-            <span i18n="@@reviewNotesHeading">Exam quality checks</span>
-            <span class="count" i18n="@@examOpenChecks">{{ vm.openExamChecks }} open</span>
-          </h3>
+          <div class="exam-review-heading">
+            <h3 id="draft-review-heading">
+              <studio-icon name="warning" />
+              <span i18n="@@reviewNotesHeading">Exam quality checks</span>
+              <span class="count" i18n="@@examOpenChecks">{{ vm.openExamChecks }} open</span>
+            </h3>
+            <label class="check-label exam-acknowledgement">
+              <input hlmCheckbox type="checkbox" [ngModel]="vm.openExamChecks === 0" (ngModelChange)="vm.acknowledgeExamChecks($event)" />
+              <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - vm.openExamChecks }}/{{ assessment.warnings.length }}) before approving exam</span>
+            </label>
+          </div>
           <p i18n="@@reviewNotesHelp">Review the checks on this exam draft before approving it.</p>
-          <label class="check-label exam-acknowledgement">
-            <input hlmCheckbox type="checkbox" [ngModel]="vm.openExamChecks === 0" (ngModelChange)="vm.acknowledgeExamChecks($event)" />
-            <span i18n="@@examAcknowledgeChecks">Acknowledge checks ({{ assessment.warnings.length - vm.openExamChecks }}/{{ assessment.warnings.length }}) before approving exam</span>
-          </label>
           <ul>
             @for (warning of assessment.warnings; track $index) {
               <li class="exam-check-row">
@@ -31,7 +33,7 @@
                   @if (vm.isExamCheckDismissed(warning)) {
                     <span hlmBadge i18n="@@examCheckDismissed">Dismissed</span>
                   } @else {
-                    <button hlmBtn type="button" size="sm" variant="outline" (click)="vm.dismissExamCheck(warning)"
+                    <button hlmBtn type="button" size="sm" variant="outline" class="exam-dismiss-check" (click)="vm.dismissExamCheck(warning)"
                       i18n="@@examDismissCheck">Dismiss</button>
                   }
                 </div>
