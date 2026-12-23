@@ -36,7 +36,7 @@ export interface DocumentChangeStore {
 export class DocumentChanges {
   constructor(private readonly store: DocumentChangeStore) {}
 
-  save(id: string, working: Working): Promise<StudioDocument> {
+  save(id: string, working: Working, savePlanVersion = false): Promise<StudioDocument & { savedVersion?: Revision }> {
     return this.store.transaction(async () => {
       const current = await this.store.document(id, true);
       if (current.edit !== working.edit) {
@@ -44,11 +44,19 @@ export class DocumentChanges {
       }
       selectSources(current.sources, working.settings.sources);
       if (
-        JSON.stringify(working.settings) !== JSON.stringify(current.settings) ||
-        JSON.stringify(working.draft) !== JSON.stringify(current.draft)
+        !isDeepStrictEqual(working.settings, current.settings) ||
+        !isDeepStrictEqual(working.draft, current.draft)
       ) {
         await this.checkEvidence(id, working.draft, current.draft);
-        await this.store.replaceWorking(id, working.edit, working.draft, working.settings);
+        if (!(await this.store.replaceWorking(id, working.edit, working.draft, working.settings))) {
+          throw new ApplicationError('conflict', 'A newer draft exists. Reload it before saving.');
+        }
+        if (savePlanVersion && working.draft) {
+          const savedVersion = await this.store.addSnapshot(
+            id, 'Teacher', working.draft, working.settings, undefined, 'minor',
+          );
+          return { ...(await this.store.document(id)), savedVersion };
+        }
       }
       return this.store.document(id);
     });
@@ -98,15 +106,14 @@ export class DocumentChanges {
           throw new ApplicationError('invalid', message, { message, issues });
         }
       }
-      const previous = await this.store.latestSnapshot(id);
+      const previous = kind === 'Ready' ? await this.store.latestSnapshot(id) : undefined;
       if (kind === 'Ready' && previous &&
         isDeepStrictEqual(previous.draft, current.draft) && isDeepStrictEqual(previous.settings, current.settings)) {
         await this.store.markSnapshotReady(id, previous.id);
         await this.store.markReady(id);
         return { ...previous, kind: 'Ready' as const };
       }
-      const minor = previous && onlyOneQuestionChanged(previous, current.draft, current.settings);
-      const revision = await this.store.addSnapshot(id, kind, current.draft, current.settings, undefined, minor ? 'minor' : 'major');
+      const revision = await this.store.addSnapshot(id, kind, current.draft, current.settings, undefined, 'minor');
       if (kind === 'Ready') await this.store.markReady(id);
       return revision;
     });
@@ -123,7 +130,7 @@ export class DocumentChanges {
       if (current.draft) {
         checkpoint = await this.store.findMatchingSnapshot(id, current.draft, current.settings);
         if (!checkpoint) {
-          checkpoint = await this.store.addSnapshot(id, 'Teacher', current.draft, current.settings);
+          checkpoint = await this.store.addSnapshot(id, 'Teacher', current.draft, current.settings, undefined, 'minor');
           await this.renameVersion(
             id,
             checkpoint.id,
@@ -140,7 +147,7 @@ export class DocumentChanges {
       if (!(await this.store.replaceWorking(id, edit, snapshot.draft, settings))) {
         throw new ApplicationError('conflict', 'A newer draft exists. Reload it before restoring.');
       }
-      await this.store.addSnapshot(id, 'Restored', snapshot.draft, settings, snapshot.jobId);
+      await this.store.addSnapshot(id, 'Restored', snapshot.draft, settings, snapshot.jobId, 'minor');
       return { ...(await this.store.document(id)), restoreCheckpoint: checkpoint?.id };
     });
   }
@@ -152,21 +159,4 @@ export class DocumentChanges {
     }
     return this.store.snapshot(id, version);
   }
-}
-
-function onlyOneQuestionChanged(previous: Revision, current: Assessment, settings: Settings): boolean {
-  const { sections: before, evidence: _oldEvidence, warnings: _oldWarnings, ...oldFields } = previous.draft;
-  const { sections: after, evidence: _newEvidence, warnings: _newWarnings, ...newFields } = current;
-  if (!isDeepStrictEqual(previous.settings, settings) || !isDeepStrictEqual(oldFields, newFields) ||
-      before.length !== after.length) return false;
-  let changes = 0;
-  for (const [index, section] of before.entries()) {
-    const { questions: oldQuestions, ...oldSection } = section;
-    const { questions: newQuestions, ...newSection } = after[index];
-    if (!isDeepStrictEqual(oldSection, newSection) || oldQuestions.length !== newQuestions.length) return false;
-    for (const [position, question] of oldQuestions.entries()) {
-      if (!isDeepStrictEqual(question, newQuestions[position]) && ++changes > 1) return false;
-    }
-  }
-  return changes === 1;
 }

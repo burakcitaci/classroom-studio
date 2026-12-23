@@ -53,7 +53,7 @@ For a Grade 5 geography worksheet on *Wetter und Klima*, use the steps below. En
 
 **History** lets you compare, export, or restore earlier versions. **Generation audit** shows which model ran, which excerpts it received, and any warnings. The interface and document output can each be set to English or German.
 
-Accepting a regenerated question saves a version in **History**. A save that changes just one question advances the minor version, for example from **3** to **3.1**. A new draft or a broader edit advances the whole version. Marking an unchanged saved draft ready keeps its version number. For manual edits, use **Save version** to keep a checkpoint. Open **Generation audit** from Plan, Editor, or History to review every generation attempt for the current document.
+Accepting a regenerated question saves a version in **History**. **Save version** and saving a changed plan with an existing draft also advance the minor version, for example from **3** to **3.1**. Generating a new draft advances the whole version. The first snapshot starts at **1**, and marking an unchanged saved draft ready keeps its version number. Open **Generation audit** from Plan, Editor, or History to review every generation attempt for the current document.
 
 The workspace **Audit** page shows generation attempts across documents. Search by document title or model, filter by stage, and use **Refresh runs** to check for updated results. Token totals show how many matching runs reported counts. Open a row to inspect the settings recorded for that attempt, reviewer usage, warnings, and outcome. **See document** opens that run in the document’s audit, where you can inspect its source evidence.
 

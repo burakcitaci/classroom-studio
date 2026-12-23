@@ -149,7 +149,13 @@ test('saving an edited plan updates Editor metadata and the saved task sequence 
       }],
     }],
   };
-  expect((await page.request.patch(url, { data: { edit: doc.edit, settings: doc.settings, draft } })).ok()).toBe(true);
+  const working = await page.request.patch(url, { data: { edit: doc.edit, settings: doc.settings, draft } });
+  expect(working.ok()).toBe(true);
+  const initialVersion = await page.request.post(url + '/versions', {
+    data: { edit: (await working.json()).edit, kind: 'Teacher' },
+  });
+  expect(initialVersion.ok()).toBe(true);
+  expect((await initialVersion.json()).versionLabel).toBe('1');
   await page.goto('/?document=' + id + '&view=brief&lang=en');
   const generationRequests = [];
   page.on('request', (request) => {
@@ -181,5 +187,10 @@ test('saving an edited plan updates Editor metadata and the saved task sequence 
   await expect(sequence).toHaveCount(0);
   const saved = await (await page.request.get(url)).json();
   expect(saved.draft).toEqual(draft);
+  await page.getByRole('tab', { name: 'History', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Preview version 1.1', exact: true })).toBeVisible();
+  const [version] = await (await page.request.get(url + '/versions')).json();
+  expect(version.settings.brief.brief).toBe(updatedSequence);
+  expect(version.draft).toEqual(draft);
   expect(generationRequests).toHaveLength(0);
 });

@@ -871,9 +871,16 @@ export class WorkspaceStore implements OnDestroy {
     const payload = { edit: this.doc.edit, settings: this.settings, draft: this.draft };
     const sent = JSON.stringify(payload);
     try {
-      const next = await this.api.request<StudioDocument>('/documents/' + id, { method: 'PATCH', body: payload });
+      const { savedVersion, ...next } = await this.api.request<StudioDocument & { savedVersion?: Revision }>(
+        '/documents/' + id,
+        { method: 'PATCH', body: this.savingPlan ? { ...payload, savePlanVersion: true } : payload },
+      );
       if (this.doc?.id !== id) return true;
       this.doc = next;
+      if (savedVersion) {
+        this.revisions = [savedVersion, ...this.revisions.filter((revision) => revision.id !== savedVersion.id)];
+        if (!this.compareLeft) this.compareLeft = savedVersion.id;
+      }
       this.dirty = sent !== JSON.stringify({ edit: payload.edit, settings: this.settings, draft: this.draft });
       return true;
     } catch (error) {

@@ -32,6 +32,7 @@ const createSchema = z.strictObject({
     .optional(),
 });
 const fileSchema = z.strictObject({ edit: editSchema, context: documentContextInputSchema });
+const saveWorkingSchema = updateSchema.extend({ savePlanVersion: z.boolean().optional() });
 const commitSchema = z.strictObject({
   edit: editSchema,
   kind: z.enum(['Teacher', 'Ready']),
@@ -86,7 +87,8 @@ export class DocumentsController {
 
   @Patch(':id')
   save(@Param('id') id: string, @Body() body: unknown) {
-    return this.changes.save(id, check(updateSchema, body));
+    const { savePlanVersion, ...working } = check(saveWorkingSchema, body);
+    return this.changes.save(id, working, savePlanVersion);
   }
 
   @Patch(':id/location')

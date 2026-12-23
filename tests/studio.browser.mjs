@@ -91,9 +91,9 @@ test('complete assessment workflow survives reload and keeps teacher content out
 
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
   await page.getByRole('button', { name: 'Save version' }).click();
-  await expect(page.getByText('Version 2 saved.')).toBeVisible();
+  await expect(page.getByText('Version 1.1 saved.')).toBeVisible();
   await expect(
-    page.locator('[data-sonner-toast][data-type="success"]').filter({ hasText: 'Version 2 saved.' }),
+    page.locator('[data-sonner-toast][data-type="success"]').filter({ hasText: 'Version 1.1 saved.' }),
   ).toBeVisible();
   await expect(page.locator('main > .message.good')).toHaveCount(0);
   const headerActions = page.locator('.document-header');
@@ -109,7 +109,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   const confirmation = page.getByLabel(/Acknowledge checks/);
   if (await confirmation.count()) await confirmation.check();
   await page.getByRole('button', { name: 'Approve exam' }).click();
-  await expect(page.getByText('Version 2 is ready.')).toBeVisible();
+  await expect(page.getByText('Version 1.1 is ready.')).toBeVisible();
   const exportButton = page.locator('.exam-export-menu > summary');
   await exportButton.click();
   await page.getByRole('button', { name: 'More export formats' }).click();

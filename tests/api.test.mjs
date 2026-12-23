@@ -758,6 +758,7 @@ test('readiness, source retirement, class materials and duplication preserve tea
   assert.equal(restored.draft.title, draft.title);
   assert.deepEqual(restored.settings.sources, []);
   const versions = await client.json(path + '/versions');
+  assert.deepEqual(versions.map((version) => version.versionLabel), ['1.2', '1.1', '1']);
   assert.equal(versions.find((version) => version.id === restored.restoreCheckpoint).draft.title, 'Later teacher edit');
   assert.equal(versions.find((version) => version.id === ready.id).settings.sources[0].id, note.id);
   const activity = await client.json(path + '/activity');
@@ -882,7 +883,7 @@ test('global audit titles never fall back to the teacher prompt', async () => {
   assert.equal((await client.json('/audit?query=' + encodeURIComponent(privatePrompt))).total, 0);
 });
 
-test('saving a single question advances the minor version and a new draft advances the whole version', async () => {
+test('saving a plan or draft advances the minor version and generating a new draft advances the whole version', async () => {
   const created = await client.create();
   const path = '/documents/' + created.id;
   const settings = { ...created.settings, brief: { ...created.settings.brief, brief: 'Create a geography quiz.' } };
@@ -895,25 +896,36 @@ test('saving a single question advances the minor version and a new draft advanc
   };
   let doc = await client.update(created, { settings, draft });
   const save = () => client.json(path + '/versions', { method: 'POST', body: { edit: doc.edit, kind: 'Teacher' } });
-  for (const label of ['1', '2', '3']) assert.equal((await save()).versionLabel, label);
-  for (const [label, prompt] of [['3.1', 'What is the opposite of north?'], ['3.2', 'What is the opposite of east?']]) {
-    draft.sections[0].questions[0].prompt = prompt;
-    doc = await client.update(doc, { draft });
-    assert.equal((await save()).versionLabel, label);
-  }
+  assert.equal((await save()).versionLabel, '1');
+  const updatedSettings = { ...settings, brief: { ...settings.brief, brief: 'Create a quiz about map skills.' } };
+  const savePlan = () => client.json(path, {
+    method: 'PATCH',
+    body: { edit: doc.edit, draft: doc.draft, settings: updatedSettings, savePlanVersion: true },
+  });
+  doc = await savePlan();
+  assert.equal(doc.savedVersion.versionLabel, '1.1');
+  assert.deepEqual(doc.savedVersion.draft, doc.draft);
+  assert.equal(doc.savedVersion.settings.brief.brief, updatedSettings.brief.brief);
+  doc = await savePlan();
+  assert.equal(doc.savedVersion, undefined);
+  draft.title = 'Updated map skills quiz';
+  draft.sections[0].questions[0].prompt = 'What is the opposite of north?';
+  doc = await client.update(doc, { draft });
+  assert.deepEqual((await client.json(path + '/versions')).map(row => row.versionLabel), ['1.1', '1']);
+  assert.equal((await save()).versionLabel, '1.2');
   const beforeReady = await client.json(path + '/versions');
   const ready = await client.json(path + '/versions', {
     method: 'POST', body: { edit: doc.edit, kind: 'Ready' },
   });
   assert.equal(ready.id, beforeReady[0].id);
-  assert.equal(ready.versionLabel, '3.2');
+  assert.equal(ready.versionLabel, '1.2');
   assert.equal(ready.kind, 'Ready');
   assert.equal((await client.json(path + '/versions')).length, beforeReady.length);
   assert.equal((await client.doc(doc.id)).ready, true);
   doc = await client.doc(doc.id);
-  const generation = await client.attempt(doc, settings);
+  const generation = await client.attempt(doc, updatedSettings);
   assert.equal((await client.terminal(doc.id, generation)).stage, 'succeeded');
   const versions = await client.json(path + '/versions');
-  assert.deepEqual(versions.map(row => row.versionLabel), ['4', '3.2', '3.1', '3', '2', '1']);
-  assert.equal(versions[3].draft.sections[0].questions[0].prompt, 'Name a cardinal direction.');
+  assert.deepEqual(versions.map(row => row.versionLabel), ['2', '1.2', '1.1', '1']);
+  assert.equal(versions[2].draft.sections[0].questions[0].prompt, 'Name a cardinal direction.');
 });
