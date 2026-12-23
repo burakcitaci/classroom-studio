@@ -35,7 +35,7 @@ Open [Classroom Studio](http://127.0.0.1:4300) and choose **Classes → Try a sa
 
 | Mode | What writes the draft | Services |
 | --- | --- | --- |
-| **Demo** | Built-in templates and a small sample question bank. Use this to try planning, editing, and exporting. | PostgreSQL |
+| **Demo** | Built-in templates and a small sample question bank let you try planning, editing, and exporting without installing AI models, and word matching supports source search. | PostgreSQL |
 | **Ollama** | A local text model. Studio can look up relevant passages from your files to support its draft. | PostgreSQL, Ollama, and Qdrant for file search |
 
 ## Create a worksheet
@@ -69,7 +69,7 @@ The document header keeps audit, document actions, export, and approval availabl
 
 ## Run Studio with Ollama
 
-Install Ollama on the computer running the Studio backend and make sure Ollama is running. Two model downloads serve different purposes. `qwen3:8b` writes text. `nomic-embed-text` turns passages into lists of numbers so Studio can look up passages with similar meaning. If you already have suitable local models, check them with `ollama list` and use their names in `.env`. [Ollama setup and API overview](https://docs.ollama.com/api/introduction)
+Install Ollama on the computer running the Studio backend and make sure Ollama is running. Two model downloads serve different purposes. `qwen3:8b` is the default local text model for drafting questions and rubrics, simplifying wording, and turning class descriptions into editable fields. `nomic-embed-text` represents passages and search queries as vectors so Studio can find text with similar meaning even when it uses different words. If you already have suitable local models, check them with `ollama list` and use their names in `.env`. [Ollama setup and API overview](https://docs.ollama.com/api/introduction)
 
 ```bash
 if [ ! -e .env ]; then
@@ -137,9 +137,11 @@ curl --fail --show-error --silent --write-out '\n' http://127.0.0.1:4300/api/mod
 ### From uploaded file to editable draft
 
 1. **Read the files.** Studio extracts text from uploads, splits it into short passages, and saves the text in PostgreSQL. **Preview extracted text** shows what Studio read.
-2. **Find relevant passages.** Studio searches the selected content files using the plan and topic. **Basic** looks for similar meaning, **Advanced** also checks keywords, and **Graph** can follow related terms and nearby passages. **Off** uses the brief and selected notes. This approach is often called retrieval-augmented generation, or **RAG**.
-3. **Request a draft.** Studio sends the model the plan, saved document-type guidance, selected excerpts, and applicable format hints. The model returns structured questions, answers, points, scoring guidance, and references to the supplied excerpts.
+2. **Find relevant passages.** In Ollama mode, Qdrant indexes passage vectors and searches within the selected content files using the plan and topic. **Basic** looks for similar meaning, **Advanced** adds BM25 keyword ranking, and **Graph** can follow shared topics and nearby passages. **Off** uses the brief and selected notes.
+3. **Request a draft.** Studio sends the model the plan, saved document-type guidance, selected excerpts, and applicable format hints. Supplying retrieved excerpts to the model is called **retrieval-augmented generation (RAG)** and gives the draft specific evidence to draw on and cite. Studio requests structured JSON for questions, answers, points, scoring guidance, and citation references.
 4. **Validate and save.** Studio checks the response, including question fields, points, and whether citations refer to supplied material. You review the result in the editor and can inspect the evidence under **Generation audit**.
+
+For an exam on map scales, Nomic and Qdrant help find relevant passages in your uploaded notes, Qwen uses them to draft the questions and rubric, and Studio checks the points and citation references before you review the draft.
 
 A past exam used as a format reference can guide structure. With Ollama and file search enabled, Studio can also extract supported facts from a past exam selected as content and check student drafts for copied tasks. A teacher-facing document type such as *Erwartungshorizont* can use the original reference tasks to produce an answer key.
 
