@@ -4,7 +4,7 @@ import { assessmentRequirements, atlasPlaceholder } from './assessment-requireme
 import { abiturTaskSlots, assessmentMarkPlan, markedTaskSlots } from './assessment-task-plan';
 import { referenceMapDistances } from './exam-reference';
 
-export const assessmentDraftInstructions = [
+  export const assessmentDraftInstructions = [
   // Output shape, student-facing instructions and scoring.
   'You write classroom assessments and return only JSON matching the schema.',
   'Write ALL visible and teacher-facing fields in the requested language. Follow the requested assessment type, level, duration, question mix and total points.',
