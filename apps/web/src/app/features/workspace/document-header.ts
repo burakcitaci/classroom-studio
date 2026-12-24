@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, output } from '@angular/core';
 import { totalPoints } from '../../../../../../libs/contracts/src';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
@@ -11,6 +11,10 @@ export const generationAuditTitle = $localize`:@@ui_59fbfec3650c:Generation audi
 
 @Component({
   selector: 'studio-document-header',
+  host: {
+    '(document:click)': 'dismissOutside($event)',
+    '(document:keydown.escape)': 'dismissMenu()',
+  },
   imports: [HlmButton, Icon, StatusBadge],
   templateUrl: './document-header.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,7 +26,7 @@ export class DocumentHeader {
   protected readonly isStimulus = (source: { role: string }) => source.role === 'stimulus';
   protected readonly auditTitle = generationAuditTitle;
   protected readonly pointsApprovalHelp = $localize`:@@examPointsApprovalHelp:Match the assigned points to the plan before approving.`;
-  protected readonly approvalHelp = $localize`:@@examApprovalHelp:Confirm the exam quality checks before approving.`;
+  protected readonly approvalHelp = $localize`:@@approvalChecksHelp:Confirm the quality checks before approving.`;
   readonly auditRequested = output();
   readonly organizeRequested = output();
   readonly duplicateRequested = output();
@@ -48,6 +52,18 @@ export class DocumentHeader {
 
   protected guardExport(event: MouseEvent) {
     if (!this.vm.draft) event.preventDefault();
+  }
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  protected dismissOutside(event: Event) {
+    const menu = this.host.nativeElement.querySelector<HTMLDetailsElement>('details[open]');
+    if (menu && !event.composedPath().includes(menu)) menu.open = false;
+  }
+
+  protected dismissMenu() {
+    const menu = this.host.nativeElement.querySelector<HTMLDetailsElement>('details[open]');
+    if (menu) this.closeMenu(menu);
   }
 
   protected closeMenu(menu: HTMLDetailsElement) {

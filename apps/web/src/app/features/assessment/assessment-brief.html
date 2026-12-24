@@ -1,11 +1,30 @@
 <div class="work-grid">
   <div class="stack plan-details">
     <section hlmCard aria-labelledby="plan-heading">
-      <div class="section-head"
-        ><div
-          ><div class="exam-step" i18n="@@examStepBlueprint">Step 1 · Exam blueprint</div><h2 id="plan-heading" i18n="@@examPrep7fa45888094f">Exam structure & curriculum goals</h2
-          ><p i18n="@@examPrepa1ac0961b15d">Set the exam context, point target and mandatory task sequence.</p></div
-        >
+      <div class="section-head">
+        <div>
+          <div class="exam-step">
+            @if (examPlan) {
+              <ng-container i18n="@@examStepBlueprint">Step 1 · Exam blueprint</ng-container>
+            } @else {
+              <ng-container i18n="@@documentPlanStep">Step 1 · Document plan</ng-container>
+            }
+          </div>
+          <h2 id="plan-heading">
+            @if (examPlan) {
+              <ng-container i18n="@@examPrep7fa45888094f">Exam structure & curriculum goals</ng-container>
+            } @else {
+              <ng-container i18n="@@documentPlanHeading">Document structure and goals</ng-container>
+            }
+          </h2>
+          <p>
+            @if (examPlan) {
+              <ng-container i18n="@@examPrepa1ac0961b15d">Set the exam context, point target and mandatory task sequence.</ng-container>
+            } @else {
+              <ng-container i18n="@@documentPlanIntro">Describe the topic, audience and tasks.</ng-container>
+            }
+          </p>
+        </div>
         <div class="button-row">
           @if (!vm.planEditing) {
             <button type="button" hlmBtn variant="outline" size="sm" (click)="vm.editPlan()" [disabled]="vm.busy"
@@ -167,7 +186,13 @@
         <label class="check-label">
           <input hlmCheckbox type="checkbox" [ngModel]="inclusions.student" (ngModelChange)="setInclusion('student', $event)"
             [disabled]="vm.busy || !!vm.active || !inclusions.teacher" />
-          <span i18n="@@examOutputStudent">Student exam sheet (clean tasks + materials)</span>
+          <span>
+            @if (examPlan) {
+              <ng-container i18n="@@examOutputStudent">Student exam sheet (clean tasks + materials)</ng-container>
+            } @else {
+              <ng-container i18n="@@studentOutput">Student copy</ng-container>
+            }
+          </span>
         </label>
         <label class="check-label">
           <input hlmCheckbox type="checkbox" [ngModel]="inclusions.teacher" (ngModelChange)="setInclusion('teacher', $event)"
@@ -259,7 +284,9 @@
     @let materialStatus = selectedMaterialStatus;
     <div class="section-head">
       <h2>
-        @if (canGenerate) {
+        @if (!examPlan) {
+          {{ ui('Generate draft') }}
+        } @else if (canGenerate) {
           <ng-container i18n="@@examDraftReady">Ready to draft exam</ng-container>
         } @else {
           <ng-container i18n="@@examDraftAction">Generate exam draft</ng-container>
@@ -270,7 +297,9 @@
         <span hlmBadge>{{ targetPoints }} {{ ui('pts') }} @if (targetAfb?.valid) { · AFB I–III }</span>
       }
     </div>
-    <p i18n="@@examDraftOutputs">Generates the selected Aufgabenblatt, Erwartungshorizont and Materialbezüge.</p>
+    @if (examPlan) {
+      <p i18n="@@examDraftOutputs">Generates the selected Aufgabenblatt, Erwartungshorizont and Materialbezüge.</p>
+    }
     @if (examPlan && (!vm.settings.brief.totalPoints || !hasIndexedMaterial)) {
       <p class="muted" i18n="@@examDraftRequirements">Set a point target and select indexed materials to generate an exam.</p>
     }

@@ -1,6 +1,6 @@
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmTextarea, HlmCheckbox } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmNativeSelect, HlmRadio, HlmTextarea, HlmCheckbox } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { Notifications } from '../../core/notifications';
 import { ui } from '../../core/i18n/ui-messages';
@@ -12,7 +12,6 @@ import {
   afbTargets,
   examQualityCheck,
   examStudentInstructions,
-  isExamPlan,
   isLegacyGradingPrompt,
   questionSchema,
   totalPoints,
@@ -41,6 +40,8 @@ type Section = Assessment['sections'][number];
     HlmButton,
     HlmField,
     HlmInput,
+    HlmNativeSelect,
+    HlmRadio,
     HlmTextarea,
     HlmBadge,
     FormsModule,
@@ -84,7 +85,18 @@ export class AssessmentEditor {
   protected readonly evidenceFor = evidenceFor;
   protected readonly copy = designCopy;
   protected readonly showRail = signal(false);
-  protected readonly deliverable = signal<'combined' | 'student' | 'key'>('combined');
+  protected readonly selectedView = signal<'combined' | 'student' | 'key'>('combined');
+
+  protected get multipleOutputs() {
+    return this.vm.settings.inclusions?.student !== false && this.vm.settings.inclusions?.teacher !== false;
+  }
+
+  protected deliverable() {
+    if (this.vm.settings.inclusions?.teacher === false) return 'student';
+    if (this.vm.settings.inclusions?.student === false) return 'key';
+    return this.selectedView();
+  }
+
   protected get questions() {
     return this.vm.draft?.sections.flatMap((section) => section.questions) ?? [];
   }
@@ -98,7 +110,7 @@ export class AssessmentEditor {
   }
 
   protected get examPlan() {
-    return isExamPlan(this.vm.settings.brief);
+    return this.vm.examPlan;
   }
 
   protected get activeTask() {
@@ -186,8 +198,9 @@ export class AssessmentEditor {
 
   protected drop(event: CdkDragDrop<Question[]>, section: Section) {
     if (event.previousIndex === event.currentIndex) return;
-    moveItemInArray(section.questions, event.previousIndex, event.currentIndex);
-    this.vm.change();
+    this.changeTasks(() => {
+      moveItemInArray(section.questions, event.previousIndex, event.currentIndex);
+    });
   }
   protected readonly previewJob = signal<Job | undefined>(undefined);
   private readonly notifications = inject(Notifications);
@@ -203,8 +216,30 @@ export class AssessmentEditor {
     return examQualityCheck(warning, this.vm.settings.brief.language);
   }
 
+  private readonly taskReference = /\b((?:Q|question|task|aufgabe|teilaufgabe|frage)\s*#?)(\d+)\b/i;
+
+  // Persist the new ordinal with the draft so reopening it resolves the same task.
+  private changeTasks(edit: () => void) {
+    const draft = this.vm.draft;
+    if (!draft) return;
+    const before = this.questions;
+    edit();
+    const after = this.questions;
+    draft.warnings = draft.warnings.map((warning) =>
+      warning.replace(this.taskReference, (match: string, prefix: string, number: string) => {
+        const task = before[Number(number) - 1];
+        if (!task) return match;
+        const index = after.findIndex((item) => item.id === task.id);
+        if (index < 0) return prefix + '—';
+        const reference = prefix + (index + 1);
+        return warning.length - match.length + reference.length <= 500 ? reference : prefix + '—';
+      }),
+    );
+    this.vm.change();
+  }
+
   protected warningTask(warning: string) {
-    const number = Number(warning.match(/\b(?:Q|question|task|aufgabe|teilaufgabe|frage)\s*#?(\d+)\b/i)?.[1]);
+    const number = Number(warning.match(this.taskReference)?.[2]);
     return this.questions[number - 1];
   }
 
@@ -242,7 +277,7 @@ export class AssessmentEditor {
 
   protected focusIssue(issue: ReadinessIssue) {
     if (!('questionId' in issue)) return;
-    if (this.deliverable() === 'student') this.deliverable.set('combined');
+    if (this.deliverable() === 'student') this.selectedView.set('combined');
     requestAnimationFrame(() => document.getElementById((issue.code === 'rubricPointsMismatch' ? 'missingScoring' : issue.code) + '-' + issue.questionId)?.focus());
   }
 
@@ -277,36 +312,40 @@ export class AssessmentEditor {
   protected addQuestion(section: Section) {
     if (section.questions.length >= 30 || (this.vm.draft?.sections.flatMap((row) => row.questions).length ?? 0) >= 40)
       return;
-    section.questions.push({
-      id: crypto.randomUUID(),
-      prompt: $localize`:@@ui_10c979393197:New question`,
-      points: 1,
-      lines: 3,
-      answer: '',
-      rubric: '',
-      citations: [],
+    this.changeTasks(() => {
+      section.questions.push({
+        id: crypto.randomUUID(),
+        prompt: $localize`:@@ui_10c979393197:New question`,
+        points: 1,
+        lines: 3,
+        answer: '',
+        rubric: '',
+        citations: [],
+      });
     });
-    this.vm.change();
   }
 
   protected move(section: Section, index: number, offset: number) {
     const next = index + offset;
     if (next < 0 || next >= section.questions.length) return;
-    [section.questions[index], section.questions[next]] = [section.questions[next], section.questions[index]];
-    this.vm.change();
+    this.changeTasks(() => {
+      [section.questions[index], section.questions[next]] = [section.questions[next], section.questions[index]];
+    });
   }
 
   protected moveTo(section: Section, question: Question, id: string) {
     const destination = this.vm.draft?.sections.find((item) => item.id === id);
     if (!destination || destination === section || destination.questions.length >= 30) return;
-    section.questions = section.questions.filter((item) => item.id !== question.id);
-    destination.questions.push(question);
-    this.vm.change();
+    this.changeTasks(() => {
+      section.questions = section.questions.filter((item) => item.id !== question.id);
+      destination.questions.push(question);
+    });
   }
 
   protected removeQuestion(section: Section, index: number) {
-    section.questions.splice(index, 1);
-    this.vm.change();
+    this.changeTasks(() => {
+      section.questions.splice(index, 1);
+    });
   }
   protected removeSection(index: number) {
     if (this.vm.draft && this.vm.draft.sections.length > 1 && !this.vm.draft.sections[index].questions.length) {

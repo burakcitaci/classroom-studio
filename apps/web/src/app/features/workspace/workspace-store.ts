@@ -8,6 +8,7 @@ import { Injectable, inject, signal, type OnDestroy } from '@angular/core';
 import {
   initialSettings,
   isActive,
+  isExamPlan,
   briefSchema,
   kinds,
   readinessIssues,
@@ -44,8 +45,13 @@ export class WorkspaceStore implements OnDestroy {
   get typeTitle() {
     return this.settings.brief.documentType?.title ?? ui(this.settings.brief.kind);
   }
+
+  get examPlan() {
+    return isExamPlan(this.settings.brief);
+  }
+
   get previewTitle() {
-    return this.settings.brief.documentType?.audience === 'teacher'
+    return this.previewCopy === 'teacher'
       ? $localize`:@@teacherPreviewTitle:Preview the teacher copy`
       : $localize`:@@studentPreviewTitle:Preview the student copy`;
   }
@@ -171,10 +177,17 @@ export class WorkspaceStore implements OnDestroy {
     return current?.scope === this.examReviewScope ? current : undefined;
   }
 
+  get checksAcknowledged() {
+    return this.currentExamReview?.accepted ?? false;
+  }
+
+  get undismissedChecks() {
+    const dismissed = this.currentExamReview?.dismissed;
+    return (this.draft?.warnings ?? []).filter((warning) => !dismissed?.has(warning)).length;
+  }
+
   get openExamChecks() {
-    const review = this.currentExamReview;
-    if (review?.accepted) return 0;
-    return (this.draft?.warnings ?? []).filter((warning) => !review?.dismissed.has(warning)).length;
+    return this.checksAcknowledged ? 0 : this.undismissedChecks;
   }
 
   isExamCheckDismissed(warning: string) {
@@ -230,7 +243,14 @@ export class WorkspaceStore implements OnDestroy {
   showExports = false;
   exportVersion?: Revision;
   get exportCopies(): Copy[] {
-    const settings = this.exportVersion?.settings ?? this.settings;
+    return this.copiesFor(this.exportVersion?.settings ?? this.settings);
+  }
+
+  private get previewCopy() {
+    return this.copiesFor(this.settings)[0];
+  }
+
+  private copiesFor(settings: Settings) {
     const copies: Copy[] = settings.brief.documentType?.audience === 'teacher' ? ['teacher', 'student'] : ['student', 'teacher'];
     return copies.filter((copy) => settings.inclusions?.[copy] !== false);
   }
@@ -1329,7 +1349,7 @@ export class WorkspaceStore implements OnDestroy {
     const id = this.doc?.id;
     const navigation = this.navigation;
     if (!id || !(await this.flush()) || navigation !== this.navigation) return;
-    const copy = this.settings.inclusions?.student === false || (this.settings.inclusions?.teacher !== false && this.settings.brief.documentType?.audience === 'teacher') ? 'teacher' : 'student';
+    const copy = this.previewCopy;
     try {
       const html = await this.api.printHtml('/documents/' + id + '/export?copy=' + copy + '&format=print');
       if (navigation === this.navigation) return html;

@@ -21,7 +21,7 @@
         [attr.aria-label]="auditTitle" [title]="auditTitle" aria-haspopup="dialog" (click)="auditRequested.emit()">
         <studio-icon name="audit" />
       </button>
-      <details #documentMenu class="overflow-menu">
+      <details #documentMenu name="document-header-menu" class="overflow-menu">
         <summary data-slot="button" data-variant="outline" data-size="icon" class="document-action"
           aria-label="Document actions" i18n-aria-label="@@examDocumentMenu"
           title="Document actions" i18n-title="@@examDocumentMenu">
@@ -54,7 +54,7 @@
           >
         </div>
       </details>
-        <details #exportMenu class="overflow-menu exam-export-menu">
+        <details #exportMenu name="document-header-menu" class="overflow-menu exam-export-menu">
           <summary data-slot="button" data-variant="outline" data-size="icon" class="document-action"
             [attr.aria-label]="ui('Export')" [title]="ui('Export')"
             [attr.aria-disabled]="!vm.draft ? 'true' : null"
@@ -85,8 +85,10 @@
         <studio-icon name="check" />
         @if (doc.ready) {
           <ng-container i18n="@@examApproved">Approved</ng-container>
-        } @else {
+        } @else if (vm.examPlan) {
           <ng-container i18n="@@examApprove">Approve exam</ng-container>
+        } @else {
+          <ng-container i18n="@@approveDocument">Approve document</ng-container>
         }
       </button>
     </div>

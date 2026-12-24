@@ -152,7 +152,8 @@ test('readiness links to the missing field and undo restore recovers unsnapshott
   ).json();
   await page.request.post(path + '/versions', { data: { edit: saved.edit, kind: 'Teacher' } });
   await page.goto('/?document=' + doc.id + '&view=editor&lang=en');
-  await page.getByRole('button', { name: 'Approve exam' }).click();
+  await expect(page.getByRole('heading', { name: 'Document editor' })).toBeVisible();
+  await page.getByRole('button', { name: 'Approve document' }).click();
   await page.getByRole('button', { name: 'Question 1 needs an answer.' }).click();
   await expect(page.getByLabel('Expected answers (Erwartungshorizont)', { exact: true })).toBeFocused();
   await page.getByLabel('General student instructions (Bearbeitungshinweise)').fill('Later edits');

@@ -9,7 +9,7 @@ import { StudioApi } from '../../core/studio-api';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
-import { abiturTaskExample, defaultInclusions, isExamPlan, isLegacyGradingPrompt, afbTargets, modes, topicTextLimit, type RagMode } from '../../../../../../libs/contracts/src';
+import { abiturTaskExample, defaultInclusions, isLegacyGradingPrompt, afbTargets, modes, topicTextLimit, type RagMode } from '../../../../../../libs/contracts/src';
 import { SourceMaterials } from '../sources/source-materials';
 
 @Component({
@@ -68,7 +68,7 @@ export class AssessmentBrief {
   }
 
   protected get examPlan() {
-    return isExamPlan(this.vm.settings.brief);
+    return this.vm.examPlan;
   }
 
   protected readonly operators = [

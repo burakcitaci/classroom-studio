@@ -136,6 +136,11 @@ test('a stale preview cannot be saved and a failed preview load can be retried',
 
 test('German simpler wording labels and saved document title are localized', async ({ page }) => {
   await worksheet(page, 'de');
+  await expect(page.getByRole('heading', { name: 'Dokumenteditor' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Dokument freigeben' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
+  await expect(page.locator('#plan-heading')).toHaveText('Dokumentstruktur und Ziele');
+  await page.getByRole('tab', { name: 'Bearbeiten', exact: true }).click();
   await page.setViewportSize({ width: 768, height: 1024 });
   await page.getByRole('button', { name: 'Einfacher formulieren', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Einfacher formulieren', exact: true });

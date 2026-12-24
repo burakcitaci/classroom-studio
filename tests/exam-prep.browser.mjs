@@ -38,6 +38,11 @@ test('task-scoped suggestions preview and apply only the requested fields', asyn
   const { url, question, working } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
   await page.getByRole('button', { name: 'Fix with AI' }).click();
   await page.getByRole('button', { name: 'Preview rubric fix' }).click();
+  await expect(page.locator('.note-form')).toContainText(question.answer);
+  await page.getByRole('radio', { name: 'Schülerblatt (Exam)' }).check();
+  await expect(page.locator('.note-form')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Preview rubric fix' })).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Combined Prep' }).check();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect(page.getByLabel('Expected answer criterion')).not.toHaveValue('');
   await expect.poll(async () => {
@@ -264,7 +269,7 @@ test('document header stays mounted without a document refetch across keyboard a
   const header = page.locator('.document-header');
   const navigation = page.getByRole('navigation', { name: 'Dokumentbereiche', exact: true });
   const actions = header.locator('.document-header-actions > .document-action, .document-header-actions > details > summary');
-  const approve = header.getByRole('button', { name: 'Prüfung freigeben', exact: true });
+  const approve = header.getByRole('button', { name: 'Dokument freigeben', exact: true });
   await expect(header.locator('.metadata')).toContainText('Eigener Typ · Deutsch · Geographie · Abitur (Q-Phase) · 80 Punkte');
   await expect(approve).toBeDisabled();
   await expect(actions).toHaveCount(4);
@@ -360,4 +365,91 @@ test('a point shortfall is visible before approval and clears when the points ma
   await taskPoints.fill('44');
   await expect(checks).toHaveCount(0);
   await expect(approval).toBeEnabled();
+});
+
+test('review actions follow the original task after a move and reload', async ({ page }) => {
+  const { url, question } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
+  await page.getByRole('button', { name: 'Move question down' }).first().click();
+  const locate = page.getByRole('button', { name: 'Locate in Task 2' });
+  await locate.click();
+  await expect(page.locator('#task-' + question.id)).toBeFocused();
+  await expect.poll(async () => (await (await page.request.get(url)).json()).draft.warnings[0]).toMatch(/^Task 2:/);
+  await page.reload();
+  await expect(locate).toBeVisible();
+  const request = page.waitForRequest((req) => req.method() === 'POST' && req.url().endsWith(url + '/jobs'));
+  await page.getByRole('button', { name: 'Fix with AI' }).click();
+  expect((await request).postDataJSON().settings.questionId).toBe(question.id);
+});
+
+test('removing a flagged task never redirects its actions to the next task', async ({ page }) => {
+  await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
+  const checks = page.locator('#draft-review-notes');
+  await expect(checks.getByRole('button', { name: 'Fix with AI' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove question' }).first().click();
+  await expect(page.locator('.question')).toHaveCount(1);
+  await expect(checks.getByRole('button', { name: /Locate in Task|Fix with AI/ })).toHaveCount(0);
+  await expect(checks.getByRole('button', { name: 'Dismiss' })).toBeVisible();
+});
+
+test('each single output has matching fields and print preview', async ({ page }) => {
+  const { url } = await seed(page);
+  for (const copy of ['teacher', 'student']) {
+    const doc = await (await page.request.get(url)).json();
+    const teacher = copy === 'teacher';
+    doc.settings.inclusions = { student: !teacher, teacher, alternatives: teacher, citations: false };
+    const saved = await page.request.patch(url, { data: { edit: doc.edit, draft: doc.draft, settings: doc.settings } });
+    expect(saved.ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator('.question')).toHaveCount(2);
+    await expect(page.locator('.exam-segments')).toHaveCount(0);
+    await expect(page.locator('.teacher-fields')).toHaveCount(teacher ? 2 : 0);
+    const preview = page.waitForRequest((req) => req.url().includes('/export?'));
+    await page.getByRole('button', { name: 'Preview print layout' }).click();
+    expect(new URL((await preview).url()).searchParams.get('copy')).toBe(copy);
+    await expect(page.getByRole('dialog', { name: 'Preview the ' + copy + ' copy' })).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('dismissing the final check clears the acknowledgement control on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await seed(page, { warnings: ['Task 1: Check scale.', 'Task 2: Check scoring.'] });
+  const checks = page.locator('#draft-review-notes');
+  const dismiss = checks.getByRole('button', { name: 'Dismiss', exact: true }).first();
+  const approval = page.locator('.ready-action');
+  await expect(dismiss).toBeVisible();
+  expect((await dismiss.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  await dismiss.click();
+  await checks.getByRole('checkbox').check();
+  await expect(approval).toBeEnabled();
+  await checks.getByRole('checkbox').uncheck();
+  await expect(approval).toBeDisabled();
+  await dismiss.click();
+  await expect(checks.getByRole('checkbox')).toHaveCount(0);
+  await expect(approval).toBeEnabled();
+});
+
+test('header menus close on switching, escape and outside click', async ({ page }) => {
+  await seed(page);
+  const actions = page.locator('.document-header summary').first();
+  await expect(page.locator('.exam-segments input[data-slot=radio]')).toHaveCount(3);
+  await expect(page.locator('.editor-document-fields select[data-slot=native-select]')).toBeVisible();
+  const combined = page.getByRole('radio', { name: 'Combined Prep' });
+  await combined.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('.teacher-fields')).toHaveCount(0);
+  await page.keyboard.press('ArrowLeft');
+  await expect(combined).toBeChecked();
+  const exportTrigger = page.locator('.exam-export-menu summary');
+  await actions.click();
+  await exportTrigger.click();
+  await expect(page.locator('.document-header details[open]')).toHaveCount(1);
+  await expect(page.locator('.exam-export-menu[open]')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await expect(exportTrigger).toBeFocused();
+  await expect(page.locator('.document-header details[open]')).toHaveCount(0);
+  await actions.click();
+  await page.locator('.document-header h1').click();
+  await expect(page.locator('.document-header details[open]')).toHaveCount(0);
 });
