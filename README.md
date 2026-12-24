@@ -9,6 +9,7 @@ You can try the workflow in **Demo mode** with the built-in sample exam. Switch 
 - [Run Studio with Ollama](#run-studio-with-ollama)
 - [AI technologies at a glance](#ai-technologies-at-a-glance)
   - [Full Ollama request example](#full-ollama-request-example)
+  - [Full Ollama response and Editor walkthrough](#full-ollama-response-and-editor-walkthrough)
 - [How the model and API work](#how-the-model-and-api-work)
 - [Optional draft review](#optional-draft-review)
 - [Optional Telemetry Hub integration](#connect-telemetry-hub)
@@ -408,6 +409,115 @@ Content-Type: application/json
 ```
 
 </details>
+
+### Full Ollama response and Editor walkthrough
+
+This is the complete JSON response from one local Ollama run using the [map-scale request above](#full-ollama-request-example) and `qwen3:8b`. The model returned a 10-point exam called **Map Scales and Distance**. The first panel preserves the response as received, including the escaped JSON string in `message.content`. The second shows that string decoded for reading.
+
+<details>
+<summary>Full response body from POST /api/chat</summary>
+
+```json
+{
+  "model": "qwen3:8b",
+  "created_at": "2026-12-24T12:04:57.3728318Z",
+  "message": {
+    "role": "assistant",
+    "content": "{\n  \"title\": \"Map Scales and Distance\",\n  \"instructions\": \"Answer the following questions about map scales and distances. Show your work and include units in your answers.\",\n  \"sections\": [\n    {\n      \"title\": \"Explanation of Map Scale\",\n      \"instructions\": \"Explain what a map scale of 1:50,000 means. Use the information from the excerpt to support your explanation.\",\n      \"questions\": [\n        {\n          \"prompt\": \"Explain what a map scale of 1:50,000 means. Use the information from the excerpt to support your explanation.\",\n          \"points\": 5,\n          \"lines\": 0,\n          \"answer\": \"A map scale of 1:50,000 means that one centimetre on the map represents 50,000 centimetres on the ground. This is supported by the excerpt which states, 'A map scale of 1:50,000 means that one centimetre on the map represents 50,000 centimetres on the ground.'\",\n          \"rubric\": \"rubricRows\",\n          \"citations\": [2],\n          \"rubricRows\": [\n            {\n              \"points\": 5,\n              \"text\": \"Correctly explains the meaning of a 1:50,000 scale and correctly references the excerpt.\"\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"title\": \"Calculation of Real Distance\",\n      \"instructions\": \"Calculate the real distance between two points on a map with a scale of 1:50,000. The distance on the map is 8.5 centimetres. Show your work and include units in your answer.\",\n      \"questions\": [\n        {\n          \"prompt\": \"Calculate the real distance between two points on a map with a scale of 1:50,000. The distance on the map is 8.5 centimetres. Show your work and include units in your answer.\",\n          \"points\": 5,\n          \"lines\": 0,\n          \"answer\": \"To calculate the real distance, multiply the map distance by the scale denominator. The map distance is 8.5 centimetres, and the scale is 1:50,000. Therefore, the real distance is 8.5 cm × 50,000 = 425,000 cm. Convert centimetres to kilometres by dividing by 100,000: 425,000 cm ÷ 100,000 = 4.25 km.\",\n          \"rubric\": \"rubricRows\",\n          \"citations\": [1],\n          \"rubricRows\": [\n            {\n              \"points\": 5,\n              \"text\": \"Correctly calculates the real distance using the scale and includes units in the answer.\"\n            }\n          ]\n        }\n      ]\n    }\n  ],\n  \"teacherNotes\": \"The assessment includes an explanation task and a calculation task, both of which are aligned with the learning objectives of understanding map scales and calculating real distances. The tasks are designed to test both recall and application of the concepts. The rubrics provide clear criteria for scoring, and the citations ensure that the answers are supported by the provided excerpts.\",\n  \"warnings\": [\n    \"The provided excerpts are limited to the concepts of map scales and distance. Ensure that the tasks are aligned with the provided evidence and do not include information not supported by the excerpts.\"\n  ]\n}"
+  },
+  "done": true,
+  "done_reason": "stop",
+  "total_duration": 84404573700,
+  "load_duration": 48376545400,
+  "prompt_eval_count": 1094,
+  "prompt_eval_cached_count": 0,
+  "prompt_eval_duration": 2026312000,
+  "eval_count": 753,
+  "eval_duration": 33936116000
+}
+```
+
+</details>
+
+<details>
+<summary>Decoded exam, answers, rubric rows, citations, and warning</summary>
+
+```json
+{
+  "title": "Map Scales and Distance",
+  "instructions": "Answer the following questions about map scales and distances. Show your work and include units in your answers.",
+  "sections": [
+    {
+      "title": "Explanation of Map Scale",
+      "instructions": "Explain what a map scale of 1:50,000 means. Use the information from the excerpt to support your explanation.",
+      "questions": [
+        {
+          "prompt": "Explain what a map scale of 1:50,000 means. Use the information from the excerpt to support your explanation.",
+          "points": 5,
+          "lines": 0,
+          "answer": "A map scale of 1:50,000 means that one centimetre on the map represents 50,000 centimetres on the ground. This is supported by the excerpt which states, 'A map scale of 1:50,000 means that one centimetre on the map represents 50,000 centimetres on the ground.'",
+          "rubric": "rubricRows",
+          "citations": [
+            2
+          ],
+          "rubricRows": [
+            {
+              "points": 5,
+              "text": "Correctly explains the meaning of a 1:50,000 scale and correctly references the excerpt."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Calculation of Real Distance",
+      "instructions": "Calculate the real distance between two points on a map with a scale of 1:50,000. The distance on the map is 8.5 centimetres. Show your work and include units in your answer.",
+      "questions": [
+        {
+          "prompt": "Calculate the real distance between two points on a map with a scale of 1:50,000. The distance on the map is 8.5 centimetres. Show your work and include units in your answer.",
+          "points": 5,
+          "lines": 0,
+          "answer": "To calculate the real distance, multiply the map distance by the scale denominator. The map distance is 8.5 centimetres, and the scale is 1:50,000. Therefore, the real distance is 8.5 cm × 50,000 = 425,000 cm. Convert centimetres to kilometres by dividing by 100,000: 425,000 cm ÷ 100,000 = 4.25 km.",
+          "rubric": "rubricRows",
+          "citations": [
+            1
+          ],
+          "rubricRows": [
+            {
+              "points": 5,
+              "text": "Correctly calculates the real distance using the scale and includes units in the answer."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "teacherNotes": "The assessment includes an explanation task and a calculation task, both of which are aligned with the learning objectives of understanding map scales and calculating real distances. The tasks are designed to test both recall and application of the concepts. The rubrics provide clear criteria for scoring, and the citations ensure that the answers are supported by the provided excerpts.",
+  "warnings": [
+    "The provided excerpts are limited to the concepts of map scales and distance. Ensure that the tasks are aligned with the provided evidence and do not include information not supported by the excerpts."
+  ]
+}
+```
+
+</details>
+
+#### How Studio validates this response
+
+1. **Read the reply.** The [Ollama client](apps/api/src/providers/ollama-client.ts#L100) checks the response envelope, rejects output cut short by the token limit, and parses `message.content` as JSON. It records 1,094 input tokens and 753 output tokens for this run.
+2. **Check the draft.** The [generator](apps/api/src/providers/ollama-generator.ts#L150) checks the [assessment schema](apps/api/src/generation/assessment/assessment-output-schema.ts#L9) and the [scoring rules](apps/api/src/generation/assessment/assessment-validation.ts#L61). Both questions have an answer and scoring guidance, each rubric awards its question’s 5 points, and 5 + 5 matches the teacher’s 10-point plan. These checks passed on the first attempt. If they fail, Studio sends the model feedback and tries once more.
+3. **Resolve the evidence.** The [validator](apps/api/src/generation/assessment/assessment-validation.ts#L179) rejects duplicate prompts and out-of-range references, assigns section and question IDs, and maps citation 2 to the scale definition and citation 1 to the calculation method. It saves the excerpts alongside the draft. The model cited each question as a whole and left the individual criterion sources blank.
+4. **Save the draft.** This plan has [optional review](#optional-draft-review) turned off, so Studio saves the validated draft as a [generated version](apps/api/src/generation/postgres-generation-jobs.ts#L153). If you edited the document while generation was running, Studio keeps your edits and makes the generated version available in **History**.
+
+#### What the teacher sees in the Editor
+
+Open **Combined Prep** to edit the questions and marking key together. **Schülerblatt (Exam)** shows the student tasks, while **Erwartungshorizont (Key)** shows the answers and scoring criteria. The table summarizes the [editable fields](apps/web/src/app/features/assessment/assessment-editor.html#L312) from this run.
+
+| Student task (`prompt`) | Expected answer (`answer`) | Scoring criterion (`rubricRows`) |
+| --- | --- | --- |
+| **Q1 · 5 points** — Explain what a scale of 1:50,000 means using the excerpt. | 1 cm on the map represents 50,000 cm on the ground. | **5 points** for explaining the scale correctly and referring to the excerpt. |
+| **Q2 · 5 points** — Calculate the real distance for 8.5 cm at 1:50,000 and show the units. | 8.5 cm × 50,000 = 425,000 cm = **4.25 km**. | **5 points** for calculating the distance correctly and including units. |
+
+**What still needs a teacher’s eye?** The model repeated each task in the section instructions, requested zero answer lines, and put the literal text `rubricRows` in both scoring summaries. Studio accepts those values and displays the [scoring summary and criteria separately](apps/web/src/app/features/assessment/assessment-editor.html#L362). Before sharing, remove the repeated instructions, set the answer space, and replace the placeholder summaries. For Q2, you could split the single 5-point criterion into 2 points for setting up the multiplication, 2 for converting to kilometres, and 1 for the correct unit.
 
 ## How the model and API work
 
