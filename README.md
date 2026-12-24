@@ -7,6 +7,7 @@ You can try the workflow in **Demo mode** with the built-in sample exam. Switch 
 - [Get started](#get-started)
 - [Create a worksheet](#create-a-worksheet)
 - [Run Studio with Ollama](#run-studio-with-ollama)
+- [AI technologies at a glance](#ai-technologies-at-a-glance)
 - [How the model and API work](#how-the-model-and-api-work)
 - [Optional draft review](#optional-draft-review)
 - [Optional Telemetry Hub integration](#connect-telemetry-hub)
@@ -101,6 +102,44 @@ Stop the running Studio process and start it again with `yarn start` so it reads
 | A file fails to index | Check that Qdrant is running and that `OLLAMA_EMBED_MODEL` names a downloaded embedding model. Back in Studio, choose **Retry indexing** for the file. |
 | Work stalls after PostgreSQL disconnects | Reconnect PostgreSQL. Studio retries background processing up to five times after a failure. If retries run out, start another job in the affected workflow or restart Studio. For an interrupted model run, start a new generation attempt. |
 | The extracted text is empty | Open the source preview. For scanned PDFs, upload a copy with selectable text after OCR. |
+
+## AI technologies at a glance
+
+| Technology | What it does, how it works, and why Studio uses it |
+| --- | --- |
+| **Ollama** | Ollama is the local model server that runs text and embedding models through an API so Studio can draft assessments and search teaching materials on your computer. |
+| **Qwen3 8B** | Studio’s default language model, `qwen3:8b`, takes instructions and relevant context to draft questions and rubrics, simplify wording, and turn class descriptions into editable fields. |
+| **Nomic Embed Text** | The `nomic-embed-text` embedding model converts passages and search queries into numeric vectors so Studio can find similar meanings even when the words differ. |
+| **Qdrant** | This vector database indexes passage embeddings and compares them with the query vector so Studio can quickly find relevant excerpts in the selected files. |
+| **Retrieval-augmented generation (RAG)** | Studio gives the drafting model retrieved excerpts so it can base the assessment on your materials, using semantic search in **Basic**, BM25 keyword ranking alongside semantic search in **Advanced**, and related topics and nearby passages in **Graph**. |
+| **Structured prompts and validation** | Studio prompts the model to return schema-constrained JSON and checks fields, point totals, and citation references so the result can become an editable draft with verifiable source links. |
+| **Optional local source review** | A second, distinct Ollama text model compares the draft with the retrieved excerpts to flag claims the sources do not support. |
+| **Optional Google Gemini review** | With your confirmation, Gemini reviews the plan and draft in the cloud for alignment, clarity, and scoring so the local drafting model can use its feedback for one revision. |
+| **Demo mode** | Built-in templates and word matching let you try drafting and source search without installing AI models. |
+
+### From teaching materials to an exam draft
+
+This example uses Ollama with file search enabled and the default models.
+
+```mermaid
+flowchart TD
+    Files["Studio splits uploaded materials into passages"] --> Embed["Nomic Embed Text turns passages and the search query into vectors"]
+    Plan["Your exam plan and topic"] --> Embed
+    Embed --> Search["Qdrant finds relevant passages in the selected files"]
+    Search --> RAG["RAG combines the excerpts with your exam plan"]
+    RAG --> Draft["Qwen3 8B drafts questions, answers and rubrics as structured JSON"]
+    Draft --> Check["Studio checks the structure, points and citations"]
+    Check -->|Skip review| Editor["Editable exam draft in the Editor"]
+    Check -->|Optional review| Local["A second local model checks the draft against the excerpts"]
+    Local -->|Local only| Findings{"Any findings?"}
+    Local -->|With your confirmation| Gemini["Gemini checks alignment, clarity and scoring"]
+    Gemini --> Findings
+    Findings -->|No| Editor
+    Findings -->|Yes| Revise["Qwen revises once and Studio validates the revision"]
+    Revise --> Editor
+```
+
+If the revision fails validation, Studio keeps the original validated draft.
 
 ## How the model and API work
 
