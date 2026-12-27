@@ -1,0 +1,6 @@
+[plugins."nx@nx-plugins"]
+enabled = true
+
+[mcp_servers.nx-mcp]
+command = "npx"
+args = [ "nx", "mcp" ]
