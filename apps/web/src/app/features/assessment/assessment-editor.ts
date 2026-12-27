@@ -1,3 +1,4 @@
+import { applyQuestionPreview } from './assessment-edits';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput, HlmNativeSelect, HlmRadio, HlmTextarea, HlmCheckbox } from '../../shared/helm/hlm-field';
@@ -13,7 +14,9 @@ import {
   examQualityCheck,
   examStudentInstructions,
   isLegacyGradingPrompt,
-  questionSchema,
+  assessmentLimits,
+  renumberTaskWarning,
+  warningTaskNumber,
   totalPoints,
   type Assessment,
   type Evidence,
@@ -216,31 +219,20 @@ export class AssessmentEditor {
     return examQualityCheck(warning, this.vm.settings.brief.language);
   }
 
-  private readonly taskReference = /\b((?:Q|question|task|aufgabe|teilaufgabe|frage)\s*#?)(\d+)\b/i;
-
   // Persist the new ordinal with the draft so reopening it resolves the same task.
   private changeTasks(edit: () => void) {
     const draft = this.vm.draft;
     if (!draft) return;
-    const before = this.questions;
+    const before = this.questions.map((task) => task.id);
     edit();
-    const after = this.questions;
-    draft.warnings = draft.warnings.map((warning) =>
-      warning.replace(this.taskReference, (match: string, prefix: string, number: string) => {
-        const task = before[Number(number) - 1];
-        if (!task) return match;
-        const index = after.findIndex((item) => item.id === task.id);
-        if (index < 0) return prefix + '—';
-        const reference = prefix + (index + 1);
-        return warning.length - match.length + reference.length <= 500 ? reference : prefix + '—';
-      }),
-    );
+    const after = this.questions.map((task) => task.id);
+    draft.warnings = draft.warnings.map((warning) => renumberTaskWarning(warning, before, after));
     this.vm.change();
   }
 
   protected warningTask(warning: string) {
-    const number = Number(warning.match(this.taskReference)?.[2]);
-    return this.questions[number - 1];
+    const number = warningTaskNumber(warning);
+    return number ? this.questions[number - 1] : undefined;
   }
 
   protected locateWarning(warning: string) {
@@ -299,7 +291,7 @@ export class AssessmentEditor {
   }
 
   protected addSection() {
-    if (!this.vm.draft || this.vm.draft.sections.length >= 8) return;
+    if (!this.vm.draft || this.vm.draft.sections.length >= assessmentLimits.sections) return;
     this.vm.draft.sections.push({
       id: crypto.randomUUID(),
       title: $localize`:@@ui_4b82f2bc32ff:Section ` + (this.vm.draft.sections.length + 1),
@@ -310,7 +302,7 @@ export class AssessmentEditor {
   }
 
   protected addQuestion(section: Section) {
-    if (section.questions.length >= 30 || (this.vm.draft?.sections.flatMap((row) => row.questions).length ?? 0) >= 40)
+    if (section.questions.length >= assessmentLimits.questionsPerSection || this.questions.length >= assessmentLimits.questions)
       return;
     this.changeTasks(() => {
       section.questions.push({
@@ -335,7 +327,7 @@ export class AssessmentEditor {
 
   protected moveTo(section: Section, question: Question, id: string) {
     const destination = this.vm.draft?.sections.find((item) => item.id === id);
-    if (!destination || destination === section || destination.questions.length >= 30) return;
+    if (!destination || destination === section || destination.questions.length >= assessmentLimits.questionsPerSection) return;
     this.changeTasks(() => {
       section.questions = section.questions.filter((item) => item.id !== question.id);
       destination.questions.push(question);
@@ -347,6 +339,7 @@ export class AssessmentEditor {
       section.questions.splice(index, 1);
     });
   }
+
   protected removeSection(index: number) {
     if (this.vm.draft && this.vm.draft.sections.length > 1 && !this.vm.draft.sections[index].questions.length) {
       this.vm.draft.sections.splice(index, 1);
@@ -375,7 +368,7 @@ export class AssessmentEditor {
   protected rubricTags: NonNullable<RubricRow['tag']>[] = ['I', 'II', 'III', 'alternative', 'misconception'];
   protected addRubricRow(question: Question) {
     question.rubricRows ??= [];
-    if (question.rubricRows.length >= 12) return;
+    if (question.rubricRows.length >= assessmentLimits.rubricRows) return;
     question.rubricRows.push({ points: 0, text: '' });
     this.vm.change();
   }
@@ -395,41 +388,22 @@ export class AssessmentEditor {
   }
 
   protected async replaceQuestion(job: Job) {
-    if (this.vm.busy) return;
-    const section = this.vm.draft?.sections.find((row) => row.questions.some((q) => q.id === job.settings.questionId));
-    if (!section || !job.preview || !this.vm.draft) return;
-    const current = section.questions.findIndex((question) => question.id === job.settings.questionId);
-    const previous = section.questions[current];
-    if (job.settings.taskEdit) {
-      const currentTask = questionSchema.safeParse(previous);
-      if (!currentTask.success || !job.taskBase || JSON.stringify(questionSchema.parse(job.taskBase)) !== JSON.stringify(currentTask.data)) {
-        this.notifications.error($localize`:@@examTaskPreviewStale:This task changed. Run the task edit again before applying it.`);
-        return;
-      }
-    }
-    let updated = structuredClone(job.preview);
-    if (job.settings.taskEdit === 'wording') {
-      updated = { ...previous, prompt: updated.prompt };
-    }
-    if (job.settings.taskEdit === 'rubric') {
-      updated = {
-        ...previous,
-        rubric: updated.rubric,
-        rubricRows: updated.rubricRows,
-        citations: [...new Set([...previous.citations, ...updated.citations])].slice(0, 12),
-      };
-    }
-    const linked = new Set([...updated.citations, ...(updated.rubricRows ?? []).flatMap((row) => row.citation ? [row.citation] : [])]);
-    const available = new Set([...this.vm.draft.evidence.map((item) => item.id), ...job.evidence.map((item) => item.id)]);
-    const ids = new Set(this.vm.draft.evidence.map((item) => item.id));
-    const additions = job.evidence.filter((item) => linked.has(item.id) && !ids.has(item.id));
-    if ([...linked].some((id) => !available.has(id)) || ids.size + additions.length > 40) {
-      this.notifications.error($localize`:@@examTaskEvidenceLimit:This task edit could not add its source passages. Remove unused evidence or retry with fewer sources.`);
+    if (this.vm.busy || !this.vm.draft) return;
+    const outcome = applyQuestionPreview(this.vm.draft, job);
+    if (outcome === 'stale') {
+      this.notifications.error(
+        $localize`:@@examTaskPreviewStale:This task changed. Run the task edit again before applying it.`,
+      );
       return;
     }
-    section.questions[current] = updated;
-    this.vm.draft.evidence.push(...additions);
-    this.vm.draft.warnings = [...new Set([...this.vm.draft.warnings, ...job.warnings])].slice(0, 24);
+    if (outcome === 'evidence') {
+      this.notifications.error(
+        $localize`:@@examTaskEvidenceLimit:This task edit could not add its source passages. Remove unused evidence or retry with fewer sources.`,
+      );
+      return;
+    }
+    if (outcome === 'missing') return;
+    this.vm.draft = outcome;
     this.previewJob.set(undefined);
     this.vm.change();
     await this.vm.saveVersion('Teacher');

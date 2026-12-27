@@ -5,7 +5,7 @@ import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { GenerationControls } from '../workspace/generation-controls';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { StudioApi } from '../../core/studio-api';
+import { GenerationApi } from '../generation/generation-api';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
@@ -34,7 +34,7 @@ import { SourceMaterials } from '../sources/source-materials';
 })
 export class AssessmentBrief {
   protected readonly ui = ui;
-  private readonly api = inject(StudioApi);
+  private readonly api = inject(GenerationApi);
   protected readonly draftInstructions = signal('');
   protected readonly instructionsLoading = signal(false);
   protected readonly instructionsError = signal(false);
@@ -45,7 +45,7 @@ export class AssessmentBrief {
     this.instructionsLoading.set(true);
     this.instructionsError.set(false);
     try {
-      const result = await this.api.request<{ instructions: string }>('/documents/' + id + '/jobs/draft-instructions');
+      const result = await this.api.instructions(id);
       this.draftInstructions.set(result.instructions);
     } catch {
       this.instructionsError.set(true);

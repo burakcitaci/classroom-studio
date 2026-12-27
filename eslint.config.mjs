@@ -15,18 +15,16 @@ export default [
     },
   },
   {
-    files: [
-      'apps/api/src/application-error.ts',
-      'apps/api/src/audit/audit.service.ts',
-      'apps/api/src/classrooms/classrooms.service.ts',
-      'apps/api/src/classrooms/class-chat.ts',
-      'apps/api/src/document-types/document-types.service.ts',
-      'apps/api/src/documents/{documents.service,document-changes}.ts',
-      'apps/api/src/exports/export-document.ts',
-      'apps/api/src/generation/assessment/*.ts',
-      'apps/api/src/generation/{generation-jobs,generation-provider,generation-requests,generation-review,generation-sources,generation.service}.ts',
-      'apps/api/src/sources/{class-library,retrieval,source-processor,source-selection,source-storage,source-text,sources.service}.ts',
-      'apps/api/src/studio-models.ts',
+    files: ['apps/api/src/**/*.ts'],
+    ignores: [
+      'apps/api/src/{main,parent-process}.ts',
+      'apps/api/src/{config,http,persistence,providers,telemetry}/**',
+      'apps/api/src/**/*.{controller,module}.ts',
+      'apps/api/src/**/*-worker.ts',
+      'apps/api/src/**/postgres-*.ts',
+      'apps/api/src/generation/generation-telemetry.ts',
+      'apps/api/src/sources/{extract-text,local-source-files}.ts',
+      'apps/api/src/exports/assessment-export.ts',
     ],
     rules: {
       'no-restricted-imports': [
@@ -44,6 +42,9 @@ export default [
             '**/local-source-files',
             '**/*-worker',
             '**/*-telemetry',
+            '**/telemetry/**',
+            '**/extract-text',
+            '**/assessment-export',
             '**/*.controller',
             '**/*.module',
           ],

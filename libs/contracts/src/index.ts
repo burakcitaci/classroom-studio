@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { briefSchema, type Brief } from './brief';
+import { briefSchema, warningLengthLimit, type Brief } from './brief';
 import type { DocumentContext } from './document-summary';
 import { roles, sourceLimit, type Source } from './sources';
 
@@ -74,16 +74,26 @@ export const rubricRowSchema = z.strictObject({
 });
 export type RubricRow = z.infer<typeof rubricRowSchema>;
 
+export const assessmentLimits = {
+  sections: 8,
+  questionsPerSection: 30,
+  questions: 40,
+  evidence: 40,
+  citations: 12,
+  rubricRows: 12,
+  warnings: 24,
+} as const;
+
 export const questionBodySchema = z.strictObject({
   prompt: text(2200),
   points: z.number().int().min(0).max(500),
   lines: z.number().int().min(0).max(12),
   answer: z.string().max(3500),
   rubric: z.string().max(3500),
-  rubricRows: z.array(rubricRowSchema).max(12).optional(),
+  rubricRows: z.array(rubricRowSchema).max(assessmentLimits.rubricRows).optional(),
   citations: z
     .array(uuid)
-    .max(12)
+    .max(assessmentLimits.citations)
     .refine((ids) => new Set(ids).size === ids.length),
 });
 export const questionSchema = questionBodySchema.extend({ id: uuid });
@@ -98,21 +108,21 @@ export const assessmentSchema = z
           id: uuid,
           title: text(140),
           instructions: z.string().max(1500),
-          questions: z.array(questionSchema).max(30),
+          questions: z.array(questionSchema).max(assessmentLimits.questionsPerSection),
         }),
       )
       .min(1)
-      .max(8),
+      .max(assessmentLimits.sections),
     teacherNotes: z.string().max(3500),
-    evidence: z.array(evidenceSchema).max(40),
-    warnings: z.array(text(500)).max(24),
+    evidence: z.array(evidenceSchema).max(assessmentLimits.evidence),
+    warnings: z.array(text(warningLengthLimit)).max(assessmentLimits.warnings),
   })
   .superRefine((assessment, ctx) => {
     const questions = assessment.sections.flatMap((section) => section.questions);
     const ids = [...assessment.sections, ...questions].map((item) => item.id);
     const evidence = new Map(assessment.evidence.map((item) => [item.id, item.use]));
-    if (questions.length > 40 || new Set(ids).size !== ids.length || evidence.size !== assessment.evidence.length) {
-      ctx.addIssue({ code: 'custom', message: 'Use unique IDs and at most 40 questions.' });
+    if (questions.length > assessmentLimits.questions || new Set(ids).size !== ids.length || evidence.size !== assessment.evidence.length) {
+      ctx.addIssue({ code: 'custom', message: 'Use unique IDs and at most ' + assessmentLimits.questions + ' questions.' });
     }
     if (
       questions.some((question) => [...question.citations, ...(question.rubricRows ?? []).flatMap((row) => row.citation ? [row.citation] : [])].some((id) => !evidence.has(id) || evidence.get(id) === 'format'))

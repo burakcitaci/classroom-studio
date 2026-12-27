@@ -1,3 +1,6 @@
+import { DocumentsApi } from '../documents/documents-api';
+import { GenerationTracker } from '../generation/generation-tracker';
+import { GenerationApi } from '../generation/generation-api';
 import { DocumentTypesStore } from '../document-types/document-types.store';
 import { WorkspaceAutosave } from './workspace-autosave';
 import { designCopy } from '../../shared/studio-ui';
@@ -7,19 +10,15 @@ import { ui } from '../../core/i18n/ui-messages';
 import { Injectable, inject, signal, type OnDestroy } from '@angular/core';
 import {
   initialSettings,
-  isActive,
   isExamPlan,
   briefSchema,
   kinds,
   readinessIssues,
   sourceLimit,
-  summarizeJob,
   type ClassDocumentSelection,
-  type ClassMaterial,
   type DocumentType,
   type Assessment,
   type Brief,
-  type DocumentActivity,
   type DocumentContextInput,
   type Generation,
   type Job,
@@ -32,7 +31,7 @@ import {
   type SourceRole,
   type StudioDocument,
 } from '../../../../../../libs/contracts/src';
-import { ApiError, StudioApi } from '../../core/studio-api';
+import { ApiError } from '../../core/studio-api';
 import { workspaceTabs, type Tab } from './workspace-tabs';
 
 type Copy = 'student' | 'teacher';
@@ -40,7 +39,8 @@ type ReviewMode = 'standard' | 'local' | 'gemini';
 
 @Injectable()
 export class WorkspaceStore implements OnDestroy {
-  private readonly api = inject(StudioApi);
+  private readonly documents = inject(DocumentsApi);
+  private readonly generationApi = inject(GenerationApi);
   readonly documentTypes = inject(DocumentTypesStore);
   get typeTitle() {
     return this.settings.brief.documentType?.title ?? ui(this.settings.brief.kind);
@@ -73,17 +73,18 @@ export class WorkspaceStore implements OnDestroy {
     return { id, edit, title, guidance, audience };
   }
   private readonly notifications = inject(Notifications);
-  private trackedJob?: { id: string; stage?: Job['stage']; reviewStep?: Job['reviewStep'] };
+  private readonly generation = new GenerationTracker(this.notifications, {
+    audit: () => this.selectTab('audit'),
+    editor: () => this.selectTab('editor'),
+    retry: () => this.retryGeneration(),
+  });
   private readonly viewRevision = signal(0);
 
   provider: 'demo' | 'ollama' | undefined;
   geminiReview = false;
   geminiModel = signal('');
   async connectGemini(model: string, key: string) {
-    const status = await this.api.request<{ geminiModel?: string; geminiReview: boolean }>('/models/gemini', {
-      method: 'POST',
-      body: { model, key },
-    });
+    const status = await this.generationApi.connectGemini(model, key);
     this.geminiReview = status.geminiReview;
     this.geminiModel.set(status.geminiModel ?? '');
     this.cloudReviewConfirmed.set(false);
@@ -122,7 +123,7 @@ export class WorkspaceStore implements OnDestroy {
   settings: Settings = initialSettings();
   draft: Assessment | null = null;
   revisions: Revision[] = [];
-  jobs: JobSummary[] = [];
+
   loading = true;
   busy = false;
   uploading = false;
@@ -266,7 +267,6 @@ export class WorkspaceStore implements OnDestroy {
   private poller?: ReturnType<typeof setInterval>;
   private refreshing = false;
   private lastRefresh = 0;
-  private generationEpoch = 0;
   private navigation = 0;
   private readonly pop = () => void this.loadLocation();
   private readonly unload = (event: BeforeUnloadEvent) => {
@@ -280,67 +280,8 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   private publish() {
-    this.syncGenerationToast();
+    this.generation.syncToast();
     this.viewRevision.update((revision) => revision + 1);
-  }
-
-  private syncGenerationToast() {
-    const active = this.active;
-    if (active) {
-      if (
-        this.trackedJob?.id === active.id &&
-        this.trackedJob.stage === active.stage &&
-        this.trackedJob.reviewStep === active.reviewStep
-      )
-        return;
-      this.trackedJob = { id: active.id, stage: active.stage, reviewStep: active.reviewStep };
-      const label =
-        active.reviewStep === 'checkingSources'
-          ? $localize`:@@reviewCheckingSources:Checking sources with Ollama`
-          : active.reviewStep === 'askingGemini'
-            ? $localize`:@@reviewAskingGemini:Getting a second opinion from Gemini`
-            : active.reviewStep === 'revising'
-              ? $localize`:@@reviewRevising:Revising the draft`
-              : active.stage === 'queued'
-                ? ui('Queued')
-                : active.stage === 'retrieving'
-                  ? ui('Finding source excerpts')
-                  : active.stage === 'generating'
-                    ? ui('Writing your draft')
-                    : ui('Checking structure and points');
-      this.notifications.loading(label, {
-        id: 'generation-progress',
-        description: ui('Progress is saved. You can leave or refresh this page.'),
-        action: { label: ui('View audit'), onClick: () => this.selectTab('audit') },
-      });
-      return;
-    }
-    if (!this.trackedJob) return;
-    const completed = this.jobs.find((job) => job.id === this.trackedJob?.id);
-    this.trackedJob = undefined;
-    if (completed?.stage === 'failed') {
-      this.notifications.error(ui('Last attempt failed'), {
-        id: 'generation-progress',
-        description: ui(completed.error),
-        action: { label: ui('View audit'), onClick: () => this.selectTab('audit') },
-        cancel: { label: ui('Retry'), onClick: () => this.retryGeneration() },
-      });
-    } else if (completed?.stage === 'succeeded') {
-      this.notifications.success(
-        completed.settings.adaptation
-          ? $localize`:@@simplerWordingReady:Your simpler wording preview is ready.`
-          : completed.settings.questionId
-            ? $localize`:@@replacementReady:Your replacement question is ready to review.`
-            : ui('Your draft is ready to review.'),
-        {
-          id: 'generation-progress',
-          action: { label: ui('Open editor'), onClick: () => this.selectTab('editor') },
-          ...(completed.settings.review
-            ? { cancel: { label: ui('View audit'), onClick: () => this.selectTab('audit') } }
-            : {}),
-        },
-      );
-    } else this.notifications.dismiss('generation-progress');
   }
 
   toggleExports(version?: Revision) {
@@ -354,8 +295,8 @@ export class WorkspaceStore implements OnDestroy {
     window.addEventListener('popstate', this.pop);
     window.addEventListener('beforeunload', this.unload);
     void this.loadLocation();
-    void this.api
-      .request<{ provider: 'demo' | 'ollama'; geminiReview?: boolean; geminiModel?: string }>('/status')
+    void this.generationApi
+      .status()
       .then((status) => {
         this.provider = status.provider;
         this.geminiReview = status.geminiReview === true;
@@ -382,7 +323,7 @@ export class WorkspaceStore implements OnDestroy {
     this.modelListError = '';
     this.publish();
     try {
-      this.ollamaModels = await this.api.request<string[]>('/models');
+      this.ollamaModels = await this.generationApi.models();
       if (!this.ollamaModels.length)
         this.modelListError = $localize`:@@ui_03e2d12523e3:No local text generation models found in Ollama.`;
     } catch (error) {
@@ -407,7 +348,7 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   ngOnDestroy() {
-    this.notifications.dismiss('generation-progress');
+    this.generation.reset();
     this.autosave.cancelScheduled();
     clearInterval(this.poller);
     window.removeEventListener('popstate', this.pop);
@@ -457,14 +398,12 @@ export class WorkspaceStore implements OnDestroy {
     if (!this.canLeavePlan()) return;
     if (this.dirty && !(await this.flush())) return;
     ++this.navigation;
-    this.notifications.dismiss('generation-progress');
-    this.trackedJob = undefined;
+    this.generation.reset();
     this.section = 'types';
     this.classId = undefined;
     this.lessonId = undefined;
     this.doc = undefined;
     this.draft = null;
-    this.jobs = [];
     this.preview = undefined;
     this.showExports = false;
     this.error = '';
@@ -477,14 +416,12 @@ export class WorkspaceStore implements OnDestroy {
     if (!this.canLeavePlan()) return;
     if (this.dirty && !(await this.flush())) return;
     ++this.navigation;
-    this.notifications.dismiss('generation-progress');
-    this.trackedJob = undefined;
+    this.generation.reset();
     this.section = 'audit';
     this.classId = undefined;
     this.lessonId = undefined;
     this.doc = undefined;
     this.draft = null;
-    this.jobs = [];
     this.preview = undefined;
     this.showExports = false;
     this.error = '';
@@ -503,14 +440,12 @@ export class WorkspaceStore implements OnDestroy {
       return;
     }
     ++this.navigation;
-    this.notifications.dismiss('generation-progress');
-    this.trackedJob = undefined;
+    this.generation.reset();
     this.section = 'classes';
     this.classId = classId;
     this.lessonId = classId ? lessonId : undefined;
     this.doc = undefined;
     this.draft = null;
-    this.jobs = [];
     this.preview = undefined;
     this.showExports = false;
     this.error = '';
@@ -539,9 +474,7 @@ export class WorkspaceStore implements OnDestroy {
     this.examPreflight.set(0);
     this.chooseReview('standard');
     this.preferredReviewer.set('');
-    this.notifications.dismiss('generation-progress');
-    this.trackedJob = undefined;
-    this.jobs = [];
+    this.generation.reset();
     this.auditJobId = undefined;
     this.section = 'documents';
     this.loading = true;
@@ -554,14 +487,14 @@ export class WorkspaceStore implements OnDestroy {
     try {
       if (id) {
         const [doc, versions, activity] = await Promise.all([
-          this.api.request<StudioDocument>('/documents/' + id),
-          this.api.request<Revision[]>('/documents/' + id + '/versions'),
-          this.api.request<DocumentActivity>('/documents/' + id + '/activity'),
+          this.documents.get(id),
+          this.documents.versions(id),
+          this.documents.activity(id),
         ]);
         if (token !== this.navigation) return;
         this.apply(doc);
         this.revisions = versions;
-        this.jobs = activity.jobs;
+        this.generation.update(activity.jobs, this.generation.epoch);
         if (tab === 'audit' && this.jobs.some((job) => job.id === auditJobId)) this.auditJobId = auditJobId;
         this.tab = tab;
         if (tab === 'brief' && !doc.draft && !doc.settings.brief.brief.trim())
@@ -623,15 +556,21 @@ export class WorkspaceStore implements OnDestroy {
     );
   }
 
-  get active() {
-    return this.jobs.find(isActive);
+  get jobs() {
+    return this.generation.jobs;
   }
+
+  get active() {
+    return this.generation.active;
+  }
+
   get recent(): JobSummary | undefined {
-    return this.jobs[0];
+    return this.generation.recent;
   }
 
   loadJob(id: string) {
-    return this.api.request<Job>('/documents/' + this.doc?.id + '/jobs/' + id);
+    if (!this.doc) throw new Error(ui('Document was not found.'));
+    return this.generationApi.job(this.doc.id, id);
   }
 
   readonly sourceLimit = sourceLimit;
@@ -679,15 +618,12 @@ export class WorkspaceStore implements OnDestroy {
           duration: 35,
           totalPoints: 20,
         });
-      const doc = await this.api.request<StudioDocument>('/documents', {
-        method: 'POST',
-        body: { kind: settings.brief.kind, settings, context, selection },
-      });
+      const doc = await this.documents.create(settings, context, selection);
       await this.open(doc.id, 'brief', true);
       if (sample) {
         const [notes, exam] = await Promise.all([
-          this.api.request<string>('/sample/notes'),
-          this.api.request<string>('/sample/exam'),
+          this.documents.sample('notes'),
+          this.documents.sample('exam'),
         ]);
         const form = new FormData();
         form.set('file', new File([exam], $localize`:@@ui_44b0a67a4544:Sample exam.txt`, { type: 'text/plain' }));
@@ -696,14 +632,8 @@ export class WorkspaceStore implements OnDestroy {
           'file',
           new File([notes], $localize`:@@ui_0556751a3d1c:Ecosystems teaching materials.txt`, { type: 'text/plain' }),
         );
-        const example = await this.api.request<Source>('/documents/' + doc.id + '/files', {
-          method: 'POST',
-          body: form,
-        });
-        const content = await this.api.request<Source>('/documents/' + doc.id + '/files', {
-          method: 'POST',
-          body: material,
-        });
+        const example = await this.documents.upload(doc.id, form);
+        const content = await this.documents.upload(doc.id, material);
         if (this.doc?.id === doc.id) {
           this.addSelection(example, 'format');
           this.addSelection(content, 'content');
@@ -729,10 +659,7 @@ export class WorkspaceStore implements OnDestroy {
     this.publish();
     try {
       if (!(await this.flush()) || this.doc?.id !== id) return false;
-      const copy = await this.api.request<StudioDocument>('/documents/' + id + '/duplicate', {
-        method: 'POST',
-        body: { edit: this.doc.edit, context, version: version?.id },
-      });
+      const copy = await this.documents.duplicate(id, this.doc.edit, context, version?.id);
       if (this.doc?.id === id) await this.open(copy.id, copy.draft ? 'editor' : 'brief', true);
       this.notice = $localize`:@@documentDuplicated:Document duplicated.`;
       return true;
@@ -752,10 +679,7 @@ export class WorkspaceStore implements OnDestroy {
     this.error = '';
     try {
       if (!(await this.flush()) || this.doc?.id !== id) return false;
-      const next = await this.api.request<StudioDocument>('/documents/' + id + '/location', {
-        method: 'PATCH',
-        body: { edit: this.doc.edit, context },
-      });
+      const next = await this.documents.file(id, this.doc.edit, context);
       if (this.doc?.id !== id) return false;
       this.apply(next);
       this.notice = next.context
@@ -781,7 +705,7 @@ export class WorkspaceStore implements OnDestroy {
     this.publish();
     try {
       if (!(await this.flush()) || this.doc?.id !== id) return false;
-      const copy = await this.api.saveAdaptation(id, job.id, this.doc.edit);
+      const copy = await this.documents.saveAdaptation(id, job.id, this.doc.edit);
       if (this.doc?.id === id) await this.open(copy.id, 'editor', true);
       this.notice = $localize`:@@simplerWordingSaved:Adapted worksheet saved as a separate document.`;
       return true;
@@ -891,10 +815,7 @@ export class WorkspaceStore implements OnDestroy {
     const payload = { edit: this.doc.edit, settings: this.settings, draft: this.draft };
     const sent = JSON.stringify(payload);
     try {
-      const { savedVersion, ...next } = await this.api.request<StudioDocument & { savedVersion?: Revision }>(
-        '/documents/' + id,
-        { method: 'PATCH', body: this.savingPlan ? { ...payload, savePlanVersion: true } : payload },
-      );
+      const { savedVersion, ...next } = await this.documents.save(id, payload, this.savingPlan);
       if (this.doc?.id !== id) return true;
       this.doc = next;
       if (savedVersion) {
@@ -915,7 +836,7 @@ export class WorkspaceStore implements OnDestroy {
   async resolveConflict(keep: boolean) {
     if (!this.doc) return;
     try {
-      const latest = await this.api.request<StudioDocument>('/documents/' + this.doc.id);
+      const latest = await this.documents.get(this.doc.id);
       this.conflict = false;
       this.error = '';
       if (keep) {
@@ -935,12 +856,11 @@ export class WorkspaceStore implements OnDestroy {
   private async refresh() {
     const current = this.doc;
     if (!current || this.refreshing || this.loading) return;
-    const generationEpoch = this.generationEpoch;
+    const generationEpoch = this.generation.epoch;
     this.refreshing = true;
     this.lastRefresh = Date.now();
     try {
-      const path = '/documents/' + current.id;
-      const activity = await this.api.request<DocumentActivity>(path + '/activity');
+      const activity = await this.documents.activity(current.id);
       const differs =
         activity.sources.length !== this.doc?.sources.length ||
         activity.sources.some((source, index) => {
@@ -955,13 +875,11 @@ export class WorkspaceStore implements OnDestroy {
         });
       const newerDraft =
         !this.dirty && !this.autosave.saving && !this.planEditing && activity.edit > (this.doc?.edit ?? -1);
-      const doc = differs || newerDraft ? await this.api.request<StudioDocument>(path) : undefined;
+      const doc = differs || newerDraft ? await this.documents.get(current.id) : undefined;
       const { jobs } = activity;
-      // A poll started before the generation response may omit the new job.
-      if (this.doc?.id !== current.id || generationEpoch !== this.generationEpoch) return;
-      const latestSuccess = jobs.find((job) => job.versionId);
       const priorSuccess = this.jobs.find((job) => job.versionId);
-      this.jobs = jobs;
+      if (this.doc?.id !== current.id || !this.generation.update(jobs, generationEpoch)) return;
+      const latestSuccess = jobs.find((job) => job.versionId);
       if (doc && doc.edit >= this.doc.edit) {
         const becameReady = doc.sources.some(
           (item) =>
@@ -987,7 +905,7 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   private async loadVersions(id: string) {
-    const versions = await this.api.request<Revision[]>('/documents/' + id + '/versions');
+    const versions = await this.documents.versions(id);
     if (this.doc?.id === id) this.revisions = versions;
   }
 
@@ -1061,7 +979,7 @@ export class WorkspaceStore implements OnDestroy {
       for (const file of Array.from(files)) {
         const form = new FormData();
         form.set('file', file);
-        const source = await this.api.request<Source>('/documents/' + id + '/files', { method: 'POST', body: form });
+        const source = await this.documents.upload(id, form);
         if (this.doc?.id === id) this.addSelection(source, 'content');
       }
     } catch (error) {
@@ -1077,10 +995,7 @@ export class WorkspaceStore implements OnDestroy {
     if (!this.doc || !text.trim()) return;
     const id = this.doc.id;
     try {
-      const source = await this.api.request<Source>('/documents/' + id + '/notes', {
-        method: 'POST',
-        body: { name, text },
-      });
+      const source = await this.documents.addNote(id, name, text);
       if (this.doc?.id !== id) return;
       if (this.noteDraft.text === text && this.noteDraft.title === name) {
         this.noteDraft.text = '';
@@ -1095,7 +1010,7 @@ export class WorkspaceStore implements OnDestroy {
   async retrySource(source: Source) {
     if (!this.doc) return;
     try {
-      await this.api.request('/documents/' + this.doc.id + '/sources/' + source.id + '/retry', { method: 'POST' });
+      await this.documents.retrySource(this.doc.id, source.id);
       await this.refresh();
     } catch (error) {
       this.fail(error);
@@ -1107,33 +1022,27 @@ export class WorkspaceStore implements OnDestroy {
     this.selectSource(source, false);
     if (!(await this.flush())) return;
     try {
-      await this.api.request('/documents/' + this.doc.id + '/sources/' + source.id, { method: 'DELETE' });
+      await this.documents.removeSource(this.doc.id, source.id);
       await this.refresh();
     } catch (error) {
       this.fail(error);
     }
   }
 
-  private materialsPath() {
-    return '/documents/' + this.doc?.id + '/materials';
-  }
-
   async loadMaterials() {
     if (!this.doc?.context) return [];
-    return this.api.request<ClassMaterial[]>(this.materialsPath());
+    return this.documents.materials(this.doc.id);
   }
 
   async shareMaterial(source: Source) {
     if (!this.doc?.context) return [];
-    return this.api.request<ClassMaterial[]>('/documents/' + this.doc.id + '/sources/' + source.id + '/share', {
-      method: 'POST',
-    });
+    return this.documents.shareMaterial(this.doc.id, source.id);
   }
 
   async attachMaterial(material: string) {
     const id = this.doc?.id;
     if (!id) return;
-    const source = await this.api.request<Source>(this.materialsPath() + '/' + material, { method: 'POST' });
+    const source = await this.documents.attachMaterial(id, material);
     if (this.doc?.id === id) this.addSelection(source, 'content');
   }
 
@@ -1144,10 +1053,7 @@ export class WorkspaceStore implements OnDestroy {
     this.publish();
     try {
       if ((!this.planEditing && !(await this.flush())) || this.doc?.id !== id) return;
-      const next = await this.api.request<StudioDocument>('/documents/' + id + '/sources/' + source.id + '/archive', {
-        method: 'POST',
-        body: { edit: this.doc.edit },
-      });
+      const next = await this.documents.archiveSource(id, source.id, this.doc.edit);
       if (this.doc?.id !== id) return;
       this.doc = next;
       this.settings.sources = this.settings.sources.filter((item) => item.id !== source.id);
@@ -1191,36 +1097,15 @@ export class WorkspaceStore implements OnDestroy {
         ...(adaptation ? { adaptation: 'simpler-wording' as const } : {}),
         ...(review ? { review } : {}),
       };
-      const payload = { settings, edit: this.doc.edit };
-      const signature = JSON.stringify(adaptation ? payload : settings);
-      const sessionKey = 'studio-attempt-' + id;
-      const pending = JSON.parse(sessionStorage.getItem(sessionKey) ?? 'null') as {
-        signature: string;
-        key: string;
-      } | null;
-      const key = pending?.signature === signature ? pending.key : crypto.randomUUID();
-      sessionStorage.setItem(sessionKey, JSON.stringify({ signature, key }));
-      try {
-        const job = await this.api.request<Job>('/documents/' + id + '/jobs', { method: 'POST', key, body: payload });
-        sessionStorage.removeItem(sessionKey);
-        if (this.doc?.id !== id) return;
-        if (review?.gemini) this.cloudReviewConfirmed.set(false);
-        ++this.generationEpoch;
-        // Polling can discover this job before POST returns. Keep that newer
-        // stage and its notification instead of replaying the queued snapshot.
-        if (!this.jobs.some((item) => item.id === job.id)) {
-          this.trackedJob = { id: job.id };
-          this.jobs = [summarizeJob(job), ...this.jobs];
-        }
-        this.currentNotice = adaptation
-          ? $localize`:@@simplerWordingQueued:Simpler wording queued. Review the preview before saving a copy.`
-          : question
-            ? $localize`:@@ui_aac93893377e:Question regeneration queued. Review the result before replacing.`
-            : $localize`:@@ui_9c31fd23e911:Generation queued. You can keep working while it runs.`;
-      } catch (error) {
-        if (error instanceof ApiError && error.status < 500) sessionStorage.removeItem(sessionKey);
-        throw error;
-      }
+      const job = await this.generationApi.submit(id, settings, this.doc.edit);
+      if (this.doc?.id !== id) return;
+      if (review?.gemini) this.cloudReviewConfirmed.set(false);
+      this.generation.submitted(job);
+      this.currentNotice = adaptation
+        ? $localize`:@@simplerWordingQueued:Simpler wording queued. Review the preview before saving a copy.`
+        : question
+          ? $localize`:@@ui_aac93893377e:Question regeneration queued. Review the result before replacing.`
+          : $localize`:@@ui_9c31fd23e911:Generation queued. You can keep working while it runs.`;
     } catch (error) {
       this.fail(error);
     } finally {
@@ -1255,10 +1140,7 @@ export class WorkspaceStore implements OnDestroy {
     if (!this.doc) return false;
     const id = this.doc.id;
     try {
-      const renamed = await this.api.request<Revision>('/documents/' + id + '/versions/' + version.id, {
-        method: 'PATCH',
-        body: { name, nameEdit: version.nameEdit ?? 0 },
-      });
+      const renamed = await this.documents.renameVersion(id, version, name);
       if (this.doc?.id !== id) return false;
       this.revisions = this.revisions.map((item) => (item.id === renamed.id ? renamed : item));
       if (this.preview?.id === renamed.id) this.preview = renamed;
@@ -1278,10 +1160,7 @@ export class WorkspaceStore implements OnDestroy {
     try {
       if (!(await this.flush())) return;
       const id = this.doc.id;
-      const version = await this.api.request<Revision>('/documents/' + id + '/versions', {
-        method: 'POST',
-        body: { edit: this.doc.edit, kind, acceptWarnings },
-      });
+      const version = await this.documents.saveVersion(id, this.doc.edit, kind, acceptWarnings);
       if (this.doc?.id !== id) return;
       this.revisions = [version, ...this.revisions.filter((revision) => revision.id !== version.id)];
       this.notice =
@@ -1310,10 +1189,7 @@ export class WorkspaceStore implements OnDestroy {
     try {
       if (!(await this.flush())) return;
       const id = this.doc.id;
-      const doc = await this.api.request<StudioDocument>('/documents/' + id + '/versions/' + version.id + '/restore', {
-        method: 'POST',
-        body: { edit: this.doc.edit },
-      });
+      const doc = await this.documents.restore(id, version.id, this.doc.edit);
       if (this.doc?.id !== id) return;
       this.apply(doc);
       this.syncMode();
@@ -1351,7 +1227,7 @@ export class WorkspaceStore implements OnDestroy {
     if (!id || !(await this.flush()) || navigation !== this.navigation) return;
     const copy = this.previewCopy;
     try {
-      const html = await this.api.printHtml('/documents/' + id + '/export?copy=' + copy + '&format=print');
+      const html = await this.documents.preview(id, copy);
       if (navigation === this.navigation) return html;
     } catch {
       if (navigation === this.navigation) {
@@ -1362,14 +1238,7 @@ export class WorkspaceStore implements OnDestroy {
 
   async export(copy: Copy | 'combined', format: 'docx' | 'print' | 'package', version?: Revision) {
     if (!this.doc) return;
-    const target =
-      '/api/documents/' +
-      this.doc.id +
-      '/export?copy=' +
-      copy +
-      '&format=' +
-      format +
-      (version ? '&version=' + version.id : '');
+    const target = this.documents.exportUrl(this.doc.id, copy, format, version);
     const windowRef = format === 'print' ? window.open('about:blank', '_blank') : null;
     if (!version && !(await this.flush())) {
       windowRef?.close();

@@ -12,7 +12,7 @@ import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
 import type { ClassroomSummary, DocumentPage, DocumentSummary, StudioDocument } from '../../../../../../libs/contracts/src';
 
-import { StudioApi } from '../../core/studio-api';
+import { DocumentsApi } from './documents-api';
 import { ClassroomsApi } from '../classrooms/classrooms-api';
 import { Notifications } from '../../core/notifications';
 
@@ -29,7 +29,7 @@ export class DocumentsPage implements OnInit, OnDestroy {
   protected get vm() {
     return this.workspace.view;
   }
-  private readonly api = inject(StudioApi);
+  private readonly api = inject(DocumentsApi);
   private readonly classes = inject(ClassroomsApi);
   private readonly notifications = inject(Notifications);
   protected readonly tableHeading = $localize`:@@ui_5eb6fe96256e:All documents`;
@@ -117,11 +117,11 @@ export class DocumentsPage implements OnInit, OnDestroy {
     if (this.statusFilter !== 'all') query.set('status', this.statusFilter);
     if (this.classFilter !== 'all') query.set('classId', this.classFilter);
     try {
-      let page = await this.api.request<DocumentPage>('/documents/search?' + query);
+      let page = await this.api.search(query);
       while (token === this.searchToken && number > 1 && page.items.length === 0) {
         number--;
         query.set('page', String(number));
-        page = await this.api.request<DocumentPage>('/documents/search?' + query);
+        page = await this.api.search(query);
       }
       if (token !== this.searchToken) return;
       this.pageNumber.set(number);
@@ -165,7 +165,7 @@ export class DocumentsPage implements OnInit, OnDestroy {
     try {
       const documents: StudioDocument[] = [];
       for (const item of items) {
-        documents.push(await this.api.request<StudioDocument>('/documents/' + encodeURIComponent(item.id)));
+        documents.push(await this.api.get(item.id));
       }
       downloadJson('classroom-studio-documents.json', documents);
     } catch (error) {

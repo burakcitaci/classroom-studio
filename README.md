@@ -644,7 +644,7 @@ For Angular live reload, run `yarn dev` and open [the dev server](http://127.0.0
 
 | To understand… | Start here |
 | --- | --- |
-| The screens, navigation, and requests to Studio | [Angular features](apps/web/src/app/features) and the [browser API client](apps/web/src/app/core/studio-api.ts) |
+| The screens, navigation, and requests to Studio | [Angular features](apps/web/src/app/features) with the [document client](apps/web/src/app/features/documents/documents-api.ts), [generation client](apps/web/src/app/features/generation/generation-api.ts), and [HTTP transport](apps/web/src/app/core/studio-api.ts) |
 | The API routes and document creation workflow | [API entry point](apps/api/src/main.ts), [document routes](apps/api/src/documents/documents.controller.ts), and [document service](apps/api/src/documents/documents.service.ts) |
 | How a generation job becomes a saved draft | [Generation service](apps/api/src/generation/generation.service.ts) and [source preparation](apps/api/src/generation/generation-sources.ts) |
 | What the model receives and how Studio checks its response | [Draft request](apps/api/src/generation/assessment/assessment-draft-request.ts), [task plan](apps/api/src/generation/assessment/assessment-task-plan.ts), and [assessment validation](apps/api/src/generation/assessment/assessment-validation.ts) |

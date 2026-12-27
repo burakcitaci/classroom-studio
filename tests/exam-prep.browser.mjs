@@ -453,3 +453,69 @@ test('header menus close on switching, escape and outside click', async ({ page 
   await page.locator('.document-header h1').click();
   await expect(page.locator('.document-header details[open]')).toHaveCount(0);
 });
+
+test('a lost task response reuses the request key only for the same draft edit', async ({ page }) => {
+  const { url } = await seed(page, { warnings: ['Task 1: Clarify scoring.'] });
+  const attempts = [];
+  await page.route('**' + url + '/jobs', async (route) => {
+    const request = route.request();
+    attempts.push({ ...request.postDataJSON(), key: request.headers()['idempotency-key'] });
+    if (attempts.length === 2) return route.fulfill({ status: 503, json: { message: 'Unavailable' } });
+    if (attempts.length === 4) return route.fulfill({ status: 409, json: { message: 'Conflict' } });
+    await route.abort('failed');
+  });
+  const fix = page.getByRole('button', { name: 'Fix with AI' });
+  async function submit() {
+    const count = attempts.length;
+    await fix.click();
+    await expect.poll(() => attempts.length).toBe(count + 1);
+    await expect(fix).toBeEnabled();
+  }
+  await submit();
+  await submit();
+  await submit();
+  await page.locator('.question textarea').first().fill('Describe the map scale.');
+  await submit();
+  await submit();
+  const [original, retry, afterServerFailure, edited, afterConflict] = attempts;
+  expect(original.key).toBeTruthy();
+  expect(retry).toEqual(original);
+  expect(afterServerFailure).toEqual(original);
+  expect(edited.settings).toEqual(original.settings);
+  expect(edited.edit).toBeGreaterThan(original.edit);
+  expect(edited.key).not.toBe(original.key);
+  expect(afterConflict.edit).toBe(edited.edit);
+  expect(afterConflict.key).not.toBe(edited.key);
+});
+
+test('a stale wording preview preserves intervening edits and does not save a version', async ({ page }) => {
+  const { url, question } = await seed(page);
+  const job = {
+    id: crypto.randomUUID(),
+    stage: 'succeeded',
+    settings: { taskEdit: 'wording', questionId: question.id },
+    hasPreview: true,
+    taskBase: question,
+    preview: { ...question, prompt: 'Proposed wording' },
+    evidence: [],
+    warnings: [],
+  };
+  const activity = await (await page.request.get(url + '/activity')).json();
+  await page.route('**' + url + '/activity', (route) => route.fulfill({ json: { ...activity, jobs: [job] } }));
+  await page.route('**' + url + '/jobs/' + job.id, (route) => route.fulfill({ json: job }));
+  await page.reload();
+  await page.getByRole('button', { name: 'Preview task wording' }).click();
+  await expect(page.locator('.note-form')).toContainText(job.preview.prompt);
+  const prompt = page.locator('.question textarea').first();
+  await prompt.fill('New teacher wording');
+  await page.getByRole('button', { name: 'Apply task edit' }).click();
+  await expect(page.getByText('This task changed. Run the task edit again before applying it.')).toBeVisible();
+  await expect(prompt).toHaveValue('New teacher wording');
+  await expect(page.locator('.note-form')).toBeVisible();
+  expect(await (await page.request.get(url + '/versions')).json()).toEqual([]);
+
+  await prompt.fill(question.prompt);
+  await page.getByRole('button', { name: 'Apply task edit' }).click();
+  await expect(prompt).toHaveValue(job.preview.prompt);
+  await expect(page.locator('.note-form')).toHaveCount(0);
+});

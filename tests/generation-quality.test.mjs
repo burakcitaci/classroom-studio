@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { initialSettings, normalizeSectionHeading } from '../dist/api/libs/contracts/src/index.js';
+import {
+  initialSettings,
+  normalizeSectionHeading,
+  examQualityCheck,
+  renumberTaskWarning,
+  warningTaskNumber,
+  warningLengthLimit,
+} from '../dist/api/libs/contracts/src/index.js';
 import { isReferenceBoilerplate, isTaskOnlyPassage, retrieve } from '../dist/api/apps/api/src/sources/retrieval.js';
 import { assessmentRequirements } from '../dist/api/apps/api/src/generation/assessment/assessment-requirements.js';
 import {
@@ -404,4 +411,25 @@ test('generation inclusions filter optional rubric rows and map criterion citati
   assert.equal(question.rubricRows.length, 3);
   assert.equal(question.rubricRows[0].citation, undefined);
   assert.deepEqual(question.citations, []);
+});
+
+test('review actions and translated warnings use the same English and German task references', () => {
+  for (const prefix of ['Question ', 'Q', 'Task #', 'Teilaufgabe ', 'Frage ', 'Aufgabe ']) {
+    const warning = prefix + '1: Der Schüler hat etwas übersehen.';
+    const moved = renumberTaskWarning(warning, ['a', 'b'], ['b', 'a']);
+    assert.equal(warningTaskNumber(moved), 2);
+    assert.match(examQualityCheck(moved, 'de'), /^Teilaufgabe 2:/);
+    assert.match(examQualityCheck(moved, 'en'), /^Task 2:/);
+    assert.equal(warningTaskNumber(renumberTaskWarning(warning, ['a', 'b'], ['b'])), undefined);
+  }
+});
+
+test('ambiguous and overlong task references cannot retarget a fix', () => {
+  const multiple = 'Task 1 and Task 2: compare the rubrics.';
+  assert.equal(warningTaskNumber(multiple), undefined);
+  assert.equal(renumberTaskWarning(multiple, ['a', 'b'], ['b', 'a']), multiple);
+  const full = 'Task 1: '.padEnd(warningLengthLimit, 'x');
+  const moved = renumberTaskWarning(full, ['a'], [...Array(9).fill('b'), 'a']);
+  assert.ok(moved.length <= warningLengthLimit);
+  assert.equal(warningTaskNumber(moved), undefined);
 });

@@ -38,9 +38,38 @@ export function isLegacyGradingPrompt(text: string) {
 }
 
 
+export const warningLengthLimit = 500;
+const taskReference = /\b((?:Q|question|task|aufgabe|teilaufgabe|frage)\s*#?)(\d+)\b/i;
+
+// Only a single, unambiguous reference can drive a task-specific action.
+function singleTaskReference(warning: string) {
+  const match = warning.match(taskReference);
+  if (!match || match.index === undefined) return;
+  if (taskReference.test(warning.slice(match.index + match[0].length))) return;
+  return match;
+}
+
+export function warningTaskNumber(warning: string) {
+  const number = singleTaskReference(warning)?.[2];
+  return number ? Number(number) : undefined;
+}
+
+export function renumberTaskWarning(warning: string, before: readonly string[], after: readonly string[]) {
+  const match = singleTaskReference(warning);
+  if (!match) return warning;
+  const [reference, prefix, number] = match;
+  const id = before[Number(number) - 1];
+  const index = id ? after.indexOf(id) : -1;
+  if (index + 1 === Number(number)) return warning;
+  const replacement = prefix + (index + 1);
+  // Keep the text but drop the action if the task disappeared or the new number would overflow.
+  const fits = warning.length - reference.length + replacement.length <= warningLengthLimit;
+  return warning.replace(reference, index < 0 || !fits ? prefix + '—' : replacement);
+}
+
 export function examQualityCheck(warning: string, language: Brief['language']) {
   if (!/\b(?:schülerantwort(?:en)?|der schüler|die schülerin)\b/i.test(warning)) return warning;
-  const task = warning.match(/\b(?:Q|Teilaufgabe|Aufgabe|Task|Question)\s*#?(\d+)\b/i)?.[1];
+  const task = warningTaskNumber(warning);
   if (language === 'de') {
     const prefix = task ? 'Teilaufgabe ' + task + ': ' : '';
     if (/argument|nachbarquartier/i.test(warning))
