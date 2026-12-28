@@ -1,4 +1,4 @@
-import { computed, signal, viewChild, ChangeDetectionStrategy, Component, HostListener, inject, input } from '@angular/core';
+import { computed, ElementRef, signal, viewChild, ChangeDetectionStrategy, Component, HostListener, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { gradeFromPoints, totalPoints, type SubmissionRow, type Revision, type Score } from '../../../../../../libs/contracts/src';
 import { HlmButton } from '../../shared/helm/hlm-button';
@@ -32,6 +32,7 @@ export class GradingPanel {
   protected readonly filter = signal('');
   protected readonly states = ['review', 'grading', 'finalized', 'failed', 'mapping'] as const;
   protected readonly table = viewChild.required(DataTable);
+  private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('file');
   protected readonly order = { column: 'status', direction: 'ascending' } as const;
   protected readonly columns: TableColumn<PaperRow>[] = [
     { id: 'title', label: this.t.code, value: (p) => p.paperCode },
@@ -133,6 +134,13 @@ export class GradingPanel {
   }
   ngOnDestroy() {
     this.workspace.gradingHasPendingWork = undefined;
+  }
+  get canUpload() {
+    const setup = this.s.setup;
+    return !!setup && !this.s.original && !setup.issues.length && !this.s.busy();
+  }
+  openUploadPicker() {
+    if (this.canUpload) this.fileInput().nativeElement.click();
   }
   @HostListener('window:beforeunload', ['$event']) guard(event: BeforeUnloadEvent) {
     if (this.s.dirty()) event.preventDefault();

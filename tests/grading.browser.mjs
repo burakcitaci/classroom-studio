@@ -172,3 +172,54 @@ test('submissions guide approval and keep uploads scoped to the version the clas
   await expect(panel).toContainText('Second assessment');
   await expect(panel.locator('article blockquote')).toHaveCount(0);
 });
+
+test('submissions pagination stays within the page when the table scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 900 });
+  const { doc, path, edit } = await seedExam(page);
+  const response = await page.request.post(path + '/versions', { data: { edit, kind: 'Ready' } });
+  expect(response.ok()).toBeTruthy();
+
+  await page.goto('/?document=' + doc.id + '&view=submissions&lang=en');
+  const panel = page.locator('#panel-submissions');
+  const uploadButton = panel.locator('.section-head').getByRole('button', { name: 'Upload paper' });
+  await expect(uploadButton).toBeVisible();
+  const [fileChooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    uploadButton.click(),
+  ]);
+  await fileChooser.setFiles({
+    name: 'paper.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('Question 1\n42'),
+  });
+  await expect(panel.locator('article blockquote')).toHaveText('42');
+  await page.getByLabel('Paper code').fill('P-019');
+  await page.getByRole('button', { name: 'Submit paper' }).click();
+  await expect(panel.getByRole('button', { name: 'All submissions' })).toBeVisible();
+  await page.reload();
+  await expect(panel.locator('.studio-table-footer')).toBeVisible();
+
+  const narrowWidths = await page.evaluate(() => {
+    const tableViewport = document.querySelector('.studio-table-viewport');
+    const footer = document.querySelector('.studio-table-footer').getBoundingClientRect();
+    const pagination = document.querySelector('.data-table-pagination').getBoundingClientRect();
+    return {
+      document: document.documentElement.scrollWidth,
+      page: window.innerWidth,
+      table: tableViewport.scrollWidth,
+      tableViewport: tableViewport.clientWidth,
+      paginationRightGap: footer.right - pagination.right,
+    };
+  });
+  expect(narrowWidths.document).toBeLessThanOrEqual(narrowWidths.page);
+  expect(narrowWidths.table).toBeGreaterThan(narrowWidths.tableViewport);
+  expect(narrowWidths.paginationRightGap).toBeLessThanOrEqual(1);
+  await expect(panel.locator('.studio-table-footer')).toContainText('1 on this page');
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const desktopWidths = await page.evaluate(() => ({
+    document: document.documentElement.scrollWidth,
+    page: window.innerWidth,
+  }));
+  expect(desktopWidths.document).toBeLessThanOrEqual(desktopWidths.page);
+});

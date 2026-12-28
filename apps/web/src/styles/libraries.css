@@ -343,6 +343,7 @@ studio-document-types-manager {
 }
 .data-table-pagination {
   --page-control-height: var(--control-compact);
+  margin-inline-start: auto;
 }
 .data-table-pagination [data-slot='native-select'] {
   width: auto;

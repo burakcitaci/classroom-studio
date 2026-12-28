@@ -137,6 +137,8 @@
         <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
       } @else if (bulkActions() && total() !== undefined) {
         <span aria-live="polite" i18n="@@typeSelectionCount">{{ selectedRows().length }} of {{ total() }} selected</span>
+      } @else if (rows().length) {
+        <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
       }
       <div class="data-table-pagination">
         <label>

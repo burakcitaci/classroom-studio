@@ -37,42 +37,22 @@
         @if (setup.issues.length) {
           <p role="alert">{{ t.ineligible }} · {{ setup.issues.join(', ') }}</p>
         } @else {
-          <section hlmCard class="upload-bar"> 
-            <div class="stack gap-1">
-              <h3>{{ t.subUpload }}</h3>
-              <small>{{ t.subFiles }}</small>
+          <input #file class="sr-only" tabindex="-1" type="file" accept=".txt,.docx,.pdf" [attr.aria-label]="t.upload" (change)="fileSelected($event)" />
+          @if (!setup.locked) {
+            <div class="submission-settings">
+              <details>
+                <summary>{{ t.subScale }} · {{ t.scale }}</summary>
+                <label
+                  >{{ t.scale
+                  }}<textarea
+                    hlmTextarea
+                    placeholder="90 A&#10;80 B&#10;0 C"
+                    [(ngModel)]="s.scaleText"
+                    (ngModelChange)="s.dirty.set(true)"></textarea></label
+                ><small>{{ t.scaleHint }}</small>
+              </details>
             </div>
-            <input #file class="sr-only" tabindex="-1" type="file" accept=".txt,.docx,.pdf" [attr.aria-label]="t.upload" (change)="fileSelected($event)" />
-            <button hlmBtn type="button" (click)="file.click()"><studio-icon name="upload" />{{ t.subUpload }}</button>
-          </section>
-          <div class="reading">
-                      <details>
-            <summary>{{ t.key }} · {{ maximum }}</summary>
-            @for (question of setup.questions; track question.questionId) {
-              <h3>{{ question.number }}. {{ question.prompt }}</h3>
-              <p>{{ question.answerKey }}</p>
-              @for (row of question.criteria; track row.id) {
-                <p>{{ row.text }} · {{ row.maxPoints }}</p>
-              }
-            }
-          </details>
-          
-            <details>
-              <summary>{{ t.subScale }} · {{ setup.locked ? t.locked : t.scale }}</summary>
-              @if (setup.locked) {
-            <p>{{ t.locked }} · {{ s.scaleText || '%' }}</p>
-          } @else {
-            <label
-              >{{ t.scale
-              }}<textarea
-                hlmTextarea
-                placeholder="90 A&#10;80 B&#10;0 C"
-                [(ngModel)]="s.scaleText"
-                (ngModelChange)="s.dirty.set(true)"></textarea></label
-            ><small>{{ t.scaleHint }}</small>
           }
-            </details>
-          </div>
         }
         <section class="paper-list">
           <div class="paper-heading">
@@ -132,7 +112,7 @@
             <p class="muted">{{ t.subEmpty }}</p>
           }
         </section>
-        <small>{{ t.privacy }}</small>
+
       } @else {
         @if (s.paper; as p) {
           <div class="paper-heading">
