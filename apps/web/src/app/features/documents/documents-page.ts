@@ -1,5 +1,6 @@
+import { BulkDelete } from '../../shared/data-table/bulk-delete';
+import { DocumentExport } from './document-export';
 import { DataTable, type TableColumn, type TableMenuAction, type TablePageRequest } from '../../shared/data-table/data-table';
-import { downloadJson } from '../../shared/data-table/download-json';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { PageHeader, StatusBadge, designCopy } from '../../shared/studio-ui';
@@ -10,19 +11,27 @@ import { CreateDocument } from './create-document';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
-import type { ClassroomSummary, DocumentPage, DocumentSummary, StudioDocument } from '../../../../../../libs/contracts/src';
+import type { ClassroomSummary, DocumentPage, DocumentSummary } from '../../../../../../libs/contracts/src';
 
 import { DocumentsApi } from './documents-api';
 import { ClassroomsApi } from '../classrooms/classrooms-api';
-import { Notifications } from '../../core/notifications';
 
 @Component({
   selector: 'studio-documents-page',
-  imports: [DataTable, HlmButton, HlmNativeSelect, FormsModule, Icon, PageHeader, StatusBadge, CreateDocument],
+  imports: [BulkDelete, DataTable, HlmButton, HlmNativeSelect, FormsModule, Icon, PageHeader, StatusBadge, CreateDocument],
+  providers: [DocumentExport],
   templateUrl: './documents-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentsPage implements OnInit, OnDestroy {
+  protected readonly deleteLabel = $localize`:@@deleteDocuments:Delete selected documents`;
+  protected readonly deleteItem = (item: DocumentSummary) => this.api.remove(item.id, item.updated);
+
+  protected itemsRemoved(deleted: readonly DocumentSummary[]) {
+    for (const item of deleted) this.table()?.deselect(item.id);
+    void this.retryPage();
+  }
+
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
 
@@ -31,7 +40,7 @@ export class DocumentsPage implements OnInit, OnDestroy {
   }
   private readonly api = inject(DocumentsApi);
   private readonly classes = inject(ClassroomsApi);
-  private readonly notifications = inject(Notifications);
+  protected readonly exporter = inject(DocumentExport);
   protected readonly tableHeading = $localize`:@@ui_5eb6fe96256e:All documents`;
   protected readonly searchLabel = $localize`:@@ui_ef37afa17c14:Search documents`;
   protected readonly rowActionsLabel = $localize`:@@documentActions:Document actions`;
@@ -42,8 +51,8 @@ export class DocumentsPage implements OnInit, OnDestroy {
     {
       label: $localize`:@@typeExportSelected:Export JSON`,
       icon: 'download',
-      disabled: this.exporting(),
-      run: () => void this.exportDocuments([item]),
+      disabled: this.exporter.exporting(),
+      run: () => void this.exporter.download([item]),
     },
   ];
   protected readonly columns: readonly TableColumn<DocumentSummary>[] = [
@@ -66,7 +75,6 @@ export class DocumentsPage implements OnInit, OnDestroy {
     total: this.page().total,
   }));
   protected readonly tableItems = computed(() => this.loading() || this.searchError() ? [] : this.page().items);
-  protected readonly exporting = signal(false);
   private requestedPage = 1;
   private searchToken = 0;
   private searchTimer?: ReturnType<typeof setTimeout>;
@@ -160,22 +168,6 @@ export class DocumentsPage implements OnInit, OnDestroy {
 
   protected open(item: DocumentSummary) {
     void this.vm.open(item.id, item.status === 'Planning' ? 'brief' : 'editor', true);
-  }
-
-  protected async exportDocuments(items: readonly DocumentSummary[]) {
-    if (this.exporting() || !items.length) return;
-    this.exporting.set(true);
-    try {
-      const documents: StudioDocument[] = [];
-      for (const item of items) {
-        documents.push(await this.api.get(item.id));
-      }
-      downloadJson('classroom-studio-documents.json', documents);
-    } catch (error) {
-      this.notifications.error(error instanceof Error ? error.message : $localize`:@@documentsExportFailed:Could not export the selected documents.`);
-    } finally {
-      this.exporting.set(false);
-    }
   }
 
   protected readonly summaryLabel = (item: DocumentSummary) => {

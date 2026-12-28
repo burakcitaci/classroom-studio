@@ -107,6 +107,11 @@ export class DataTable<Row extends TableRecord> {
     }
     return rows;
   });
+  protected readonly outsideFilterCount = computed(() => {
+    if (!this.allItems() || !this.selectedRows().length) return 0;
+    const matches = new Set(this.items().map(row => row.id));
+    return this.selectedRows().filter(row => !matches.has(row.id)).length;
+  });
   protected readonly selectionIds = computed(() => new Set(this.selectedRows().map(({ id }) => id)));
   protected readonly remoteActive = computed(() => this.selectedOnly() ? undefined : this.remote());
   private readonly localRows = computed(() => {
@@ -179,7 +184,6 @@ export class DataTable<Row extends TableRecord> {
   }
 
   protected changeQuery(value: string) {
-    this.clearSelection();
     this.query.set(value);
     this.resetPage();
   }

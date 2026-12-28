@@ -140,6 +140,28 @@ export class PostgresDocuments {
     };
   }
 
+  // The service holds the document lock. Preserve approved snapshots, grading data, evidence and generation history.
+  async deleteDraft(id: string) {
+    const links = await this.db.one<{ approved: boolean; papers: boolean; sources: boolean; runs: boolean }>(
+      `SELECT
+         EXISTS (SELECT 1 FROM revisions WHERE doc_id = $1 AND kind = 'Ready') AS approved,
+         EXISTS (SELECT 1 FROM revisions r JOIN grading_submissions p ON p.revision_id = r.id WHERE r.doc_id = $1) AS papers,
+         EXISTS (SELECT 1 FROM sources WHERE doc_id = $1) AS sources,
+         EXISTS (SELECT 1 FROM jobs WHERE doc_id = $1 OR audit->>'adaptedDocumentId' = $1::text) AS runs`,
+      id,
+    );
+    if (links?.papers)
+      throw new ApplicationError('conflict', 'This exam has submissions. Keep it with the original papers and grades.');
+    if (links?.approved)
+      throw new ApplicationError('conflict', 'An approved exam is protected. Keep it with its approved versions.');
+    if (links?.sources)
+      throw new ApplicationError('conflict', 'This document retains source evidence. Remove unreadable files or keep the document with its materials.');
+    if (links?.runs)
+      throw new ApplicationError('conflict', 'This document has generation history. Check AI activity for active or linked runs before deleting.');
+    await this.db.run('DELETE FROM revisions WHERE doc_id = $1', id);
+    await this.db.run('DELETE FROM documents WHERE id = $1', id);
+  }
+
   async activity(id: string): Promise<DocumentActivity> {
     if (!uuid.safeParse(id).success) throw new ApplicationError('missing', 'Document was not found.');
     const document = await this.db.one<{ edit: number }>('SELECT edit FROM documents WHERE id = $1', id);

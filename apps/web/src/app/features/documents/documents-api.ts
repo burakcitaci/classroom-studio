@@ -19,6 +19,12 @@ type Copy = 'student' | 'teacher';
 export class DocumentsApi {
   private readonly api = inject(StudioApi);
 
+  remove(id: string, updated: string) {
+    return this.api.request<void>('/documents/' + encodeURIComponent(id) + '?updated=' + encodeURIComponent(updated), {
+      method: 'DELETE',
+    });
+  }
+
   search(query: URLSearchParams) {
     return this.api.request<DocumentPage>('/documents/search?' + query);
   }

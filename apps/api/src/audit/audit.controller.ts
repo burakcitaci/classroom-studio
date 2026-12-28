@@ -1,11 +1,17 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import { auditSearchSchema } from '../../../../libs/contracts/src/index';
+import { Delete, HttpCode, Controller, Get, Param, Query } from '@nestjs/common';
+import { auditSearchSchema, uuid } from '../../../../libs/contracts/src/index';
 import { check } from '../http/validation';
 import { AuditService } from './audit.service';
 
 @Controller('audit')
 export class AuditController {
   constructor(private readonly audit: AuditService) {}
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Param('id') id: string) {
+    return this.audit.remove(check(uuid, id));
+  }
 
   @Get()
   list(@Query() query: unknown) {

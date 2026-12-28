@@ -1,0 +1,32 @@
+<button hlmBtn type="button" size="sm" variant="destructive" class="data-table-bulk-button"
+  [attr.aria-label]="label()" [disabled]="disabled() || busy()" aria-haspopup="dialog" (click)="confirm()">
+  <studio-icon name="trash" /><span>{{ label() }}</span>
+</button>
+@if (targets().length) {
+  <studio-teacher-dialog [title]="label()" [description]="description()" [busy]="busy()" (closed)="targets.set([])">
+    @if (errors().size) {
+      <p role="alert" i18n="@@bulkDeleteFailed">Some records could not be deleted. The remaining records are still selected.</p>
+    }
+    <p class="font-medium" i18n="@@bulkDeleteCount">Records to delete · {{ targets().length }}</p>
+    <ul class="max-h-60 list-disc overflow-y-auto ps-5 wrap-anywhere">
+      @for (row of targets(); track row.id) {
+        <li>
+          {{ identify()(row) }}
+          @if (errors().get(row.id); as reason) {
+            <p class="text-sm text-muted-foreground">{{ reason }}</p>
+          }
+        </li>
+      }
+    </ul>
+    <div dialog-footer class="button-row">
+      <button hlmBtn type="button" variant="outline" [disabled]="busy()" (click)="targets.set([])">{{ ui('Cancel') }}</button>
+      <button hlmBtn type="button" variant="destructive" [disabled]="busy() || disabled()" (click)="deleteConfirmed()">
+        @if (busy()) {
+          <span role="status" i18n="@@bulkDeleting">Deleting…</span>
+        } @else {
+          {{ label() }}
+        }
+      </button>
+    </div>
+  </studio-teacher-dialog>
+}

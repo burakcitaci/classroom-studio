@@ -66,8 +66,9 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
   const documentId = new URL(page.url()).searchParams.get('document');
   await page
     .getByRole('navigation', { name: 'Workspace', exact: true })
-    .getByRole('button', { name: 'Document types', exact: true })
+    .getByRole('button', { name: 'Documents', exact: true })
     .click();
+  await page.getByRole('main').getByRole('button', { name: 'Document types', exact: true }).click();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: title, exact: true }) });
@@ -257,6 +258,7 @@ test('selected types download together and bulk delete keeps failed types select
   await search.fill(second.title);
   await page.getByRole('checkbox', { name: second.title }).check();
   await expect(bar.getByText('2 selected')).toBeVisible();
+  await expect(bar.getByText('1 outside filters')).toBeVisible();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(bar).toBeInViewport();

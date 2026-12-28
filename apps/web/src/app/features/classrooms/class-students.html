@@ -8,7 +8,9 @@
     >{{ t.rosterError }} <button hlmBtn variant="outline" (click)="roster.reload()">{{ t.rosterRefresh }}</button></div
   >
 } @else if (roster.hasValue()) {
-  <studio-data-table
+  <studio-data-table #table
+    [bulkActions]="classroom().archived ? undefined : bulk"
+    bulkActionsLabel="Selected student actions" i18n-bulkActionsLabel="@@studentBulkActions"
     [items]="results()"
     [allItems]="rows()"
     [columns]="columns"
@@ -21,6 +23,11 @@
     [rowActions]="actions"
     [empty]="empty"
     (rowOpen)="open($event)" />
+  <ng-template #bulk let-items>
+    <studio-bulk-delete [items]="items" [label]="deleteLabel" [remove]="deleteItem"
+      description="Permanently delete these roster entries? Students linked to papers are protected. Grades and submissions stay linked." i18n-description="@@deleteStudentsHelp"
+      [disabled]="saving() || classroom().archived" [identify]="studentLabel" (removed)="itemsRemoved($event)" />
+  </ng-template>
   <ng-template #cells let-student let-column="column">
     @switch (column) {
       @case ('code') {

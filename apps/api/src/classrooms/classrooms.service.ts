@@ -24,6 +24,8 @@ export interface ClassroomRepository {
   transaction<T>(work: () => Promise<T>): Promise<T>;
   list(): Promise<ClassroomSummary[]>;
   students(classId: string): Promise<Student[]>;
+  removeClass(id: string): Promise<boolean>;
+  removeStudent(classId: string, id: string, name: string): Promise<boolean>;
   saveStudent(classId: string, id: string, name: string, create: boolean): Promise<boolean>;
   find(id: string, lock?: boolean): Promise<Classroom | undefined>;
   lessons(id: string): Promise<Lesson[]>;
@@ -47,6 +49,24 @@ export class ClassroomsService {
 
   list() {
     return this.store.list();
+  }
+
+  removeClass(id: string, expected: Pick<Classroom, 'title' | 'archived'>) {
+    return this.store.transaction(async () => {
+      const current = await this.get(id, true);
+      if (current.title !== expected.title || current.archived !== expected.archived)
+        throw new ApplicationError('conflict', 'Class changed. Refresh the list and select it again.');
+      if (!(await this.store.removeClass(id)))
+        throw new ApplicationError('conflict', 'This class has lessons, students, documents, topics or materials. Move its documents or archive the class to keep its contents.');
+    });
+  }
+
+  removeStudent(classId: string, id: string, name: string) {
+    return this.store.transaction(async () => {
+      await this.lockOpenClass(classId);
+      if (!(await this.store.removeStudent(classId, id, name)))
+        throw new ApplicationError('conflict', 'The student changed or has linked papers. Refresh the roster and check the paper links before deleting.');
+    });
   }
 
   async students(classId: string) {

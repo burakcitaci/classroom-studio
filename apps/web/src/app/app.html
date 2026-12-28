@@ -77,14 +77,14 @@
         @if (currentDestination === 'assessments') {
           <button class="crumb" (click)="navigate('assessments')" i18n="@@assessmentsNav">Assessments</button>
         } @else {
-        <button
-          class="crumb document-back"
-          [disabled]="vm.savingPlan"
-          aria-label="Back to documents"
-          i18n-aria-label="@@backToDocuments"
-          (click)="navigate('documents')"
-          >{{ ui('Documents') }}</button
-        >
+          <button
+            class="crumb document-back"
+            [disabled]="vm.savingPlan"
+            aria-label="Back to documents"
+            i18n-aria-label="@@backToDocuments"
+            (click)="navigate('documents')"
+            >{{ ui('Documents') }}</button
+          >
         }
         @if (doc.context; as context) {
           <studio-icon name="chevron" /><button

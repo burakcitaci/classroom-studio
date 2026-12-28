@@ -53,7 +53,7 @@ export class GradingApi {
       key,
     });
   }
-  remove(p: Paper) {
+  remove(p: Pick<Paper, 'id' | 'edit'>) {
     return this.api.request<void>(this.root + 'submissions/' + p.id + '?edit=' + p.edit, { method: 'DELETE' });
   }
 }

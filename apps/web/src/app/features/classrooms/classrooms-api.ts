@@ -24,6 +24,16 @@ export class ClassroomsApi {
     return this.api.request<ClassChatReply>('/classes/chat', { method: 'POST', body: input });
   }
 
+  removeClass({ id, title, archived }: ClassroomSummary) {
+    return this.api.request<void>('/classes/' + id, { method: 'DELETE', body: { title, archived } });
+  }
+
+  removeStudent(classId: string, student: Student) {
+    return this.api.request<void>('/classes/' + classId + '/students/' + student.id, {
+      method: 'DELETE', body: { name: student.name },
+    });
+  }
+
   list() {
     return this.api.request<ClassroomSummary[]>('/classes');
   }

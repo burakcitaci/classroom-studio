@@ -139,6 +139,11 @@ export class GradingStore {
     this.retryInput = '';
     this.dirty.set(false);
   }
+  async removePaper(paper: Pick<SubmissionRow, 'id' | 'edit'>) {
+    if (this.busy() || this.dirty() || this.paper) throw new Error(t.conflict);
+    await this.api.remove(paper);
+  }
+
   refresh() {
     return this.run(() => this.load());
   }

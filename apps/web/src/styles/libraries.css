@@ -374,9 +374,10 @@ studio-document-types-manager {
   width: 52px;
 }
 .data-table .data-table-primary {
-  width: min(18rem, 32%);
+  width: 12rem;
 }
 .data-table .studio-table-record-label {
+  white-space: nowrap;
   min-width: 0;
 }
 .type-output-cell [data-slot='badge'] {
@@ -412,11 +413,13 @@ studio-document-types-manager {
   height: 40px;
   padding-block: 4px;
 }
+.data-table tbody td:not(.data-table-selection-cell, .data-table-actions-cell) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .data-table tbody td {
   height: 48px;
   padding-block: 6px;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 .data-table {
   font-variant-numeric: tabular-nums;
@@ -544,6 +547,8 @@ studio-document-types-manager {
 }
 .data-table-action-count {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   gap: 4px;
   padding-inline-start: 8px;

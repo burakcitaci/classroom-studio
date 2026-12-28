@@ -20,6 +20,7 @@ import { ApplicationError } from '../application-error';
 import type { DocumentChanges } from './document-changes';
 
 interface DocumentWorkspace {
+  deleteDraft(id: string): Promise<void>;
   list(): Promise<DocumentSummary[]>;
   searchDocuments(search: DocumentSearch): Promise<DocumentPage>;
   activity(id: string): Promise<DocumentActivity>;
@@ -67,6 +68,17 @@ export class DocumentsService {
 
   search(search: DocumentSearch) {
     return this.store.searchDocuments(search);
+  }
+
+  remove(id: string, updated: string) {
+    return this.store.transaction(async () => {
+      const current = await this.store.document(id, true);
+      if (current.updated !== updated)
+        throw new ApplicationError('conflict', 'This document changed. Refresh the list and select it again.');
+      if (current.ready)
+        throw new ApplicationError('conflict', 'An approved exam is protected. Keep it with its approved versions.');
+      await this.store.deleteDraft(id);
+    });
   }
 
   document(id: string) {

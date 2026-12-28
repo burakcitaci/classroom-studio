@@ -12,11 +12,21 @@
 } @else if (exams.isLoading()) {
   <studio-skeleton />
 } @else {
-  <studio-data-table [items]="filtered()" [columns]="columns" heading="Assessments" i18n-heading="@@assessmentsNav"
+  <studio-data-table [items]="filtered()" [allItems]="allExams()"
+    [bulkActions]="bulkActions" bulkActionsLabel="Selected assessment actions" i18n-bulkActionsLabel="@@assessmentBulkActions" [columns]="columns" heading="Assessments" i18n-heading="@@assessmentsNav"
     searchLabel="Search assessments or classes" i18n-searchLabel="@@assessmentSearch"
     [(query)]="search" [defaultSort]="order" [rowActions]="actions" [cells]="cells" [filters]="filters" [empty]="empty"
     rowActionsLabel="Assessment actions" i18n-rowActionsLabel="@@assessmentActions"
     pagesLabel="Assessment pages" i18n-pagesLabel="@@assessmentPages" (rowOpen)="open($event)" />
+  <ng-template #bulkActions let-items>
+    <button hlmBtn variant="outline" type="button" size="sm" class="data-table-bulk-button"
+      [disabled]="exporter.exporting()" (click)="exporter.download(items)">
+      <studio-icon name="download" /><span i18n="@@typeExportSelected">Export JSON</span>
+    </button>
+    <studio-bulk-delete [items]="items" [label]="deleteLabel" [remove]="deleteItem"
+      description="Permanently delete these assessments and their draft versions from Documents and the class? Approved versions and submitted papers are protected." i18n-description="@@deleteAssessmentsHelp"
+      [disabled]="exporter.exporting()" (removed)="itemsRemoved($event)" />
+  </ng-template>
   <ng-template #filters>
     @if (!classDocuments()) {
       <select hlmNativeSelect aria-label="Filter by class" i18n-aria-label="@@ui_a5a9088b9155" #classFilter [value]="classId()"

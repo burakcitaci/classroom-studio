@@ -53,6 +53,30 @@ before(async () => {
   folder = await mkdtemp(join(tmpdir(), 'classroom-api-'));
   await start();
 });
+test('delete guards check draft timestamps, class contents and roster identity', async () => {
+  const remove = (path, body) => client.send(path, { method: 'DELETE', body });
+  const doc = await client.create();
+  const path = '/documents/' + doc.id;
+  assert.equal((await remove(path)).status, 400);
+  assert.equal((await remove(path + '?updated=2020-01-01T00:00:00.000Z')).status, 409);
+  assert.equal((await remove(path + '?updated=' + encodeURIComponent(doc.updated))).status, 204);
+  assert.equal((await client.send(path)).status, 404);
+
+  const room = await client.json('/classes', {
+    method: 'POST', body: { title: 'Delete guard', subject: 'History', grade: '10' },
+  });
+  const url = '/classes/' + room.id;
+  const expected = { title: room.title, archived: false };
+  await client.json(url + '/students', { method: 'POST', body: { name: 'Test Student' } });
+  const [student] = await client.json(url + '/students');
+  const person = url + '/students/' + student.id;
+  assert.equal((await remove(url, expected)).status, 409);
+  assert.equal((await remove(person, { name: 'Outdated' })).status, 409);
+  assert.equal((await remove(person, { name: student.name })).status, 204);
+  assert.equal((await remove(url, { ...expected, archived: true })).status, 409);
+  assert.equal((await remove(url, expected)).status, 204);
+});
+
 test('grading keeps private answers separate and requires an explicit verified score', async () => {
   const doc = await client.create();
   const questionId = randomUUID();
@@ -161,6 +185,9 @@ test('grading keeps private answers separate and requires an explicit verified s
   const listStudents = '/classes/' + firstRoom.id + '/students';
   const [person] = await client.json(listStudents);
   assert.equal(person.id,linked.studentId);
+  assert.equal((await client.send(listStudents + '/' + person.id, { method: 'DELETE', body: { name: person.name } })).status, 409);
+  const approved = await client.doc(doc.id);
+  assert.equal((await client.send(path + '?updated=' + encodeURIComponent(approved.updated), { method: 'DELETE' })).status, 409);
   assert.equal(person.paperCount,1);
   assert.equal(person.lastExamDate,identity.examDate);
   const crossClass = { ...identity, edit:linked.edit, link:{ action:'link',classId:secondRoom.id, studentId:person.id } };
@@ -535,7 +562,12 @@ test('all modes are repeatable, respect source scope and save excerpts and graph
   const failed = await client.terminal(doc.id, await client.attempt(doc, { ...settings, rag: 'Basic', sources: [] }));
   assert.equal(failed.stage, 'failed');
   assert.match(failed.error, /No useful content excerpts/);
-  assert.equal((await client.jobList(doc.id)).length, 9);
+  const history = await client.jobList(doc.id);
+  assert.equal(history.length, 9);
+  const linked = history.find(job => job.versionId);
+  assert.equal((await client.send('/audit/' + linked.id, { method: 'DELETE' })).status, 409);
+  assert.equal((await client.send('/audit/' + failed.id, { method: 'DELETE' })).status, 204);
+  assert.equal((await client.jobList(doc.id)).length, 8);
   assert.doesNotMatch(output, /TEST_NOTE_ONLY|SECRET_EXCLUDED|SECRET_FOREIGN/);
 });
 

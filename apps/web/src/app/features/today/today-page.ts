@@ -48,6 +48,7 @@ export class TodayPage {
       };
     },
   });
+
   protected readonly recent = resource({
     loader: async () => {
       const query = new URLSearchParams({ page: '1', pageSize: '6', sort: 'updated', direction: 'descending' });
@@ -64,6 +65,7 @@ export class TodayPage {
       }));
     },
   });
+
   protected async openRecent(id: string, planning: boolean, version?: string) {
     await this.vm.open(id, version ? 'submissions' : planning ? 'brief' : 'editor', true);
     if (version && this.vm.doc?.id === id && this.vm.tab === 'submissions') {

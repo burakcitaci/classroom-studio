@@ -1,3 +1,4 @@
+import { BulkDelete } from '../../shared/data-table/bulk-delete';
 import { finalizedScores } from './review-summary';
 import {
   computed,
@@ -41,6 +42,7 @@ type PaperRow = SubmissionRow & { title: string };
     FormsModule,
     HlmButton,
     DataTable,
+    BulkDelete,
     HlmNativeSelect,
     HlmCard,
     HlmBadge,
@@ -60,6 +62,18 @@ export class GradingPanel {
   protected readonly editing = signal<PaperRow | null>(null);
   protected readonly date = new Intl.DateTimeFormat(interfaceLocale, { timeZone: 'UTC' });
   protected readonly parseDate = Date.parse;
+  protected readonly deleting = signal(false);
+  protected readonly deleteLabel = $localize`:@@deletePapers:Delete selected papers`;
+  protected readonly paperActionsLabel = $localize`:@@paperBulkActions:Selected paper actions`;
+  protected readonly deletePaper = (item: PaperRow) => this.s.removePaper(item);
+  protected readonly paperLabel = (item: PaperRow) =>
+    item.title === item.paperCode ? item.title : item.title + ' · ' + item.paperCode;
+
+  protected papersRemoved(rows: readonly PaperRow[]) {
+    for (const row of rows) this.table().deselect(row.id);
+    void this.s.refresh();
+  }
+
   protected readonly codeLabel = (p: PaperRow) => (p.linkedName || p.studentName ? p.paperCode : '');
   readonly documentId = input.required<string>();
   readonly revision = input.required<Revision>();
@@ -189,7 +203,7 @@ export class GradingPanel {
   }
   private workspace = inject(WorkspaceStore);
   ngOnInit() {
-    this.workspace.gradingHasPendingWork = () => this.s.dirty() || this.s.busy();
+    this.workspace.gradingHasPendingWork = () => this.deleting() || this.s.dirty() || this.s.busy();
     this.s.init(this.documentId(), this.revision().id);
   }
   ngOnDestroy() {

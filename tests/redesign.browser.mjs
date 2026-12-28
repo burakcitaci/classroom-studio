@@ -95,7 +95,7 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?view=documents&lang=en');
   await page.getByLabel('Filter by status', { exact: true }).selectOption('Draft');
-  await expect(page.getByRole('table').getByRole('button', { name: /Mobile ecology quiz/ })).toBeVisible();
+  await expect(page.getByRole('table').getByRole('button', { name: /^Mobile ecology quiz/ })).toBeVisible();
   const clear = page.getByRole('button', { name: 'Clear filters', exact: true });
   await clear.click();
   await expect(clear).toHaveCount(0);
@@ -106,9 +106,12 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
     fullPage: true,
     animations: 'disabled',
   });
+  await expect(page.getByRole('button', { name: 'Document types', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Workspace', exact: true });
-  await expect(sheet.getByRole('button', { name: 'Document types', exact: true })).toBeVisible();
+  await expect(sheet.getByRole('navigation').getByRole('button')).toHaveText([
+    'Today', 'Classes', 'Documents', 'Assessments', 'AI activity',
+  ]);
   await expect(sheet.getByRole('combobox', { name: 'Interface language', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('redesigned-navigation-mobile.png'), animations: 'disabled' });
   await sheet.getByRole('button', { name: 'Classes', exact: true }).click();
@@ -202,7 +205,7 @@ test('document search retries the requested page and recovers when that page dis
   await page.goto('/?view=documents&lang=en');
   await page.getByRole('button', { name: 'Next page' }).click();
   await page.getByRole('button', { name: 'Retry' }).click();
-  await expect(page.getByRole('button', { name: /Pagination recovery fixture/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Pagination recovery fixture/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next page' })).toHaveCount(0);
   expect(pageTwoRequests).toBe(2);
 });

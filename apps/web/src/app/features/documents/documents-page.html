@@ -64,9 +64,12 @@
 </ng-template>
 <ng-template #bulkActions let-items>
   <button hlmBtn variant="outline" type="button" size="sm" class="data-table-bulk-button"
-    [disabled]="exporting()" (click)="exportDocuments(items)">
+    [disabled]="exporter.exporting()" (click)="exporter.download(items)">
     <studio-icon name="download" /><span i18n="@@typeExportSelected">Export JSON</span>
   </button>
+  <studio-bulk-delete [items]="items" [label]="deleteLabel" [remove]="deleteItem"
+    description="Permanently delete these documents and their draft versions? Approved exams, student work, source materials and generation history are protected." i18n-description="@@deleteDocumentsHelp"
+    [disabled]="exporter.exporting() || loading()" (removed)="itemsRemoved($event)" />
 </ng-template>
 <ng-template #status>
   @if (loading()) {

@@ -20,7 +20,7 @@
   </section>
 </div>
 
-<studio-data-table
+<studio-data-table #table
   [items]="tableItems()"
   [columns]="columns"
   [heading]="heading"
@@ -99,6 +99,9 @@
     (click)="exportRecords(items)">
     <studio-icon name="download" /><span i18n="@@auditExportSelected">Export JSON</span>
   </button>
+  <studio-bulk-delete [items]="items" [label]="deleteLabel" [remove]="deleteItem"
+    description="Permanently delete these AI activity records? Active runs and runs linked to versions, proposals or copies are protected." i18n-description="@@deleteRunsHelp"
+    [disabled]="exporting() || loading()" [identify]="runLabel" (removed)="itemsRemoved($event)" />
 </ng-template>
 
 <ng-template #status>

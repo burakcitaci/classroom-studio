@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Delete, HttpCode, Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import {
   documentContextInputSchema,
@@ -72,6 +72,12 @@ export class DocumentsController {
   @Post()
   create(@Body() body: unknown) {
     return this.documents.create(check(createSchema, body));
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Param('id') id: string, @Query('updated') updated: string) {
+    return this.documents.remove(check(uuid, id), check(z.iso.datetime(), updated));
   }
 
   @Get(':id')

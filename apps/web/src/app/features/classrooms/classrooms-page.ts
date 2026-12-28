@@ -1,3 +1,4 @@
+import { BulkDelete } from '../../shared/data-table/bulk-delete';
 import { AssessmentsPage } from '../assessments/assessments-page';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
@@ -72,6 +73,7 @@ const example: ClassroomInput = {
 @Component({
   selector: 'studio-classrooms-page',
   imports: [
+    BulkDelete,
     HlmCard,
     HlmSheet,
     HlmButton,
@@ -94,6 +96,28 @@ const example: ClassroomInput = {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClassroomsPage {
+  protected readonly deleteLabel = $localize`:@@deleteClasses:Delete selected classes`;
+  protected readonly deleteItem = (item: ClassroomSummary) => this.api.removeClass(item);
+  protected readonly classLabel = (item: ClassroomSummary) =>
+    [item.title, item.subject, item.grade, item.schoolYear].filter(Boolean).join(' · ');
+
+  protected refreshClassDocuments(deleted: readonly DocumentSummary[]) {
+    const ids = new Set(deleted.map(item => item.id));
+    this.detail.update(data => data && {
+      ...data,
+      documents: data.documents.filter(item => !ids.has(item.id)),
+      lessons: data.lessons.map(lesson => ({
+        ...lesson,
+        documentCount: lesson.documentCount - deleted.filter(item => item.context?.lessonId === lesson.id).length,
+      })),
+    });
+  }
+  protected itemsRemoved(deleted: readonly ClassroomSummary[]) {
+    for (const item of deleted) this.table()?.deselect(item.id);
+    const ids = new Set(deleted.map(item => item.id));
+    this.classes.update(items => items.filter(item => !ids.has(item.id)));
+  }
+
   protected readonly ui = ui;
   private readonly table = viewChild(DataTable);
   protected readonly classesHeading = $localize`:@@ui_ed1846afee3b:Classes`;

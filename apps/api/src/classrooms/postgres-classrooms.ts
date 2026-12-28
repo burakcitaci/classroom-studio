@@ -57,6 +57,33 @@ export class PostgresClassrooms implements ClassroomRepository {
     );
   }
 
+  async removeClass(id: string) {
+    const result = await this.store.run(
+      `DELETE FROM classrooms WHERE id = $1
+       AND NOT EXISTS (SELECT 1 FROM documents WHERE class_id = $1)
+       AND NOT EXISTS (SELECT 1 FROM lessons WHERE class_id = $1)
+       AND NOT EXISTS (SELECT 1 FROM class_students WHERE class_id = $1)
+       AND NOT EXISTS (SELECT 1 FROM class_topics WHERE class_id = $1)
+       AND NOT EXISTS (SELECT 1 FROM class_materials WHERE class_id = $1)`,
+      id,
+    );
+    return result.changes === 1;
+  }
+
+  async removeStudent(classId: string, id: string, name: string) {
+    const student = await this.store.one(
+      'SELECT id FROM class_students WHERE class_id = $1 AND id = $2 AND name = $3 FOR UPDATE',
+      classId, id, name,
+    );
+    if (!student) return false;
+    const result = await this.store.run(
+      `DELETE FROM class_students WHERE class_id = $1 AND id = $2
+       AND NOT EXISTS (SELECT 1 FROM grading_submissions WHERE student_id = $2)`,
+      classId, id,
+    );
+    return result.changes === 1;
+  }
+
   async saveStudent(classId: string, id: string, name: string, create: boolean) {
     const sql = create
       ? 'INSERT INTO class_students(class_id,id,name) VALUES($1,$2,$3)'

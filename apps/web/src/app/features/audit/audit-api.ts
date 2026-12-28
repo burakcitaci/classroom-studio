@@ -6,6 +6,10 @@ import { StudioApi } from '../../core/studio-api';
 export class AuditApi {
   private readonly api = inject(StudioApi);
 
+  remove(id: string) {
+    return this.api.request<void>('/audit/' + encodeURIComponent(id), { method: 'DELETE' });
+  }
+
   search(input: AuditSearch) {
     const query = new URLSearchParams({
       query: input.query,

@@ -70,6 +70,8 @@
             class="block min-w-0"
             [items]="visiblePapers()"
             [allItems]="rows()"
+            [bulkActions]="bulk"
+            [bulkActionsLabel]="paperActionsLabel"
             [heading]="t.back"
             [columns]="columns"
             [searchLabel]="t.subSearch"
@@ -84,6 +86,11 @@
             [filters]="filters"
             [empty]="noResults"
             (rowOpen)="inspect($event.id)" />
+          <ng-template #bulk let-items>
+            <studio-bulk-delete [items]="items" [label]="deleteLabel" [identify]="paperLabel" [remove]="deletePaper"
+              description="Delete these papers, including their answers, feedback and finalized grades? Backups will retain existing copies."
+              i18n-description="@@deletePapersHelp" [disabled]="s.busy() || s.dirty()" (busyChange)="deleting.set($event)" (removed)="papersRemoved($event)" />
+          </ng-template>
           <ng-template #filters>
             <select
               hlmNativeSelect

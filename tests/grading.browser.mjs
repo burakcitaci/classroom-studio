@@ -1,3 +1,4 @@
+import { seedExam } from './exam-fixture.mjs';
 import { test, expect } from '@playwright/test';
 for (const lang of ['en', 'de'])
   test('teacher verifies a typed exam in ' + lang, async ({ page }) => {
@@ -81,12 +82,13 @@ for (const lang of ['en', 'de'])
     await statusFilter.selectOption('review');
     await expect(submission).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
-    await submission.getByRole('button', { name: /P-017/ }).click();
+    await submission.getByRole('button', { name: 'P-017', exact: true }).click();
     await page.getByLabel(/Awarded points|Vergebene Punkte/).fill('7');
     page.once('dialog', (dialog) => dialog.accept());
-    await btn('Finalize grade', 'Note festlegen').click();
+    await btn('Finalize grade · P-017', 'Note festlegen · P-017').click();
     await expect(sheet).toContainText('7/10 · 70% · C');
     await expect(page.getByLabel(/Awarded points|Vergebene Punkte/)).toBeDisabled();
+    await expect(sheet.locator('strong').filter({ hasText: de ? /^Endnote · 7\/10/ : /^Final grade · 7\/10/ })).toBeVisible();
     await page.reload();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(sheet.getByRole('row').filter({ hasText: 'P-017' })).toContainText('7/10 · 70% · C');
@@ -132,62 +134,14 @@ test('finalized papers retain the AI subtotal when one answer has no suggestion'
   page.once('dialog', (dialog) => dialog.accept());
   await finalize.click();
   await expect(page.getByLabel(/Awarded points/)).toBeDisabled();
+  await expect(panel.getByText(/^Final grade · 12\/15/)).toBeVisible();
   await page.reload();
   const paper = panel.getByRole('row').filter({ hasText: 'P-020' });
   await expect(paper).toContainText('Partial · 10/10');
   await expect(paper).toContainText('12/15 · 80%');
-  await paper.getByRole('button', { name: /P-020/ }).click();
+  await paper.getByRole('button', { name: 'P-020', exact: true }).click();
   await expect(panel).toContainText('Missing AI marks for tasks 2');
 });
-
-async function seedExam(page, includeSecond = false, classId) {
-  const doc = await (
-    await page.request.post('/api/documents', {
-      data: { kind: 'Exam', ...(classId ? { context: { classId, lessonId: null } } : {}) },
-    })
-  ).json();
-  const path = '/api/documents/' + doc.id;
-  const draft = {
-    title: 'Arithmetic',
-    instructions: '',
-    warnings: [],
-    teacherNotes: '',
-    evidence: [],
-    sections: [
-      {
-        id: crypto.randomUUID(),
-        title: 'Math',
-        instructions: '',
-        questions: [
-          {
-            id: crypto.randomUUID(),
-            prompt: '6 × 7?',
-            points: 10,
-            lines: 1,
-            answer: '42',
-            rubric: 'Correct result',
-            citations: [],
-          },
-        ],
-      },
-    ],
-  };
-  if (includeSecond) {
-    draft.sections[0].questions.push({
-      id: crypto.randomUUID(),
-      prompt: '2 × 4?',
-      points: 5,
-      lines: 1,
-      answer: '8',
-      rubric: 'Correct result',
-      citations: [],
-    });
-  }
-  const { edit } = await (
-    await page.request.patch(path, { data: { edit: doc.edit, settings: doc.settings, draft } })
-  ).json();
-  return { doc, path, draft, edit };
-}
 
 test('submissions guide approval and keep uploads scoped to the version the class took', async ({ page }) => {
   const lang = 'en';
@@ -363,4 +317,56 @@ test('upload a named paper, add the student, then match the next exam to the sam
   await expect(dialog).toHaveCount(0);
   const updated = await (await page.request.get(rosterPath)).json();
   expect(updated.find((person) => person.id === correct.id).paperCount).toBe(3);
+});
+
+test('bulk paper removal confirms its scope, handles a conflict and retries only the remaining paper', async ({ page }) => {
+  const { doc, path, edit } = await seedExam(page);
+  const response = await page.request.post(path + '/versions', { data: { edit, kind: 'Ready' } });
+  expect(response.ok()).toBe(true);
+  const version = await response.json();
+  const api = '/api/documents/' + doc.id + '/versions/' + version.id + '/grading/submissions';
+  for (const paperCode of ['BATCH-A', 'BATCH-B']) {
+    const response = await page.request.post(api, {
+      headers: { 'idempotency-key': crypto.randomUUID() },
+      multipart: {
+        paperCode,
+        scale: 'null',
+        file: {
+          name: 'third.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from('Q1\n42'),
+        },
+      },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  await page.goto('/?document=' + doc.id + '&view=submissions&lang=en');
+  const panel = page.locator('#panel-submissions');
+  const actions = page.getByRole('group', { name: 'Selected paper actions' });
+  const button = actions.getByRole('button', { name: 'Delete selected papers' });
+  const dialog = page.getByRole('dialog', { name: 'Delete selected papers' });
+  await expect(panel.getByRole('row').filter({ hasText: /BATCH-[AB]/ })).toHaveCount(2);
+  await expect(panel.getByRole('row').filter({ hasText: /BATCH-[AB]/ }).getByText(/Grading/)).toHaveCount(0, { timeout: 12000 });
+  await panel.getByRole('columnheader').getByRole('checkbox').check();
+  await button.click();
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(dialog).toHaveCount(0);
+  const list = async () => (await page.request.get(api)).json();
+  const original = await list();
+  expect(original).toHaveLength(2);
+  const failed = original.find(row => row.paperCode === 'BATCH-B');
+  await page.route('**/submissions/' + failed.id + '?*', route =>
+    route.fulfill({ status: 409, json: { message: 'Paper changed' } }), { times: 1 });
+  await button.click();
+  const confirm = dialog.getByRole('button', { name: 'Delete selected papers' });
+  await confirm.click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveText(['BATCH-B']);
+  await expect.poll(async () => (await list()).map(row => row.id)).toEqual([failed.id]);
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(dialog).toHaveCount(0);
+  await expect(actions).toHaveCount(0);
+  await expect.poll(list).toEqual([]);
 });

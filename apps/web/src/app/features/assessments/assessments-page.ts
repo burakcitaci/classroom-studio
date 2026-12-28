@@ -1,8 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal, viewChild } from '@angular/core';
+import { BulkDelete } from '../../shared/data-table/bulk-delete';
+import { DocumentExport } from '../documents/document-export';
+import { output, ChangeDetectionStrategy, Component, computed, inject, input, resource, signal, viewChild } from '@angular/core';
 import { initialSettings, isExamPlan, type DocumentSummary } from '../../../../../../libs/contracts/src';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { DataTable, type TableColumn, type TableMenuAction } from '../../shared/data-table/data-table';
+import { Icon } from '../../shared/icon/icon';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { PageHeader, Skeleton, StatusBadge } from '../../shared/studio-ui';
@@ -18,16 +21,31 @@ function isAssessment(item: DocumentSummary) {
 
 @Component({
   selector: 'studio-assessments-page',
-  imports: [AssessmentProgress, CreateDocument, DataTable, HlmButton, HlmNativeSelect, PageHeader, Skeleton, StatusBadge],
+  imports: [BulkDelete, AssessmentProgress, CreateDocument, DataTable, HlmButton, HlmNativeSelect, Icon, PageHeader, Skeleton, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [DocumentExport],
   templateUrl: './assessments-page.html',
 })
 export class AssessmentsPage {
+  protected readonly deleteLabel = $localize`:@@deleteAssessments:Delete selected assessments`;
+  protected readonly deleteItem = (item: DocumentSummary) => this.api.remove(item.id, item.updated);
+  readonly documentsRemoved = output<readonly DocumentSummary[]>();
+  protected itemsRemoved(deleted: readonly DocumentSummary[]) {
+    for (const item of deleted) this.table()?.deselect(item.id);
+    if (this.classDocuments()) this.documentsRemoved.emit(deleted);
+    else {
+      const ids = new Set(deleted.map(item => item.id));
+      this.exams.update(rows => rows?.filter(item => !ids.has(item.id)));
+    }
+  }
+
   readonly classDocuments = input<DocumentSummary[]>();
   private readonly api = inject(DocumentsApi);
   protected readonly vm = inject(WorkspaceStore);
   protected readonly ui = ui;
   protected readonly matchesLabel = $localize`:@@assessmentNoMatch:No assessments match these filters.`;
+  protected readonly exporter = inject(DocumentExport);
+  protected readonly allExams = computed(() => this.exams.value() ?? []);
   protected readonly showCreate = signal(false);
   protected readonly search = signal('');
   protected readonly classId = signal('');
@@ -68,7 +86,7 @@ export class AssessmentsPage {
 
   protected readonly classes = computed(() => {
     const classes = new Map<string, string>();
-    for (const item of this.exams.value() ?? []) {
+    for (const item of this.allExams()) {
       if (item.context) classes.set(item.context.classId, item.context.classTitle);
     }
     return [...classes].sort((a, b) => a[1].localeCompare(b[1], interfaceLocale));
@@ -76,11 +94,14 @@ export class AssessmentsPage {
 
   protected readonly filtered = computed(() => {
     const query = this.search().trim().toLocaleLowerCase(interfaceLocale);
-    return this.exams.value()?.filter(item =>
-      (!this.classId() || item.context?.classId === this.classId()) &&
-      (!this.status() || item.status === this.status()) &&
-      [item.title, item.context?.classTitle, item.subject, item.documentType?.title ?? ui(item.kind)].join(' ').toLocaleLowerCase(interfaceLocale).includes(query),
-    ) ?? [];
+    const classId = this.classId();
+    const status = this.status();
+    return this.allExams().filter(item => {
+      if (classId && item.context?.classId !== classId) return false;
+      if (status && item.status !== status) return false;
+      const fields = [item.title, item.context?.classTitle, item.subject, item.documentType?.title ?? ui(item.kind)];
+      return fields.join(' ').toLocaleLowerCase(interfaceLocale).includes(query);
+    });
   });
 
   protected clearFilters() {

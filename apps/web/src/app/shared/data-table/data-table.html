@@ -134,14 +134,15 @@
     <footer class="studio-table-footer">
       @if (bulkActions() && selectedRows().length && total() === undefined) {
         <span aria-live="polite" i18n="@@typeBulkCount">{{ selectedRows().length }} selected</span>
-      } @else if (bulkActions() && total() !== undefined && (!remote() || selectedRows().length)) {
+      } @else if (bulkActions() && total() !== undefined && selectedRows().length) {
         <span aria-live="polite" i18n="@@typeSelectionCount">{{ selectedRows().length }} of {{ total() }} selected</span>
       } @else if (rows().length) {
-        @if (lastPage() && total() !== undefined && !selectedOnly()) {
-          <span aria-live="polite" i18n="@@collectionTotal">{{ total() }} records</span>
-        } @else {
+        <div class="button-row" aria-live="polite">
           <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
-        }
+          @if (total() !== undefined && !selectedOnly()) {
+            <span i18n="@@collectionTotal">{{ total() }} records</span>
+          }
+        </div>
       }
       <div class="data-table-pagination">
         <label>
@@ -180,6 +181,9 @@
     <div class="data-table-action-bar" role="group" [attr.aria-label]="bulkActionsLabel()">
       <div class="data-table-action-count">
         <span i18n="@@typeBulkCount">{{ selectedRows().length }} selected</span>
+        @if (outsideFilterCount()) {
+          <span aria-live="polite" i18n="@@tableOutsideFilter">{{ outsideFilterCount() }} outside filters</span>
+        }
         <button hlmBtn variant="ghost" size="icon" type="button" aria-label="Clear selection"
           i18n-aria-label="@@typeClearSelection" (click)="clearSelection()"><studio-icon name="x" /></button>
       </div>

@@ -1,10 +1,11 @@
+import { BulkDelete } from '../../shared/data-table/bulk-delete';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput } from '../../shared/helm/hlm-field';
 import { DataTable, type TableColumn, type TableMenuAction } from '../../shared/data-table/data-table';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
 import { ClassroomsApi } from './classrooms-api';
-import { ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
+import { viewChild, ChangeDetectionStrategy, Component, computed, inject, input, resource, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { Classroom, Student } from '../../../../../../libs/contracts/src';
 import { PageHeader } from '../../shared/studio-ui';
@@ -14,11 +15,21 @@ type StudentRow = Student & { title: string };
 
 @Component({
   selector: 'studio-class-students',
-  imports: [DataTable, FormsModule, PageHeader, TeacherDialog, HlmButton, HlmField, HlmInput],
+  imports: [BulkDelete, DataTable, FormsModule, PageHeader, TeacherDialog, HlmButton, HlmField, HlmInput],
   templateUrl: './class-students.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ClassStudents {
+  private readonly table = viewChild(DataTable);
+  protected readonly deleteLabel = $localize`:@@deleteStudents:Delete selected students`;
+  protected readonly deleteItem = (item: StudentRow) => this.api.removeStudent(this.classroom().id, item);
+  protected readonly studentLabel = (item: StudentRow) => item.title + ' · ' + item.id.slice(0, 8);
+  protected itemsRemoved(deleted: readonly StudentRow[]) {
+    for (const item of deleted) this.table()?.deselect(item.id);
+    const ids = new Set(deleted.map(item => item.id));
+    this.roster.update(rows => rows?.filter(item => !ids.has(item.id)));
+  }
+
   readonly classroom = input.required<Classroom>();
   private readonly api = inject(ClassroomsApi);
   protected readonly t = studentCopy;

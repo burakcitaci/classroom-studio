@@ -1,5 +1,14 @@
 // Display labels only. Persisted enum values and teacher content keep their original values.
 const labels: Record<string, string> = {
+  'Wait for the run to finish. Runs linked to versions, proposals or copies must stay with their documents.': $localize`:@@deleteGuard0:Wait for the run to finish. Runs linked to versions, proposals or copies must stay with their documents.`,
+  'Class changed. Refresh the list and select it again.': $localize`:@@deleteGuard1:Class changed. Refresh the list and select it again.`,
+  'This class has lessons, students, documents, topics or materials. Move its documents or archive the class to keep its contents.': $localize`:@@deleteGuard2:This class has lessons, students, documents, topics or materials. Move its documents or archive the class to keep its contents.`,
+  'The student changed or has linked papers. Refresh the roster and check the paper links before deleting.': $localize`:@@deleteGuard3:The student changed or has linked papers. Refresh the roster and check the paper links before deleting.`,
+  'This exam has submissions. Keep it with the original papers and grades.': $localize`:@@deleteGuard4:This exam has submissions. Keep it with the original papers and grades.`,
+  'An approved exam is protected. Keep it with its approved versions.': $localize`:@@deleteGuard5:An approved exam is protected. Keep it with its approved versions.`,
+  'This document retains source evidence. Remove unreadable files or keep the document with its materials.': $localize`:@@deleteGuard6:This document retains source evidence. Remove unreadable files or keep the document with its materials.`,
+  'This document has generation history. Check AI activity for active or linked runs before deleting.': $localize`:@@deleteGuard7:This document has generation history. Check AI activity for active or linked runs before deleting.`,
+  'This document changed. Refresh the list and select it again.': $localize`:@@deleteGuard8:This document changed. Refresh the list and select it again.`,
   'The replacement repeated the original question. Write a different task on the same topic using a new example.': $localize`:@@replacementRepeated:The replacement repeated the original question. Write a different task on the same topic using a new example.`,
   'Ollama reached the output limit for this replacement question. Try a more concise question.': $localize`:@@replacementOutputLimit:Ollama reached the output limit for this replacement question. Try a more concise question.`,
   'This preview has no wording changes to save.': $localize`:@@simplerWordingNoChanges:This preview has no wording changes to save.`,

@@ -1,4 +1,4 @@
-import { Header, Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Delete, HttpCode, Header, Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
 import {
   studentSchema,
@@ -33,6 +33,19 @@ export class ClassroomsController {
   @Post()
   create(@Body() body: unknown) {
     return this.classrooms.create(check(classroomSchema, body));
+  }
+
+  @Delete(':classId')
+  @HttpCode(204)
+  removeClass(@Param('classId') classId: string, @Body() body: unknown) {
+    const expected = check(z.strictObject({ title: z.string().min(1), archived: z.boolean() }), body);
+    return this.classrooms.removeClass(classId, expected);
+  }
+
+  @Delete(':classId/students/:studentId')
+  @HttpCode(204)
+  removeStudent(@Param('classId') classId: string, @Param('studentId') id: string, @Body() body: unknown) {
+    return this.classrooms.removeStudent(classId, check(z.uuid(), id), check(studentSchema, body).name);
   }
 
   @Get(':classId/students')

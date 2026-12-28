@@ -63,6 +63,27 @@ const orderBy = {
 export class PostgresAuditRecords implements AuditRecords {
   constructor(private readonly store: StudioStore) {}
 
+  async removeUnlinked(id: string) {
+    return this.store.transaction(async () => {
+      // Serialize against generation completion and the conversion of a proposal into a document.
+      const owner = await this.store.one(
+        'SELECT d.id FROM documents d JOIN jobs j ON j.doc_id = d.id WHERE j.id = $1 FOR UPDATE OF d',
+        id,
+      );
+      if (!owner) return false;
+      const result = await this.store.run(
+        `DELETE FROM jobs j WHERE j.id = $1 AND j.stage IN ('succeeded', 'failed')
+           AND j.audit->>'versionId' IS NULL
+           AND j.audit->>'adaptedDocumentId' IS NULL
+           AND j.audit->>'preview' IS NULL
+           AND j.audit->>'adaptationPreview' IS NULL
+           AND NOT EXISTS (SELECT 1 FROM revisions r WHERE r.job_id = j.id)`,
+        id,
+      );
+      return result.changes === 1;
+    });
+  }
+
   async list(search: AuditSearch): Promise<AuditPage> {
     const direction = search.direction === 'ascending' ? 'ASC' : 'DESC';
     const order = orderBy[search.sort];

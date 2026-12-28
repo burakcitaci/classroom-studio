@@ -43,7 +43,7 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(row.getByText('succeeded', { exact: true })).toBeVisible();
   await expect(page.getByText('Reported for 0 of 1 runs', { exact: true })).toHaveCount(2);
 
-  await row.getByRole('button', { name: new RegExp(marker) }).click();
+  await row.getByRole('button', { name: new RegExp('^' + marker) }).click();
   const detailSheet = page.getByRole('dialog');
   await expect(detailSheet).toBeVisible();
   await expect(detailSheet.getByRole('heading', { name: 'Token usage', exact: true })).toBeVisible();
@@ -105,17 +105,17 @@ test('audit refresh keeps the last results and retry requests the failed page', 
     });
   });
   await page.goto('/?view=audit&lang=en');
-  await expect(page.getByRole('button', { name: 'Run on page 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Run on page 1/ })).toBeVisible();
   unavailable = true;
   await page.getByRole('button', { name: 'Refresh runs' }).click();
   await expect(page.getByRole('alert')).toContainText('Showing the last loaded runs.');
-  await expect(page.getByRole('button', { name: 'Run on page 1' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Run on page 1/ })).toBeVisible();
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByRole('alert')).toContainText('Audit unavailable');
-  await expect(page.getByRole('button', { name: 'Run on page 1' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Run on page 1/ })).toHaveCount(0);
   unavailable = false;
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('button', { name: 'Run on page 2' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Run on page 2/ })).toBeVisible();
   expect(pages).toEqual([1, 1, 2, 2]);
 
   await page.setViewportSize({ width: 390, height: 844 });

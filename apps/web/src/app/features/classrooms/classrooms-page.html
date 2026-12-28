@@ -104,6 +104,9 @@
           (click)="askToArchive(items)">
           <studio-icon name="history" /><span>{{ archived() ? reopenSelectedLabel : archiveSelectedLabel }}</span>
         </button>
+        <studio-bulk-delete [items]="items" [label]="deleteLabel" [remove]="deleteItem"
+          description="Permanently delete these empty classes? Classes with lessons, students, topics, materials or documents must be kept or archived." i18n-description="@@deleteClassesHelp"
+          [disabled]="saving()" [identify]="classLabel" (removed)="itemsRemoved($event)" />
       </ng-template>
       <ng-template #classEmpty>
         <div class="empty-library">
@@ -287,7 +290,7 @@
           }
         </div>
       } @else if (classSection() === 'assessments') {
-        <studio-assessments-page [classDocuments]="data.documents" />
+        <studio-assessments-page [classDocuments]="data.documents" (documentsRemoved)="refreshClassDocuments($event)" />
       } @else if (classSection() === 'students') {
         <studio-class-students [classroom]="data.classroom" />
       } @else {

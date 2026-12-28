@@ -1,9 +1,11 @@
+import { BulkDelete } from '../../shared/data-table/bulk-delete';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
   inject,
   signal,
+  viewChild,
   type OnDestroy,
   type OnInit,
 } from '@angular/core';
@@ -40,11 +42,20 @@ const durationFormat = new Intl.NumberFormat(interfaceLocale, { maximumFractionD
 
 @Component({
   selector: 'studio-audit-page',
-  imports: [DataTable, FormsModule, HlmBadge, HlmButton, HlmCard, HlmNativeSelect, PageHeader, Icon, AuditDetailSheet],
+  imports: [BulkDelete, DataTable, FormsModule, HlmBadge, HlmButton, HlmCard, HlmNativeSelect, PageHeader, Icon, AuditDetailSheet],
   templateUrl: './audit-page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditPage implements OnInit, OnDestroy {
+  private readonly table = viewChild(DataTable);
+  protected readonly deleteLabel = $localize`:@@deleteRuns:Delete selected runs`;
+  protected readonly deleteItem = (item: AuditRecord) => this.api.remove(item.id);
+  protected readonly runLabel = (item: AuditRecord) => item.title + ' · ' + item.model + ' · ' + item.id.slice(0, 8);
+  protected itemsRemoved(deleted: readonly AuditRecord[]) {
+    for (const item of deleted) this.table()?.deselect(item.id);
+    this.refreshPage();
+  }
+
   private readonly api = inject(AuditApi);
   private readonly workspace = inject(WorkspaceStore);
   private readonly notifications = inject(Notifications);
