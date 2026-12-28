@@ -1,4 +1,5 @@
 import {
+  gradeFromPoints,
   readinessIssues,
   scoringGuidance,
   totalPoints,
@@ -59,12 +60,7 @@ export function score(
   }
   const possible = rows.reduce((s, r) => s + r.maxPoints, 0);
   if (remaining.size || !possible) return null;
-  return {
-    earned,
-    possible,
-    percent: Math.round((earned * 1000) / possible) / 10,
-    label: scale?.find((r) => earned * 100 >= r.minPercent * possible)?.label ?? null,
-  };
+  return gradeFromPoints(earned, possible, scale);
 }
 export function validateReview(rows: Criterion[], review: PaperReview, scale: NewPaper['scale']) {
   for (const d of review.decisions) {

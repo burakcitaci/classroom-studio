@@ -37,12 +37,12 @@
         @if (setup.issues.length) {
           <p role="alert">{{ t.ineligible }} · {{ setup.issues.join(', ') }}</p>
         } @else {
-          <section hlmCard class="upload-bar">
+          <section hlmCard class="upload-bar"> 
             <div class="stack gap-1">
               <h3>{{ t.subUpload }}</h3>
               <small>{{ t.subFiles }}</small>
             </div>
-            <input #file hidden type="file" accept=".txt,.docx,.pdf" [attr.aria-label]="t.upload" (change)="fileSelected($event)" />
+            <input #file class="sr-only" tabindex="-1" type="file" accept=".txt,.docx,.pdf" [attr.aria-label]="t.upload" (change)="fileSelected($event)" />
             <button hlmBtn type="button" (click)="file.click()"><studio-icon name="upload" />{{ t.subUpload }}</button>
           </section>
           <div class="reading">
@@ -58,7 +58,7 @@
           </details>
           
             <details>
-              <summary>{{ t.subScale }}</summary>
+              <summary>{{ t.subScale }} · {{ setup.locked ? t.locked : t.scale }}</summary>
               @if (setup.locked) {
             <p>{{ t.locked }} · {{ s.scaleText || '%' }}</p>
           } @else {
@@ -74,7 +74,7 @@
             </details>
           </div>
         }
-        <section hlmCard class="paper-list">
+        <section class="paper-list">
           <div class="paper-heading">
             <h3>{{ t.back }} · {{ s.papers().length }}</h3>
             <div class="button-row">
@@ -102,7 +102,7 @@
               (rowOpen)="inspect($event.id)" />
             <ng-template #filters>
               <select hlmNativeSelect [attr.aria-label]="t.subStatus" #state
-                (change)="filter.set(state.value); table.resetPage()">
+                [value]="filter()" (change)="filter.set(state.value); table().resetPage()">
                 <option value="">{{ t.subStates }}</option>
                 @for (key of states; track key) {
                   <option [value]="key">{{ status(key) }}</option>
@@ -136,7 +136,7 @@
       } @else {
         @if (s.paper; as p) {
           <div class="paper-heading">
-            <button hlmBtn variant="outline" [disabled]="s.dirty()" (click)="s.refresh()"><studio-icon name="prev" />{{ t.back }}</button>
+            <button hlmBtn variant="outline" [disabled]="s.dirty()" (click)="s.refresh()"><studio-icon class="rotate-180" name="arrow" />{{ t.back }}</button>
             <h2>{{ p.paperCode }} · {{ t[p.state] }}</h2>
           </div>
           <p role="status"
@@ -154,18 +154,21 @@
           ><p>{{ s.original }}</p></details
         >
         @if (!s.paper || s.paper.state === 'mapping') {
-          @if (!s.paper) {
-            <label>{{ t.code }}<input hlmInput maxlength="32" [(ngModel)]="s.code" /></label>
-          }
-          <h3>{{ t.subReady }}</h3><p>{{ t.warn }}</p>
+          <section hlmCard class="upload-bar">
+            <div class="stack gap-1">
+              <h3>{{ t.subReady }}</h3>
+              <small>{{ t.warn }}</small>
+            </div>
+            @if (!s.paper) {
+              <label>{{ t.code }}<input hlmInput maxlength="32" [(ngModel)]="s.code" /></label>
+              <button hlmBtn [disabled]="!s.code.trim()" (click)="s.submit()">{{ t.submit }}</button>
+            }
+          </section>
           @for (q of setup.questions; track q.questionId) {
             <article class="stack">
               <strong>{{ q.number }}. {{ q.prompt }}</strong>
               <blockquote>{{ s.answers[q.questionId] || t.missing }}</blockquote>
             </article>
-          }
-          @if (!s.paper) {
-            <button hlmBtn [disabled]="!s.code.trim()" (click)="s.submit()">{{ t.submit }}</button>
           }
         }
         @if (s.paper; as p) {
@@ -178,12 +181,11 @@
             <section hlmCard class="assessment stack">
             <div class="totals">
               @if (p.run) {
-                <p>{{ p.run.model }} · {{ p.run.promptVersion }}</p
-                ><p>{{ t.ai }} · {{ format(p.suggestedScore) }}</p>
+                <small>{{ p.run.model }} · {{ p.run.promptVersion }}</small><p>{{ t.ai }} · {{ format(p.suggestedScore) }}</p>
               }
               <strong
                 >{{ p.finalScore ? t.finalized : t.teacher }} ·
-                {{ s.dirty() ? awarded + '/' + maximum : format(p.teacherScore) }}</strong
+                {{ s.dirty() ? currentScore : format(p.teacherScore) }}</strong
               >
               @if (p.finalized) {
                 <p>{{ p.finalized }}</p>

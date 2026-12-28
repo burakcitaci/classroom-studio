@@ -3,36 +3,7 @@ for (const lang of ['en', 'de'])
   test('teacher verifies a typed exam in ' + lang, async ({ page }) => {
     const de = lang === 'de';
     if (de) await page.setViewportSize({ width: 390, height: 844 });
-    const doc = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
-    const path = '/api/documents/' + doc.id;
-    const draft = {
-      title: 'Arithmetic',
-      instructions: '',
-      warnings: [],
-      teacherNotes: '',
-      evidence: [],
-      sections: [
-        {
-          id: crypto.randomUUID(),
-          title: 'Math',
-          instructions: '',
-          questions: [
-            {
-              id: crypto.randomUUID(),
-              prompt: '6 × 7?',
-              points: 10,
-              lines: 1,
-              answer: '42',
-              rubric: 'Correct result',
-              citations: [],
-            },
-          ],
-        },
-      ],
-    };
-    const { edit } = await (
-      await page.request.patch(path, { data: { edit: doc.edit, settings: doc.settings, draft } })
-    ).json();
+    const {doc,path,draft,edit}=await seedExam(page);
     const res = await page.request.post(path + '/versions', { data: { edit, kind: 'Ready' } });
     expect(res.ok()).toBeTruthy();
     await page.goto('/?document=' + doc.id + '&view=editor&lang=' + lang);
@@ -45,7 +16,7 @@ for (const lang of ['en', 'de'])
     await expect(page).toHaveURL(/view=submissions/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await sheet.locator('details').filter({ has: page.locator('textarea') }).locator('summary').click();
-    await page.getByLabel(de ? 'Optionaler Notenschlüssel'  : 'Optional grade scale').fill('90 A\n80 B\n0 C');
+    await page.getByLabel(de ? 'Optionaler Notenschlüssel' : 'Optional grade scale').fill('90 A\n80 B\n0 C');
     await page
       .getByLabel(/Upload typed|PDF, DOCX oder TXT/)
       .setInputFiles({ name: 'paper.txt', mimeType: 'text/plain', buffer: Buffer.from('Question 1\n42') });
@@ -82,8 +53,9 @@ for (const lang of ['en', 'de'])
     await expect(page.getByLabel(/Awarded points|Vergebene Punkte/)).toHaveValue('10');
     await btn('Accept · 10 / 10', 'Übernehmen · 10 / 10').click();
     await page.getByLabel(/Awarded points|Vergebene Punkte/).fill('8');
-    await btn('Save review', 'Bewertung speichern').click();
     await expect(sheet).toContainText('8/10 · 80% · B');
+    await btn('Save review', 'Bewertung speichern').click();
+    await expect(sheet.getByRole('status')).toContainText(de ? 'Gespeichert' : 'Saved');
     await page.unroute('**/grading/submissions');
     await page.unroute('**/grading/submissions/*');
     await page.reload();
@@ -97,10 +69,17 @@ for (const lang of ['en', 'de'])
     await expect(submission).toHaveCount(0);
     await search.fill('p-017');
     await expect(submission).toBeVisible();
+    const statusFilter = sheet.getByRole('combobox', { name: 'Status', exact: true });
+    await statusFilter.selectOption('finalized');
+    await expect(submission).toHaveCount(0);
+    await statusFilter.selectOption('review');
+    await expect(submission).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     await submission.getByRole('button', { name: /P-017/ }).click();
     await page.getByLabel(/Awarded points|Vergebene Punkte/).fill('7');
     page.once('dialog', (dialog) => dialog.accept());
     await btn('Finalize grade', 'Note festlegen').click();
+    await expect(sheet).toContainText('7/10 · 70% · C');
     await expect(page.getByLabel(/Awarded points|Vergebene Punkte/)).toBeDisabled();
     await page.reload();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
@@ -121,3 +100,75 @@ for (const lang of ['en', 'de'])
     await expect(sheet).toContainText('0/10 · 0% · C');
     await expect(page.getByRole('button', { name: 'Correct answers' })).toHaveCount(0);
   });
+
+async function seedExam(page){
+  const doc = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
+    const path = '/api/documents/' + doc.id;
+    const draft = {
+      title: 'Arithmetic',
+      instructions: '',
+      warnings: [],
+      teacherNotes: '',
+      evidence: [],
+      sections: [
+        {
+          id: crypto.randomUUID(),
+          title: 'Math',
+          instructions: '',
+          questions: [
+            {
+              id: crypto.randomUUID(),
+              prompt: '6 × 7?',
+              points: 10,
+              lines: 1,
+              answer: '42',
+              rubric: 'Correct result',
+              citations: [],
+            },
+          ],
+        },
+      ],
+    };
+    const { edit } = await (
+      await page.request.patch(path, { data: { edit: doc.edit, settings: doc.settings, draft } })
+    ).json();
+  return {doc, path, draft, edit};
+}
+
+test('submissions guide approval and keep uploads scoped to the version the class took', async ({page}) => {
+  const lang = 'en';
+  const {doc,path,draft,edit}=await seedExam(page);
+
+  await page.goto('/?document='+doc.id+'&view=submissions&lang='+lang);
+  const panel=page.locator('#panel-submissions');
+  await expect(panel.getByRole('button',{name:'Upload paper'})).toHaveCount(0);
+  await panel.getByRole('button',{name:'Review and approve exam'}).click();
+  await expect(page.getByRole('tab',{name:'Editor',exact:true})).toHaveAttribute('aria-selected','true');
+    const res = await page.request.post(path + '/versions', { data: { edit, kind: 'Ready' } });
+    expect(res.ok()).toBeTruthy();
+
+  const earlier = await res.json();
+  const current=await (await page.request.get(path)).json();
+  const changed=structuredClone(draft);
+  changed.title='Second assessment';
+  const next=await (await page.request.patch(path,{data:{edit:current.edit,settings:doc.settings,draft:changed}})).json();
+  const latest=await (await page.request.post(path+'/versions',{data:{edit:next.edit,kind:'Ready'}})).json();
+  await page.goto('/?document='+doc.id+'&view=submissions&lang=en');
+  const versions=panel.getByRole('combobox',{name:/Approved version/});
+  await expect(versions).toHaveValue(latest.id);
+  await expect(panel.getByRole('button',{name:'Upload paper'})).toBeVisible();
+  await versions.selectOption(earlier.id);
+  await expect(panel).toContainText(draft.title);
+  await expect(panel.getByRole('status')).toContainText('earlier version');
+  await page.getByRole('tab',{name:'History'}).click();
+  await page.getByRole('button',{name:'Grade submissions'}).last().click();
+  await expect(versions).toHaveValue(earlier.id);
+  await panel.locator('input[type=file]').setInputFiles({name:'paper.txt',mimeType:'text/plain',buffer:Buffer.from('Q1\n42')});
+  await expect(panel.locator('article blockquote')).toHaveText('42');
+  await expect(versions).toBeDisabled();
+  await page.getByRole('button',{name:'Discard changes'}).click();
+  await expect(versions).toBeEnabled();
+  await versions.selectOption(latest.id);
+  await expect(panel).toContainText('Second assessment');
+  await expect(panel.locator('article blockquote')).toHaveCount(0);
+});

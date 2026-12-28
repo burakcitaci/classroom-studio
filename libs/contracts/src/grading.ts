@@ -89,6 +89,16 @@ export interface Score {
   percent: number;
   label: string | null;
 }
+
+export function gradeFromPoints(earned: number, possible: number, scale: NewPaper['scale']): Score {
+  return {
+    earned,
+    possible,
+    percent: Math.round((earned * 1000) / possible) / 10,
+    label: scale?.find((r) => earned * 100 >= r.minPercent * possible)?.label ?? null,
+  };
+}
+
 export interface PaperSummary {
   id: string;
   paperCode: string;

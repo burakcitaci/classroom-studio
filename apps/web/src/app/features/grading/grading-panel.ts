@@ -1,6 +1,6 @@
 import { computed, signal, viewChild, ChangeDetectionStrategy, Component, HostListener, inject, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { totalPoints, type SubmissionRow, type Revision, type Score } from '../../../../../../libs/contracts/src';
+import { gradeFromPoints, totalPoints, type SubmissionRow, type Revision, type Score } from '../../../../../../libs/contracts/src';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
@@ -35,10 +35,26 @@ export class GradingPanel {
   protected readonly order = { column: 'status', direction: 'ascending' } as const;
   protected readonly columns: TableColumn<PaperRow>[] = [
     { id: 'title', label: this.t.code, value: (p) => p.paperCode },
-    { id: 'status', label: this.t.subStatus, value: (p) => this.states.indexOf(p.state) },
-    { id: 'ai', label: this.t.subGrade, optional: true, value: (p) => p.suggestedScore?.earned ?? -1 },
-    { id: 'teacher', label: this.t.subTeacher, optional: true, value: (p) => p.teacherScore?.earned ?? -1 },
-    { id: 'review', label: this.t.review, alignEnd: true },
+    { id: 'status', label: this.t.subStatus, width: '110px', value: (p) => this.states.indexOf(p.state) },
+    {
+      id: 'ai',
+      label: this.t.subGrade,
+      optional: true,
+      width: '150px',
+      alignEnd: true,
+      cellClass: 'tabular-nums',
+      value: (p) => p.suggestedScore?.earned ?? -1,
+    },
+    {
+      id: 'teacher',
+      label: this.t.subTeacher,
+      optional: true,
+      width: '150px',
+      alignEnd: true,
+      cellClass: 'tabular-nums',
+      value: (p) => p.teacherScore?.earned ?? -1,
+    },
+    { id: 'review', label: this.t.review, width: '140px', alignEnd: true },
   ];
   protected readonly rows = computed(() => this.s.papers().map((p) => ({...p, title:p.paperCode})));
   protected readonly visiblePapers = computed(() => {
@@ -74,8 +90,18 @@ export class GradingPanel {
   protected focusTask() {
     requestAnimationFrame(() => document.getElementById('review-task')?.focus());
   }
-  protected get awarded() {
-    return Object.values(this.s.decisions).reduce((sum, d) => sum + d.points, 0);
+  protected get currentScore() {
+    const setup = this.s.setup!;
+    if (this.s.remaining || !this.maximum) return this.t.pending;
+    let earned = 0;
+    for (const q of setup.questions) {
+      for (const c of q.criteria) {
+        const points = this.s.decisions[c.id].points;
+        if (!Number.isInteger(points) || points < 0 || points > c.maxPoints) return this.t.pending;
+        earned += points;
+      }
+    }
+    return this.format(gradeFromPoints(earned, this.maximum, setup.scale));
   }
   protected get maximum() {
     return totalPoints(this.revision().draft);
