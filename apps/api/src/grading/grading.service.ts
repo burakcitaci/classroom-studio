@@ -20,7 +20,7 @@ export interface Grader {
 export type Change = { edit: number } & (
   | { type: 'review'; decisions: Decision[]; feedback: string }
   | { type: 'suggest'; key: string }
-  | { type: 'manual' | 'finalize' | 'delete' }
+  | { type: 'finalize' | 'delete' }
 );
 function empty(): PaperReview {
   return { suggestions: [], decisions: [], feedback: '', issues: [], run: null };
@@ -60,8 +60,15 @@ export class GradingService {
       this.reading = false;
     }
   }
-  list(s: Scope) {
-    return this.db.list(s);
+  async list(s: Scope) {
+    const { questions, scale } = await this.setup(s);
+    const rows = questions.flatMap((q) => q.criteria);
+    const papers = await this.db.list(s);
+    return papers.map(({ proposals, awards, ...summary }) => ({
+      ...summary,
+      suggestedScore: score(rows, proposals.filter((a) => a.points !== null), scale),
+      teacherScore: summary.finalScore ?? score(rows, awards, scale),
+    }));
   }
   async detail(s: Scope, id: string): Promise<Paper> {
     const { questions, scale } = await this.setup(s);
@@ -97,27 +104,28 @@ export class GradingService {
     // Derive the immutable answers from the uploaded file, never from browser form fields.
     const { extractedText, candidates } = await this.preview(s, file);
     const input: NewPaper = { ...fields, extractedText, answers: candidates };
-    return this.db.transaction(async () => {
+    const { id, created } = await this.db.transaction(async () => {
       const { questions, issues } = rubric(await this.db.revision(s, true));
       requireValid(!issues.length);
       checkMapping(questions, input.answers);
-      const id = await this.db.create(
+      return this.db.create(
         s,
         key,
         createHash('sha256').update(JSON.stringify(input)).digest('hex'),
         input,
         empty(),
       );
-      return this.detail(s, id);
     });
+    if (created) this.startReview(s, id, key);
+    return this.detail(s, id);
   }
-  change(s: Scope, id: string, c: Change) {
-    return this.db.transaction(async () => {
+  async change(s: Scope, id: string, c: Change) {
+    const result = await this.db.transaction(async () => {
       if (c.type === 'delete') await this.db.revision(s, true);
       const r = await this.db.read(s, id, true);
       if (c.type === 'suggest' && c.key === r.runKey) {
         if (c.edit !== r.base) conflict();
-        return this.detail(s, id);
+        return { paper: await this.detail(s, id), start: false };
       }
       if (r.edit !== c.edit || ['queued', 'grading'].includes(r.state)) conflict();
       if (c.type === 'delete') return this.db.remove(s, id);
@@ -125,17 +133,13 @@ export class GradingService {
       requireValid(!issues.length);
       const rows = questions.flatMap((q) => q.criteria);
       switch (c.type) {
-        case 'manual':
         case 'suggest':
           if (r.state !== 'mapping' && r.state !== 'failed') conflict();
           checkMapping(questions, r.answers);
-          if (c.type === 'manual') r.state = 'review';
-          else if (c.type === 'suggest') {
-            r.state = 'queued';
-            r.runKey = c.key;
-            r.base = c.edit;
-            r.review = empty();
-          }
+          r.state = 'grading';
+          r.runKey = c.key;
+          r.base = c.edit;
+          r.review = empty();
           break;
         case 'review':
           if (r.state !== 'review') conflict();
@@ -152,21 +156,38 @@ export class GradingService {
           r.state = 'finalized';
       }
       if (!(await this.db.save(r))) conflict();
-      return this.detail(s, id);
+      return { paper: await this.detail(s, id), start: c.type === 'suggest' };
     });
+    if (result?.start && c.type === 'suggest') this.startReview(s, id, c.key);
+    return result?.paper;
   }
+
+  onApplicationBootstrap() {
+    return this.db.recover();
+  }
+
   private stopped = false;
-  stop() {
+  onModuleDestroy() {
     this.stopped = true;
   }
-  async processNext() {
-    // A single serial queue owns this workspace. Reconcile interrupted writes before claiming again.
-    await this.db.recover();
-    if (this.stopped) return false;
-    const s = await this.db.claim();
-    if (!s) return false;
-    const r: RecordData = await this.db.read(s, s.id);
-    if (r.claim !== s.claim) return true;
+
+  // Start this submission immediately after commit. A slow model call must
+  // neither hold a database lock nor keep the upload request open.
+  private startReview(s: Scope, id: string, key: string) {
+    void this.compare(s, id, key).catch(async () => {
+      // Re-read after an uncertain write. A completed review or newer run wins.
+      const current = await this.db.read(s, id, true);
+      if (current.claim !== key || current.state !== 'grading') return;
+      current.state = 'failed';
+      await this.db.save(current);
+    }).catch(() => {
+      // Startup recovery handles an unavailable database.
+    });
+  }
+
+  private async compare(s: Scope, id: string, key: string) {
+    const r: RecordData = await this.db.read(s, id);
+    if (r.claim !== key || r.state !== 'grading') return;
     const revision = await this.db.revision(s);
     const { questions, issues } = rubric(revision);
     const model = this.grader.mode === 'demo' ? 'demo' : (revision.settings.generationModel ?? this.grader.model);
@@ -175,7 +196,7 @@ export class GradingService {
     try {
       requireValid(!issues.length);
       for (const q of questions) {
-        if (this.stopped) return false;
+        if (this.stopped) return;
         const a = r.answers.find((a) => a.questionId === q.questionId);
         const suggestions: Suggestion[] | null = !a
           ? null
@@ -184,7 +205,7 @@ export class GradingService {
             : await this.grader.suggest(q, a.text, revision.settings.brief.language, model);
         if (suggestions) r.review.suggestions.push(...suggestions);
         else r.review.issues.push(q.number);
-        if (!(await this.db.save(r))) return true;
+        if (!(await this.db.save(r))) return;
         r.edit++;
       }
       r.state = 'review';
@@ -193,6 +214,5 @@ export class GradingService {
       r.state = 'failed';
     }
     await this.db.save(r);
-    return true;
   }
 }

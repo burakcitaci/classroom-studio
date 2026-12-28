@@ -36,8 +36,10 @@
             (cdkMenuItemTriggered)="toggleColumn(column.id)">{{ column.label }}</button>
         }
       }
+      @if (bulkActions()) {
       <button cdkMenuItemCheckbox [cdkMenuItemChecked]="selectedOnly()" (cdkMenuItemTriggered)="toggleSelectedOnly()"
         i18n="@@typeSelectedOnly">Show selected</button>
+      }
       @for (action of viewActions(); track action.label) {
         <button cdkMenuItem [cdkMenuItemDisabled]="action.disabled ?? false" (cdkMenuItemTriggered)="action.run()">{{ action.label }}</button>
       }
@@ -50,12 +52,14 @@
       <table hlmTable class="data-table">
         <thead hlmTHead>
           <tr hlmTr>
+            @if (bulkActions()) {
             <th hlmTh scope="col" class="data-table-selection-cell">
               <input #selectPageBox hlmCheckbox type="checkbox" aria-label="Select this page" i18n-aria-label="@@typeSelectPage"
                 [checked]="pageSelectionCount() === rows().length"
                 [indeterminate]="pageSelectionCount() > 0 && pageSelectionCount() < rows().length"
                 (change)="select(rows(), selectPageBox.checked)" />
             </th>
+            }
             @for (column of visibleColumns(); track column.id) {
               <th hlmTh scope="col" [class.data-table-primary]="column.id === 'title'" [class.text-end]="column.alignEnd"
                 [style.width]="column.width" [attr.aria-sort]="sortDirection(column.id)">
@@ -76,10 +80,12 @@
         <tbody hlmTBody>
           @for (row of rows(); track row.id) {
             <tr hlmTr [attr.data-state]="selectionIds().has(row.id) ? 'selected' : null" (click)="rowOpen.emit(row)">
+              @if (bulkActions()) {
               <td hlmTd class="data-table-selection-cell" (click)="$event.stopPropagation()">
                 <input #selectRowBox hlmCheckbox type="checkbox" [attr.aria-labelledby]="'data-table-row-' + row.id"
                   [checked]="selectionIds().has(row.id)" (change)="select([row], selectRowBox.checked)" />
               </td>
+              }
               @for (column of visibleColumns(); track column.id) {
                 <td hlmTd [class]="column.cellClass ?? ''" [class.text-end]="column.alignEnd">
                   @if (column.id === 'title') {
@@ -129,7 +135,7 @@
     <footer class="studio-table-footer">
       @if (remote() && !selectedRows().length) {
         <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
-      } @else if (total() !== undefined) {
+      } @else if (bulkActions() && total() !== undefined) {
         <span aria-live="polite" i18n="@@typeSelectionCount">{{ selectedRows().length }} of {{ total() }} selected</span>
       }
       <div class="data-table-pagination">
@@ -165,14 +171,14 @@
       </div>
     </footer>
   }
-  @if (selectedRows().length) {
+  @if (bulkActions() && selectedRows().length) {
     <div class="data-table-action-bar" role="group" [attr.aria-label]="bulkActionsLabel()">
       <div class="data-table-action-count">
         <span i18n="@@typeBulkCount">{{ selectedRows().length }} selected</span>
         <button hlmBtn variant="ghost" size="icon" type="button" aria-label="Clear selection"
           i18n-aria-label="@@typeClearSelection" (click)="clearSelection()"><studio-icon name="x" /></button>
       </div>
-      <ng-container [ngTemplateOutlet]="bulkActions()" [ngTemplateOutletContext]="{ $implicit: selectedRows() }" />
+      <ng-container [ngTemplateOutlet]="bulkActions() ?? null" [ngTemplateOutletContext]="{ $implicit: selectedRows() }" />
     </div>
   }
 </section>

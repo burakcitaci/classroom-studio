@@ -1,17 +1,20 @@
 import { inject, Injectable, signal, DestroyRef } from '@angular/core';
 import {
   type Paper,
-  type PaperSummary,
+  type SubmissionRow,
   type GradingSetup,
   type Decision,
   scaleSchema,
 } from '../../../../../../libs/contracts/src';
+import { WorkspaceStore } from '../workspace/workspace-store';
 import { GradingApi } from './grading-api';
 import { ApiError } from '../../core/studio-api';
 import { gradingCopy as t } from './grading-copy';
 @Injectable()
 export class GradingStore {
   private api = inject(GradingApi);
+  private workspace = inject(WorkspaceStore);
+  private revisionId = "";
   private destroy = inject(DestroyRef);
   private timer?: ReturnType<typeof setTimeout>;
   private retryKey = '';
@@ -20,8 +23,12 @@ export class GradingStore {
   error = signal('');
   dirty = signal(false);
   setup?: GradingSetup;
-  papers: PaperSummary[] = [];
-  paper?: Paper;
+  papers = signal<SubmissionRow[]>([]);
+  private listTimer?: ReturnType<typeof setTimeout>;
+  private current = signal<Paper | undefined>(undefined);
+  get paper() {
+    return this.current();
+  }
   conflict?: Paper;
   original = '';
   code = '';
@@ -32,18 +39,23 @@ export class GradingStore {
   private file?: File;
   decisions: Record<string, Decision> = {};
   constructor() {
-    this.destroy.onDestroy(() => clearTimeout(this.timer));
+    this.destroy.onDestroy(() => {
+      clearTimeout(this.timer);
+      clearTimeout(this.listTimer);
+    });
   }
   init(doc: string, version: string) {
+    this.revisionId = version;
     this.api.bind(doc, version);
     this.refresh();
   }
   get active() {
-    return this.paper?.state === 'queued' || this.paper?.state === 'grading';
+    return this.paper?.state === 'grading';
   }
   private async run(work: () => Promise<void>, message = t.error) {
     if (this.busy()) return;
     clearTimeout(this.timer);
+    clearTimeout(this.listTimer);
     this.busy.set(true);
     this.error.set('');
     this.conflict = undefined;
@@ -61,16 +73,58 @@ export class GradingStore {
       }
     } finally {
       this.busy.set(false);
-      if (this.active && !this.destroy.destroyed && !this.error())
-        this.timer = setTimeout(() => this.open(this.paper!.id), 2000);
+      this.scheduleProgress();
+      this.scheduleList();
+    }
+  }
+  private scheduleList() {
+    if (this.destroy.destroyed || this.original || this.error() || !this.papers().some((p) => p.state === 'grading')) return;
+    this.listTimer = setTimeout(async () => {
+      const current = this.papers();
+      const stale = () => this.destroy.destroyed || this.busy() || this.original || this.papers() !== current;
+      try {
+        const updated = await this.api.list();
+        if (stale()) return;
+        this.setPapers(updated);
+        this.scheduleList();
+      } catch {
+        if (!stale()) this.error.set(t.error);
+      }
+    }, 2000);
+  }
+  private setPapers(list: SubmissionRow[]) {
+    this.workspace.waitingReviews.update((counts) => ({
+      ...counts,
+      [this.revisionId]: list.filter((paper) => paper.state === 'review').length,
+    }));
+    this.papers.set(list);
+  }
+  private scheduleProgress() {
+    const paper = this.paper;
+    if (!paper || !this.active || this.destroy.destroyed || this.error()) return;
+    this.timer = setTimeout(() => this.checkProgress(paper), 2000);
+  }
+  private async checkProgress(paper: Paper) {
+    // Keep the review interactive. Navigation or reopening the paper supersedes this request.
+    const stale = () => this.destroy.destroyed || this.busy() || this.paper !== paper;
+    try {
+      const updated = await this.api.get(paper.id);
+      if (stale()) return;
+      if (updated.state !== paper.state || updated.progress !== paper.progress || updated.edit !== paper.edit) {
+        this.display(updated);
+      }
+      this.scheduleProgress();
+    } catch {
+      if (!stale()) this.error.set(t.error);
     }
   }
   private async load() {
     const [setup, list] = await Promise.all([this.api.setup(), this.api.list()]);
+    if (this.destroy.destroyed) return;
     this.setup = setup;
-    this.papers = list;
+    this.setPapers(list);
     this.scaleText = setup.scale?.map((b) => b.minPercent + ' ' + b.label).join('\n') ?? '';
-    this.paper = undefined;
+    this.current.set(undefined);
     this.original = '';
     this.answers = {};
     this.decisions = {};
@@ -83,7 +137,17 @@ export class GradingStore {
     return this.run(() => this.load());
   }
   private display(p: Paper) {
-    this.paper = p;
+    if (this.destroy.destroyed) return;
+    const previouslyWaiting = this.paper?.id === p.id
+      ? this.paper.state === 'review'
+      : this.papers().some((row) => row.id === p.id && row.state === 'review');
+    if (previouslyWaiting !== (p.state === 'review')) {
+      this.workspace.waitingReviews.update((counts) => ({
+        ...counts,
+        [this.revisionId]: Math.max(0, (counts[this.revisionId] ?? 0) + (p.state === 'review' ? 1 : -1)),
+      }));
+    }
+    this.current.set(p);
     this.original = p.extractedText;
     this.code = p.paperCode;
     this.feedback = p.feedback;
@@ -142,7 +206,7 @@ export class GradingStore {
         : null,
     );
   }
-  grade(action: 'suggest' | 'manual') {
+  submit() {
     const file = this.file;
     const scale = this.parseScale();
     if (!file || !scale.success) return;
@@ -150,7 +214,6 @@ export class GradingStore {
       const key = this.key({ code: this.code, scale: scale.data, text: this.original });
       const paper = await this.api.create(file, this.code, scale.data, key);
       this.display(paper);
-      if (paper.state === 'mapping') await this.transition(paper, action, {});
     });
   }
   private async transition(p: Paper, action: string, body: object) {
@@ -178,6 +241,16 @@ export class GradingStore {
   }
   suggestion(id: string) {
     return this.paper?.suggestions.find((a) => a.criterionId === id);
+  }
+  acceptGrade() {
+    for (const suggestion of this.paper!.suggestions) {
+      if (suggestion.points !== null && !this.decisions[suggestion.criterionId]) {
+        this.decide(suggestion.criterionId, suggestion.points, true);
+      }
+    }
+  }
+  get canAcceptMore() {
+    return this.paper?.suggestions.some((a) => a.points !== null && !this.decisions[a.criterionId]);
   }
   get remaining() {
     return this.setup!.questions.flatMap((q) => q.criteria).filter((c) => !this.decisions[c.id]).length;

@@ -69,7 +69,6 @@ try {
   upload.append('scale', 'null');
   const paper = await client.json(root, post(upload));
   const url = root + '/' + paper.id;
-  await client.json(url + '/suggest', post({ edit: paper.edit }));
   const result = await until(
     async () => {
       const r = await client.json(url);

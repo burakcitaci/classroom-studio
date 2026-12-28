@@ -8,6 +8,7 @@ import { documentTabs } from './workspace-tabs';
   selector: 'studio-document-tabs',
   imports: [Icon],
   templateUrl: './document-tabs.html',
+  styles: [`.tabs { flex-wrap: wrap; row-gap: 0; } .review-count { font-weight: 700; color: var(--primary); }`],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DocumentTabs {

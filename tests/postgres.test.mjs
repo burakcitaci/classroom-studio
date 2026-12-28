@@ -228,20 +228,16 @@ test('portable backup preserves database records and original files in a new wor
     );
     const scope = { doc: document.id, version: revision.id };
     const grading = new PostgresGradingStore(store);
-    const id = await grading.create(
+    const { id } = await grading.create(
       scope,
       randomUUID(),
       'digest',
       { paperCode: 'P-12', scale: null, answers: [], extractedText: 'Test answer' },
       { suggestions: [], issues: [], feedback: '', decisions: [], run: null },
     );
-    const queued = await grading.read(scope, id);
-    queued.state = 'queued';
-    queued.runKey = randomUUID();
-    assert.ok(await grading.save(queued));
-    const claims = await Promise.all([grading.claim(), grading.claim()]);
-    assert.equal(claims.filter(Boolean).length, 1);
     const stale = await grading.read(scope, id);
+    assert.equal(stale.state, 'grading');
+    assert.equal(stale.claim, stale.runKey);
     await grading.recover();
     stale.state = 'review';
     assert.equal(await grading.save(stale), false);

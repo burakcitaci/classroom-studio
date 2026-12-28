@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { GradingController } from './grading.controller';
-import { GradingWorker } from './grading-worker';
 import { GradingService, type Grader } from './grading.service';
 import { PostgresGradingStore } from './postgres-grading-store';
 import { PersistenceModule } from '../persistence/persistence.module';
@@ -11,7 +10,6 @@ import { readSubmission } from '../sources/local-source-files';
   imports: [PersistenceModule, ProvidersModule],
   controllers: [GradingController],
   providers: [
-    GradingWorker,
     {
       provide: GradingService,
       inject: [StudioStore, GRADING_PROVIDER],

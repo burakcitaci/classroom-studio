@@ -144,7 +144,12 @@ export class PostgresDocuments {
     if (!uuid.safeParse(id).success) throw new ApplicationError('missing', 'Document was not found.');
     const document = await this.db.one<{ edit: number }>('SELECT edit FROM documents WHERE id = $1', id);
     if (!document) throw new ApplicationError('missing', 'Document was not found.');
-    const [sources, rows] = await Promise.all([
+    const [submissions, sources, rows] = await Promise.all([
+      this.db.all<{ revisionId: string; waiting: number }>(
+        `SELECT revision_id AS "revisionId", count(*)::int AS waiting FROM grading_submissions s
+         JOIN revisions r ON r.id=s.revision_id WHERE r.doc_id=$1 AND s.state='review' GROUP BY revision_id`,
+        id,
+      ),
       this.db.all<{ id: string; status: Source['status']; error: string | null; retryable: number; archived: boolean }>(
         'SELECT id, status, error, retryable, archived FROM sources WHERE doc_id = $1 ORDER BY position',
         id,
@@ -161,6 +166,7 @@ export class PostgresDocuments {
     ]);
     return {
       edit: document.edit,
+      submissions,
       sources: sources.map((source) => ({
         ...source,
         error: source.error ?? undefined,

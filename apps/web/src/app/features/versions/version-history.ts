@@ -1,4 +1,3 @@
-import { GradingSheet } from '../grading/grading-sheet';
 import { gradingCopy } from '../grading/grading-copy';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
@@ -20,7 +19,6 @@ import { formatTimestamp } from '../../shared/format-timestamp';
 @Component({
   selector: 'studio-version-history',
   imports: [
-    GradingSheet,
     HlmCard,
     HlmButton,
     HlmField,
@@ -36,11 +34,7 @@ import { formatTimestamp } from '../../shared/format-timestamp';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VersionHistory {
-  protected grading?: Revision;
   protected readonly grades = gradingCopy;
-  protected get hasReady() {
-    return this.vm.revisions.some((r) => r.kind === 'Ready');
-  }
   protected duplicateVersion?: Revision;
   protected readonly ui = ui;
   protected readonly normalizeHeading = normalizeSectionHeading;

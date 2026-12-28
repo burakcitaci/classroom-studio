@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { StudioApi } from '../../core/studio-api';
-import type { GradingSetup, Paper, PaperSummary, MappedAnswer, NewPaper } from '../../../../../../libs/contracts/src';
+import type { GradingSetup, Paper, SubmissionRow, PaperSummary, MappedAnswer, NewPaper } from '../../../../../../libs/contracts/src';
 @Injectable()
 export class GradingApi {
   private api = inject(StudioApi);
@@ -12,7 +12,7 @@ export class GradingApi {
     return this.api.request<GradingSetup>(this.root + 'setup');
   }
   list() {
-    return this.api.request<PaperSummary[]>(this.root + 'submissions');
+    return this.api.request<SubmissionRow[]>(this.root + 'submissions');
   }
   preview(file: File) {
     const body = new FormData();

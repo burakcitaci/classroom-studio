@@ -22,7 +22,6 @@ import { uuid, createPaperSchema, reviewSchema } from '../../../../libs/contract
 import { check, editSchema as edit } from '../http/validation';
 import { MAX_UPLOAD } from '../sources/source-text';
 import { GradingService } from './grading.service';
-import { GradingWorker } from './grading-worker';
 @Injectable()
 class PrivateResponse implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler) {
@@ -37,10 +36,7 @@ function scope(p: Params) {
 @Controller('documents/:id/versions/:version/grading')
 @UseInterceptors(PrivateResponse)
 export class GradingController {
-  constructor(
-    private service: GradingService,
-    private worker: GradingWorker,
-  ) {}
+  constructor(private service: GradingService) {}
   @Get('setup') setup(@Param() p: Params) {
     return this.service.setup(scope(p));
   }
@@ -60,7 +56,7 @@ export class GradingController {
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD, files: 1, fields: 2, parts: 4, fieldSize: 4096 } }),
   )
-  create(
+  async create(
     @Param() p: Params,
     @Headers('idempotency-key') key: string,
     @Body() body: unknown,
@@ -91,18 +87,11 @@ export class GradingController {
       key: check(uuid, key),
       ...check(z.strictObject({ edit }), body),
     });
-    this.worker.wake();
     if (result) {
       const { id, paperCode, state, edit: version, finalScore, finalized, updated, progress } = result;
       return { id, paperCode, state, edit: version, finalScore, finalized, updated, progress };
     }
     return;
-  }
-  @Post('submissions/:paper/manual') @HttpCode(200) manual(@Param() p: Params, @Body() body: unknown) {
-    return this.service.change(scope(p), check(uuid, p.paper), {
-      type: 'manual',
-      ...check(z.strictObject({ edit }), body),
-    });
   }
   @Post('submissions/:paper/finalize') @HttpCode(200) finalize(@Param() p: Params, @Body() body: unknown) {
     return this.service.change(scope(p), check(uuid, p.paper), {

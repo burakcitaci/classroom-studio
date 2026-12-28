@@ -13,6 +13,9 @@
         [attr.tabindex]="vm.selectedDocumentTab === item.id ? 0 : -1"
         (click)="vm.selectTab(item.id)">
         <studio-icon [name]="item.icon" />{{ item.id === 'brief' ? plan : item.label }}
+        @if (item.id === 'submissions' && vm.pendingReviews) {
+          <span class="review-count">({{ vm.pendingReviews }})</span>
+        }
       </button>
     }
   </div>

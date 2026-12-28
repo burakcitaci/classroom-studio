@@ -1,0 +1,29 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmCard } from '../../shared/helm/hlm-card';
+import { HlmNativeSelect } from '../../shared/helm/hlm-field';
+import { WorkspaceStore } from '../workspace/workspace-store';
+import { GradingPanel } from './grading-panel';
+import { gradingCopy } from './grading-copy';
+
+@Component({
+  selector: 'studio-submissions',
+  imports: [GradingPanel, HlmButton, HlmCard, HlmNativeSelect],
+  templateUrl: './submissions.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class Submissions {
+  private workspace = inject(WorkspaceStore);
+  protected readonly t = gradingCopy;
+  protected selection?: string;
+  protected get vm() {
+    return this.workspace.view;
+  }
+  protected get approved() {
+    return this.vm.revisions.filter((r) => r.kind === 'Ready').sort((a,b) => b.number - a.number);
+  }
+  protected get selected() {
+    const versions = this.approved;
+    return versions.find((r) => r.id === (this.selection ?? this.vm.submissionVersion)) ?? versions[0];
+  }
+}

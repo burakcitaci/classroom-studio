@@ -72,11 +72,11 @@ export class DataTable<Row extends TableRecord> {
   readonly rowDialog = input(false);
   readonly rowSubtitle = input<(row: Row) => string>();
   readonly rowActionsLabel = input.required<string>();
-  readonly bulkActionsLabel = input.required<string>();
+  readonly bulkActionsLabel = input('');
   readonly pagesLabel = input.required<string>();
   readonly cells = input.required<TemplateRef<{ $implicit: Row; column: string }>>();
   readonly rowActions = input.required<(row: Row) => readonly TableMenuAction[]>();
-  readonly bulkActions = input.required<TemplateRef<{ $implicit: readonly Row[] }>>();
+  readonly bulkActions = input<TemplateRef<{ $implicit: readonly Row[] }>>();
   readonly filters = input<TemplateRef<unknown>>();
   readonly viewActions = input<readonly TableMenuAction[]>([]);
   readonly status = input<TemplateRef<unknown>>();

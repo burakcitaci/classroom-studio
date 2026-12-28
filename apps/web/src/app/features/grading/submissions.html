@@ -1,0 +1,38 @@
+<div class="stack">
+  @if (selected; as version) {
+    <div class="section-head">
+      <div>
+        <h2 i18n="@@subTitle">Submissions</h2>
+        <p class="muted">{{ version.draft.title }}</p>
+      </div>
+      <label class="grid gap-1">
+        {{ t.subVersion }}
+        <select hlmNativeSelect [disabled]="!!vm.gradingHasPendingWork?.()" #versions (change)="selection = versions.value">
+          @for (v of approved; track v.id; let newest = $first) {
+            <option [value]="v.id" [selected]="version.id === v.id">
+              {{ v.versionLabel ?? v.number }} {{ v.name }} {{ newest ? ' · ' + t.subLatest : '' }}
+              @if (vm.waitingReviews()[v.id]) { · {{ t.review }} ({{ vm.waitingReviews()[v.id] }}) }
+            </option>
+          }
+        </select>
+      </label>
+    </div>
+    @if (version.id !== approved[0].id) { <p role="status">{{ t.subEarlier }}</p> }
+    @for (approvedVersion of [version]; track approvedVersion.id) {
+      <studio-grading-panel [documentId]="vm.doc!.id" [revision]="approvedVersion" />
+    }
+  } @else {
+    <section hlmCard class="stack p-6">
+      <h2 i18n="@@subTitle">Submissions</h2>
+      <h3>{{ t.subStart }}</h3>
+      <p>{{ t.subWhy }}</p>
+      <div class="button-row">
+        @if (vm.draft) {
+          <button hlmBtn (click)="vm.selectTab('editor')">{{ t.subApprove }}</button>
+        } @else {
+          <button hlmBtn (click)="vm.selectTab('brief')" i18n="@@subPlan">Open plan</button>
+        }
+      </div>
+    </section>
+  }
+</div>

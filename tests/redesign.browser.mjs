@@ -60,7 +60,7 @@ test('workspace tabs support arrow keys and audit drawer restores focus', async 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/?document=' + id + '&view=editor&lang=en');
   const tabs = page.getByRole('tablist');
-  await expect(tabs.getByRole('tab')).toHaveCount(3);
+  await expect(tabs.getByRole('tab')).toHaveCount(4);
   const editor = tabs.getByRole('tab', { name: 'Editor', exact: true });
   await editor.focus();
   await page.keyboard.press('ArrowRight');

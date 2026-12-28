@@ -107,14 +107,18 @@ test('grading keeps private answers separate and requires an explicit verified s
   const paper = await client.json(root + '/submissions', create);
   assert.equal((await client.json(root + '/submissions', create)).id, paper.id);
   const url = root + '/submissions/' + paper.id;
-  const suggest = post({ edit: 0 }, randomUUID());
-  await client.json(url + '/suggest', suggest);
-  await client.json(url + '/suggest', suggest);
+  assert.ok(['grading', 'review'].includes(paper.state));
   const result = await until(async () => {
     const r = await client.json(url);
     return r.state === 'review' && r;
   });
   assert.equal(result.suggestedScore.earned, 10);
+  assert.equal(result.progress, 1);
+  const [row] = await client.json(root + '/submissions');
+  assert.equal(row.suggestedScore.earned, 10);
+  assert.equal(row.teacherScore, null);
+  assert.equal((await client.json(path + '/activity')).submissions[0].waiting, 1);
+  assert.doesNotMatch(JSON.stringify(row), /answers|suggestions|extractedText|feedback|decisions|quote/);
   assert.equal((await client.send(url + '/finalize', post({ edit: result.edit, confirm: true }))).status, 400);
   const save = {
     method: 'PATCH',
@@ -129,10 +133,13 @@ test('grading keeps private answers separate and requires an explicit verified s
   const saved = await client.json(url + '/review', save);
   assert.equal((await client.send(url + '/review', save)).status, 409);
   const final = await client.json(url + '/finalize', post({ edit: saved.edit, confirm: true }));
+  const [verifiedRow] = await client.json(root + '/submissions');
+  assert.equal(verifiedRow.teacherScore.earned, 8);
+  assert.deepEqual((await client.json(path + '/activity')).submissions, []);
   assert.equal(final.finalScore.label, 'B');
   assert.equal(final.suggestedScore.label, 'A');
   assert.equal((await client.json(url)).state, 'finalized');
-  assert.equal((await client.send(url + '/manual', post({ edit: final.edit }))).status, 409);
+  assert.equal((await client.send(url + '/manual', post({ edit: final.edit }))).status, 404);
   const other = await client.create();
   assert.equal((await client.send(url.replace(doc.id, other.id))).status, 404);
   const second = await client.json(root+'/submissions',upload('P-018','No heading'));
@@ -142,13 +149,17 @@ test('grading keeps private answers separate and requires an explicit verified s
   const tampered = upload('P-019','Q1\n42');
   tampered.body.append('answers','[]');
   assert.equal((await client.send(root+'/submissions',tampered)).status,400);
-  const manual = await client.json(secondUrl+'/manual',post({edit:0}));
-  assert.deepEqual(manual.decisions, []);
-  assert.equal(manual.suggestedScore, null);
+  const unmatched = await until(async () => {
+    const r = await client.json(secondUrl);
+    return r.state === 'review' && r;
+  });
+  assert.deepEqual(unmatched.decisions, []);
+  assert.equal(unmatched.progress, 1);
+  assert.equal(unmatched.suggestedScore, null);
   const reviewed = await client.json(secondUrl + '/review', {
     method: 'PATCH',
     body: {
-      edit: manual.edit,
+      edit: unmatched.edit,
       decisions: [{ criterionId: questionId + '/summary', points: 0, action: 'manual', comment: '' }],
       feedback: '',
     },

@@ -250,6 +250,7 @@ export function summarizeJob(job: Job): JobSummary {
 }
 
 export interface DocumentActivity {
+  submissions?: { revisionId: string; waiting: number }[];
   edit: number;
   sources: Pick<Source, 'id' | 'status' | 'error' | 'retryable' | 'archived'>[];
   jobs: JobSummary[];

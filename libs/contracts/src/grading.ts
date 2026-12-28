@@ -92,12 +92,16 @@ export interface Score {
 export interface PaperSummary {
   id: string;
   paperCode: string;
-  state: 'mapping' | 'queued' | 'grading' | 'failed' | 'review' | 'finalized';
+  state: 'mapping' | 'grading' | 'failed' | 'review' | 'finalized';
   edit: number;
   finalScore: Score | null;
   finalized: string | null;
   updated: string;
   progress: number;
+}
+export interface SubmissionRow extends PaperSummary {
+  suggestedScore: Score | null;
+  teacherScore: Score | null;
 }
 export interface PaperReview {
   suggestions: Suggestion[];

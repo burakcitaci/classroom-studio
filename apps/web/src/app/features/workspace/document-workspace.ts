@@ -12,6 +12,7 @@ import { AssessmentBrief } from '../assessment/assessment-brief';
 import { AssessmentEditor } from '../assessment/assessment-editor';
 import { GenerationAudit } from '../generation/generation-audit';
 import { VersionComparison } from '../versions/version-comparison';
+import { Submissions } from '../grading/submissions';
 import { VersionHistory } from '../versions/version-history';
 import { documentTabs } from './workspace-tabs';
 import { DocumentHeader, generationAuditTitle } from './document-header';
@@ -28,6 +29,7 @@ import { DocumentTabs } from './document-tabs';
     AssessmentBrief,
     AssessmentEditor,
     VersionHistory,
+    Submissions,
     VersionComparison,
     GenerationAudit,
     DocumentFiling,

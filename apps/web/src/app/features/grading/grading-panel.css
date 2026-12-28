@@ -1,0 +1,41 @@
+:host, fieldset { display:block; min-width:0; }
+fieldset { padding:0; border:0; }
+.upload-bar, .review-head, .grade-actions, .paper-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:1rem;
+}
+.upload-bar, .review-head, .assessment, .paper-list { padding:1.25rem; min-width:0; }
+.upload-bar { border-left:4px solid var(--primary); }
+.upload-bar h3, .review-head strong { font-size:1.125rem; }
+.upload-bar small, .context, .muted { color:var(--muted-foreground); }
+.paper-list { display:grid; grid-template-columns:minmax(0,1fr); gap:0.75rem; }
+studio-data-table { display:block; min-width:0; }
+summary { cursor:pointer; font-weight:600; }
+details { padding:0.85rem 1rem; border:1px solid var(--border); border-radius:0.6rem; }
+details[open] summary { margin-bottom:0.65rem; }
+label { display:grid; gap:0.35rem; min-width:0; }
+p, blockquote, strong, small, h3 { white-space:pre-wrap; overflow-wrap:anywhere; }
+blockquote { margin:0; }
+[role='alert'] { font-weight:600; }
+input, textarea { width:100%; min-width:0; }
+textarea { min-height:5rem; }
+.reading, .criteria { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.reading > section, article { padding:1rem; border:1px solid var(--border); border-radius:.6rem; min-width:0; }
+.reading > section:first-child { background:var(--muted); }
+.reading strong { display:block; margin-bottom:.55rem; }
+.totals { display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; align-items:center; padding:1rem; background:var(--muted); border-radius:.6rem; }
+.totals strong { font-size:1.1rem; }
+article input[type=number] { max-width:9rem; font-size:1.05rem; }
+article blockquote { border-left:3px solid var(--primary); padding-left:.75rem; }
+.grade-actions { position:sticky; bottom:0; z-index:1; padding:.85rem 0; border-top:1px solid var(--border); background:var(--card); }
+.task-strip { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; }
+.task-strip [aria-current=step] { box-shadow:0 0 0 2px var(--primary); }
+@media (max-width: 760px) {
+  .reading, .criteria { grid-template-columns:1fr; }
+  .upload-bar, .review-head, .assessment, .paper-list { padding:.85rem; }
+  .upload-bar button { width:100%; }
+  .grade-actions {position:static;}
+}

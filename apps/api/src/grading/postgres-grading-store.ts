@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { NewPaper, PaperReview, PaperSummary } from '../../../../libs/contracts/src';
+import type { NewPaper, PaperReview } from '../../../../libs/contracts/src';
 import { ApplicationError } from '../application-error';
 import { encode, decode, type StudioStore } from '../persistence/studio-store';
-import type { GradingStore, Scope, RecordData } from './grading-store';
-const summary = `s.id,paper_code AS "paperCode",state,edit,final_score::jsonb AS "finalScore",finalized,updated,json_array_length(review->'suggestions') AS progress`;
+import type { ListRecord, GradingStore, Scope, RecordData } from './grading-store';
+const summary = `s.id,paper_code AS "paperCode",state,edit,final_score::jsonb AS "finalScore",finalized,updated,
+  (SELECT count(DISTINCT split_part(item->>'criterionId','/',1))::int FROM json_array_elements(review->'suggestions') item)
+  + json_array_length(review->'issues') AS progress`;
 const scoped = ' FROM grading_submissions s JOIN revisions r ON r.id=s.revision_id WHERE r.doc_id=$1 AND r.id=$2';
 export class PostgresGradingStore implements GradingStore {
   constructor(private db: StudioStore) {}
@@ -32,7 +34,7 @@ export class PostgresGradingStore implements GradingStore {
     );
     if (existing) {
       if (existing.digest !== digest) throw new ApplicationError('conflict', 'Upload changed.');
-      return existing.id;
+      return { id: existing.id, created: false };
     }
     const scale = await this.profile(scope);
     if (scale === undefined)
@@ -45,7 +47,7 @@ export class PostgresGradingStore implements GradingStore {
       throw new ApplicationError('conflict', 'Refresh the grading scale.');
     const id = randomUUID();
     const result = await this.db.run(
-      `INSERT INTO grading_submissions(id,revision_id,paper_code,create_key,create_digest,state,extracted_text,answers,review) VALUES($1,$2,$3,$4,$5,'mapping',$6,$7,$8) ON CONFLICT DO NOTHING`,
+      `INSERT INTO grading_submissions(id,revision_id,paper_code,create_key,create_digest,state,run_key,run_base_edit,claim_id,started,extracted_text,answers,review) VALUES($1,$2,$3,$4,$5,'grading',$4,0,$4,now(),$6,$7,$8) ON CONFLICT DO NOTHING`,
       id,
       scope.version,
       input.paperCode,
@@ -56,10 +58,17 @@ export class PostgresGradingStore implements GradingStore {
       encode(review),
     );
     if (!result.changes) throw new ApplicationError('conflict', 'Choose another paper code.');
-    return id;
+    return { id, created: true };
   }
   list({ doc, version }: Scope) {
-    return this.db.all<PaperSummary>('SELECT ' + summary + scoped + ' ORDER BY updated DESC,s.id', doc, version);
+    return this.db.all<ListRecord>(
+      'SELECT ' + summary +
+        `,(SELECT coalesce(json_agg(json_build_object('criterionId',a->>'criterionId','points',a->'points')), '[]')::jsonb
+            FROM json_array_elements(review->'suggestions') a) AS proposals,
+          (SELECT coalesce(json_agg(json_build_object('criterionId',d->>'criterionId','points',d->'points')), '[]')::jsonb
+            FROM json_array_elements(review->'decisions') d) AS awards` +
+        scoped + ' ORDER BY updated DESC,s.id', doc, version,
+    );
   }
   async read({ doc, version }: Scope, id: string, lock = false) {
     const row = await this.db.one<RecordData>(
@@ -78,7 +87,7 @@ export class PostgresGradingStore implements GradingStore {
   }
   async save(r: RecordData) {
     const result = await this.db.run(
-      `UPDATE grading_submissions SET state=$1,review=$2,run_key=$3,run_base_edit=$4,final_score=$5,finalized=$6,edit=edit+1,updated=now(),claim_id=CASE WHEN $1='grading' THEN claim_id END WHERE id=$7 AND edit=$8 AND claim_id IS NOT DISTINCT FROM $9::uuid AND ($9::uuid IS NULL OR (state='grading' AND run_key=$3))`,
+      `UPDATE grading_submissions SET state=$1,review=$2,run_key=$3,run_base_edit=$4,final_score=$5,finalized=$6,edit=edit+1,updated=now(),claim_id=CASE WHEN $1='grading' THEN $3::uuid END,started=CASE WHEN $1='grading' AND claim_id IS NULL THEN now() ELSE started END WHERE id=$7 AND edit=$8 AND claim_id IS NOT DISTINCT FROM $9::uuid AND ($9::uuid IS NULL OR (state='grading' AND run_key=$3))`,
       r.state,
       encode(r.review),
       r.runKey,
@@ -103,15 +112,9 @@ export class PostgresGradingStore implements GradingStore {
       version,
     );
   }
-  claim() {
-    return this.db.one<Scope & { id: string; claim: string }>(
-      `UPDATE grading_submissions s SET state='grading',claim_id=$1,started=now(),edit=edit+1,updated=now() FROM revisions r WHERE r.id=s.revision_id AND s.id=(SELECT id FROM grading_submissions WHERE state='queued' ORDER BY updated,id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING s.id,s.claim_id AS claim,r.doc_id AS doc,r.id AS version`,
-      randomUUID(),
-    );
-  }
   async recover() {
     await this.db.run(
-      "UPDATE grading_submissions SET state='failed',claim_id=NULL,edit=edit+1,updated=now() WHERE state='grading'",
+      "UPDATE grading_submissions SET state='failed',claim_id=NULL,edit=edit+1,updated=now() WHERE state IN ('grading','queued')",
     );
   }
 }

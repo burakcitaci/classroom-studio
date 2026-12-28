@@ -39,6 +39,18 @@ type ReviewMode = 'standard' | 'local' | 'gemini';
 
 @Injectable()
 export class WorkspaceStore implements OnDestroy {
+  readonly waitingReviews = signal<Record<string, number>>({});
+  submissionVersion?: string;
+
+  get pendingReviews() {
+    return Object.values(this.waitingReviews()).reduce((sum, count) => sum + count, 0);
+  }
+
+  openSubmissions(revision: Revision) {
+    this.submissionVersion = revision.id;
+    this.selectTab('submissions');
+  }
+
   gradingHasPendingWork?: () => boolean;
   private readonly documents = inject(DocumentsApi);
   private readonly generationApi = inject(GenerationApi);
@@ -494,6 +506,8 @@ export class WorkspaceStore implements OnDestroy {
         ]);
         if (token !== this.navigation) return;
         this.apply(doc);
+        this.submissionVersion = undefined;
+        this.waitingReviews.set(Object.fromEntries((activity.submissions ?? []).map((r) => [r.revisionId, r.waiting])));
         this.revisions = versions;
         this.generation.update(activity.jobs, this.generation.epoch);
         if (tab === 'audit' && this.jobs.some((job) => job.id === auditJobId)) this.auditJobId = auditJobId;
@@ -538,6 +552,7 @@ export class WorkspaceStore implements OnDestroy {
   private applyTab(tab: Tab, auditJobId?: string) {
     if (tab === 'brief' && !this.draft && !this.settings.brief.brief.trim())
       this.planOriginal ??= structuredClone(this.settings.brief);
+    if (tab !== 'submissions') this.submissionVersion = undefined;
     this.tab = tab;
     this.auditJobId = tab === 'audit' && (!auditJobId || this.jobs.some((job) => job.id === auditJobId))
       ? auditJobId ?? this.auditJobId
@@ -779,7 +794,10 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   private canLeavePlan() {
-    if (this.gradingHasPendingWork?.()) return false;
+    if (this.gradingHasPendingWork?.()) {
+      this.fail($localize`:@@subPending:Finish saving or discard your submission changes before leaving.`);
+      return false;
+    }
     if (this.savingPlan) return false;
     if (this.planEditing && this.dirty) {
       this.fail($localize`:@@planSaveBeforeLeaving:Save or cancel your plan changes before leaving.`);
@@ -881,6 +899,7 @@ export class WorkspaceStore implements OnDestroy {
       const { jobs } = activity;
       const priorSuccess = this.jobs.find((job) => job.versionId);
       if (this.doc?.id !== current.id || !this.generation.update(jobs, generationEpoch)) return;
+      this.waitingReviews.set(Object.fromEntries((activity.submissions ?? []).map((r) => [r.revisionId, r.waiting])));
       const latestSuccess = jobs.find((job) => job.versionId);
       if (doc && doc.edit >= this.doc.edit) {
         const becameReady = doc.sources.some(

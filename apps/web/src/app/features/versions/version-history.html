@@ -1,10 +1,4 @@
-@if (grading; as selected) {
-  <studio-grading-sheet [revision]="selected" [documentId]="vm.doc!.id" (closed)="grading = undefined" />
-}
 <div class="stack">
-  @if (!hasReady) {
-    <p class="muted">{{ grades.ready }}</p>
-  }
   <section hlmCard
     ><div class="section-head"
       ><div
@@ -34,7 +28,7 @@
         >
         <div class="history-actions button-row">
           @if (version.kind === 'Ready') {
-            <button type="button" hlmBtn size="sm" variant="outline" (click)="grading = version">{{ grades.open }}</button>
+            <button type="button" hlmBtn size="sm" variant="outline" (click)="vm.openSubmissions(version)">{{ grades.open }}</button>
           }
           <button
             hlmBtn

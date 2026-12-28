@@ -10,15 +10,18 @@ export interface RecordData extends PaperSummary, Pick<NewPaper, 'extractedText'
   claim: string | null;
   digest: string;
 }
+export interface ListRecord extends PaperSummary {
+  proposals: { criterionId: string; points: number | null }[];
+  awards: { criterionId: string; points: number }[];
+}
 export interface GradingStore {
   transaction<T>(work: () => Promise<T>): Promise<T>;
   revision(scope: Scope, lock?: boolean): Promise<Revision>;
   profile(scope: Scope): Promise<NewPaper['scale'] | undefined>;
-  create(scope: Scope, key: string, digest: string, input: NewPaper, review: PaperReview): Promise<string>;
-  list(scope: Scope): Promise<PaperSummary[]>;
+  create(scope: Scope, key: string, digest: string, input: NewPaper, review: PaperReview): Promise<{ id: string; created: boolean }>;
+  list(scope: Scope): Promise<ListRecord[]>;
   read(scope: Scope, id: string, lock?: boolean): Promise<RecordData>;
   save(row: RecordData): Promise<boolean>;
   remove(scope: Scope, id: string): Promise<void>;
-  claim(): Promise<(Scope & { id: string; claim: string }) | undefined>;
   recover(): Promise<void>;
 }

@@ -346,7 +346,7 @@ test('document header stays mounted without a document refetch across keyboard a
   await navigation.getByRole('tab', { name: 'Plan', exact: true }).click();
   await expect(navigation.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute('aria-selected', 'true');
   await navigation.getByRole('tab', { name: 'Plan', exact: true }).press('End');
-  await expect(navigation.getByRole('tab', { name: 'Verlauf', exact: true })).toBeFocused();
+  await expect(navigation.getByRole('tab', { name: 'Abgaben', exact: true })).toBeFocused();
   await page.evaluate(() => {
     const target = new URL(location.href);
     target.searchParams.set('view', 'editor');

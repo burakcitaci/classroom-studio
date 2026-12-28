@@ -96,6 +96,9 @@
         @if (panel.id === 'editor') {
           <studio-assessment-editor />
         }
+        @if (panel.id === 'submissions') {
+          <studio-submissions />
+        }
         @if (panel.id === 'history') {
           @if (vm.tab === 'compare') {
             <button hlmBtn variant="link" class="mb-4" (click)="vm.selectTab('history')">← {{ ui('History') }}</button
