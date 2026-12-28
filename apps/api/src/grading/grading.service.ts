@@ -11,7 +11,7 @@ import type {
 } from '../../../../libs/contracts/src';
 import { ApplicationError } from '../application-error';
 import type { GradingStore, Scope, RecordData } from './grading-store';
-import { rubric, score, requireValid, mapAnswers, validateReview } from './policy';
+import { rubric, aiScores, score, requireValid, mapAnswers, validateReview } from './policy';
 export interface Grader {
   mode: GradingSetup['mode'];
   model: string;
@@ -66,7 +66,7 @@ export class GradingService {
     const papers = await this.db.list(s);
     return papers.map(({ proposals, awards, ...summary }) => ({
       ...summary,
-      suggestedScore: score(rows, proposals.filter((a) => a.points !== null), scale),
+      ...aiScores(rows, proposals, scale),
       teacherScore: summary.finalScore ?? score(rows, awards, scale),
     }));
   }
@@ -87,11 +87,7 @@ export class GradingService {
       answers,
       extractedText,
       ...review,
-      suggestedScore: score(
-        rows,
-        review.suggestions.filter((a) => a.points !== null),
-        scale,
-      ),
+      ...aiScores(rows, review.suggestions, scale),
       teacherScore: validateReview(rows, review, scale),
     };
   }

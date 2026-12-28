@@ -1,6 +1,22 @@
-import { computed, ElementRef, signal, viewChild, ChangeDetectionStrategy, Component, HostListener, inject, input } from '@angular/core';
+import {
+  computed,
+  ElementRef,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+  Component,
+  HostListener,
+  inject,
+  input,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { gradeFromPoints, totalPoints, type SubmissionRow, type Revision, type Score } from '../../../../../../libs/contracts/src';
+import {
+  gradeFromPoints,
+  totalPoints,
+  type SubmissionRow,
+  type Revision,
+  type Score,
+} from '../../../../../../libs/contracts/src';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
@@ -12,7 +28,7 @@ import { gradingCopy } from './grading-copy';
 import { GradingApi } from './grading-api';
 import { GradingStore } from './grading-store';
 import { WorkspaceStore } from '../workspace/workspace-store';
-type PaperRow = SubmissionRow & {title: string};
+type PaperRow = SubmissionRow & { title: string };
 
 @Component({
   selector: 'studio-grading-panel',
@@ -20,6 +36,7 @@ type PaperRow = SubmissionRow & {title: string};
   providers: [GradingApi, GradingStore],
   templateUrl: './grading-panel.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block min-w-0' },
   styleUrl: './grading-panel.css',
 })
 export class GradingPanel {
@@ -36,7 +53,7 @@ export class GradingPanel {
   protected readonly order = { column: 'status', direction: 'ascending' } as const;
   protected readonly columns: TableColumn<PaperRow>[] = [
     { id: 'title', label: this.t.code, value: (p) => p.paperCode },
-    { id: 'status', label: this.t.subStatus, width: '110px', value: (p) => this.states.indexOf(p.state) },
+    { id: 'status', label: this.t.subStatus, width: '150px', value: (p) => this.states.indexOf(p.state) },
     {
       id: 'ai',
       label: this.t.subGrade,
@@ -44,7 +61,7 @@ export class GradingPanel {
       width: '150px',
       alignEnd: true,
       cellClass: 'tabular-nums',
-      value: (p) => p.suggestedScore?.earned ?? -1,
+      value: (p) => p.suggestedScore?.earned ?? p.aiSubtotal?.earned ?? -1,
     },
     {
       id: 'teacher',
@@ -55,12 +72,13 @@ export class GradingPanel {
       cellClass: 'tabular-nums',
       value: (p) => p.teacherScore?.earned ?? -1,
     },
-    { id: 'review', label: this.t.review, width: '140px', alignEnd: true },
   ];
-  protected readonly rows = computed(() => this.s.papers().map((p) => ({...p, title:p.paperCode})));
+  protected readonly rows = computed(() => this.s.papers().map((p) => ({ ...p, title: p.paperCode })));
   protected readonly visiblePapers = computed(() => {
     const query = this.search().trim().toLowerCase();
-    return this.rows().filter(p => (!this.filter() || p.state === this.filter()) && p.paperCode.toLowerCase().includes(query));
+    return this.rows().filter(
+      (p) => (!this.filter() || p.state === this.filter()) && p.paperCode.toLowerCase().includes(query),
+    );
   });
   protected status(state: PaperRow['state']) {
     return state === 'review' ? this.t.subReview : state === 'finalized' ? this.t.subDone : this.t[state];
@@ -75,9 +93,6 @@ export class GradingPanel {
     if (this.s.dirty()) return;
     this.s.index = 0;
     void this.s.open(id);
-  }
-  protected count(state: string) {
-    return this.s.papers().filter((p) => p.state === state).length;
   }
   protected fileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -144,6 +159,18 @@ export class GradingPanel {
   }
   @HostListener('window:beforeunload', ['$event']) guard(event: BeforeUnloadEvent) {
     if (this.s.dirty()) event.preventDefault();
+  }
+  protected get unscoredQuestions() {
+    return this.s.setup!.questions
+      .filter((q) => q.criteria.some((c) => this.s.suggestion(c.id)?.points == null))
+      .map((q) => q.number)
+      .join(', ');
+  }
+  protected aiGrade(p: SubmissionRow) {
+    if (p.suggestedScore) return this.format(p.suggestedScore);
+    if (p.state === 'grading' || p.state === 'failed') return this.t[p.state];
+    if (p.aiSubtotal) return this.t.subPartial + ' · ' + p.aiSubtotal.earned + '/' + p.aiSubtotal.possible;
+    return this.t.subNoGrade;
   }
   protected format(score: Score | null) {
     return score

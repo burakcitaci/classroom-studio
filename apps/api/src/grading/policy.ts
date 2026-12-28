@@ -9,6 +9,7 @@ import {
   type GradingQuestion,
   type NewPaper,
   type MappedAnswer,
+  type Suggestion,
   type PaperReview,
 } from '../../../../libs/contracts/src';
 import { ApplicationError } from '../application-error';
@@ -61,6 +62,21 @@ export function score(
   const possible = rows.reduce((s, r) => s + r.maxPoints, 0);
   if (remaining.size || !possible) return null;
   return gradeFromPoints(earned, possible, scale);
+}
+export function aiScores(
+  rows: Criterion[],
+  proposals: Pick<Suggestion, 'criterionId' | 'points'>[],
+  scale: NewPaper['scale'],
+) {
+  const marks = proposals.filter((a) => a.points !== null);
+  const suggestedScore = score(rows, marks, scale);
+  if (suggestedScore || !marks.length) return { suggestedScore };
+
+  // Only count criteria with validated marks. A partial result cannot earn a grade label.
+  const marked = new Set(marks.map((a) => a.criterionId));
+  const possible = rows.reduce((sum, row) => sum + (marked.has(row.id) ? row.maxPoints : 0), 0);
+  const earned = marks.reduce((sum, a) => sum + (a.points ?? 0), 0);
+  return { suggestedScore, aiSubtotal: { earned, possible } };
 }
 export function validateReview(rows: Criterion[], review: PaperReview, scale: NewPaper['scale']) {
   for (const d of review.decisions) {

@@ -109,10 +109,12 @@ export interface PaperSummary {
   updated: string;
   progress: number;
 }
-export interface SubmissionRow extends PaperSummary {
+export interface SubmissionScores {
   suggestedScore: Score | null;
+  aiSubtotal?: Pick<Score, 'earned' | 'possible'>;
   teacherScore: Score | null;
 }
+export type SubmissionRow = PaperSummary & SubmissionScores;
 export interface PaperReview {
   suggestions: Suggestion[];
   decisions: Decision[];
@@ -121,5 +123,6 @@ export interface PaperReview {
   run: { mode: GradingSetup['mode']; model: string; promptVersion: string; completed?: string } | null;
 }
 export type Paper = PaperSummary &
+  SubmissionScores &
   PaperReview &
-  Pick<NewPaper, 'answers' | 'extractedText'> & { suggestedScore: Score | null; teacherScore: Score | null };
+  Pick<NewPaper, 'answers' | 'extractedText'>;

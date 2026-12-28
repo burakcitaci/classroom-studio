@@ -161,10 +161,6 @@ export class GradingStore {
   }
   preview(file?: File) {
     if (!file) return;
-    if (!this.parseScale().success) {
-      this.error.set(t.invalidScale);
-      return;
-    }
     return this.run(async () => {
       const result = await this.api.preview(file);
       this.file = file;
@@ -209,10 +205,15 @@ export class GradingStore {
   submit() {
     const file = this.file;
     const scale = this.parseScale();
-    if (!file || !scale.success) return;
+    if (!file) return;
+    if (!scale.success) {
+      this.error.set(t.invalidScale);
+      return;
+    }
     return this.run(async () => {
       const key = this.key({ code: this.code, scale: scale.data, text: this.original });
       const paper = await this.api.create(file, this.code, scale.data, key);
+      this.setup = { ...this.setup!, locked: true, scale: scale.data };
       this.display(paper);
     });
   }

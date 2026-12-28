@@ -3,13 +3,14 @@ import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { Icon } from '../../shared/icon/icon';
+import { PageHeader } from '../../shared/studio-ui';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { GradingPanel } from './grading-panel';
 import { gradingCopy } from './grading-copy';
 
 @Component({
   selector: 'studio-submissions',
-  imports: [GradingPanel, HlmButton, HlmCard, HlmNativeSelect, Icon],
+  imports: [GradingPanel, HlmButton, HlmCard, HlmNativeSelect, Icon, PageHeader],
   templateUrl: './submissions.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -22,7 +23,7 @@ export class Submissions {
     return this.workspace.view;
   }
   protected get approved() {
-    return this.vm.revisions.filter((r) => r.kind === 'Ready').sort((a,b) => b.number - a.number);
+    return this.vm.revisions.filter((r) => r.kind === 'Ready').sort((a, b) => b.number - a.number);
   }
   protected get selected() {
     const versions = this.approved;
