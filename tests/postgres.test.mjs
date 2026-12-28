@@ -211,7 +211,7 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
   }
 });
 
-test('deleting a document removes its revisions, grading and generation data but keeps shared materials', async () => {
+test('deleting a protected document preserves revisions, grades, generation history and materials', async () => {
   const database = await postgresFixture();
   const temp = await realpath(tmpdir());
   const folder = await realpath(await mkdtemp(join(temp, 'studio-document-removal-')));
@@ -314,25 +314,22 @@ test('deleting a document removes its revisions, grading and generation data but
       studentId,
     );
 
-    await documents.remove(document.id, document.updated);
+    await assert.rejects(documents.remove(document.id, document.updated), /submissions/);
 
-    await assert.rejects(store.documents.document(document.id), /Document was not found/);
-    assert.deepEqual(await store.all('SELECT id FROM revisions WHERE doc_id = $1', document.id), []);
-    assert.deepEqual(await store.all('SELECT revision_id FROM grading_profiles WHERE revision_id = $1', revisionId), []);
-    assert.deepEqual(await store.all('SELECT id FROM grading_submissions WHERE id = $1', studentSubmissionId), []);
-    assert.deepEqual(await store.all('SELECT id FROM jobs WHERE id = $1', jobId), []);
-    assert.deepEqual(await store.one("SELECT audit->>'adaptedDocumentId' AS target FROM jobs WHERE id = $1", linkedJobId), {
-      target: null,
-    });
-    assert.deepEqual(await store.all('SELECT id FROM sources WHERE id = $1', ownedSource), []);
-    assert.deepEqual(await store.all('SELECT id FROM chunks WHERE source_id = $1', ownedSource), []);
-    assert.deepEqual(await store.one('SELECT doc_id FROM sources WHERE id = $1', sharedSource), { doc_id: null });
-    assert.deepEqual(await store.one('SELECT doc_id FROM sources WHERE id = $1', referencedSource), { doc_id: null });
-    assert.deepEqual(await store.one('SELECT source_id FROM class_materials WHERE source_id = $1', sharedSource), {
-      source_id: sharedSource,
-    });
-    assert.deepEqual(await store.one('SELECT id FROM class_students WHERE id = $1', studentId), { id: studentId });
-    await assert.rejects(access(store.file(ownedSource)), { code: 'ENOENT' });
+    assert.equal((await store.documents.document(document.id)).id, document.id);
+    for (const [table, column, id] of [
+      ['revisions', 'id', revisionId],
+      ['grading_profiles', 'revision_id', revisionId],
+      ['grading_submissions', 'id', studentSubmissionId],
+      ['jobs', 'id', jobId],
+      ['sources', 'id', ownedSource],
+      ['chunks', 'source_id', ownedSource],
+      ['class_students', 'id', studentId],
+    ]) {
+      assert.ok(await store.one('SELECT 1 FROM ' + table + ' WHERE ' + column + ' = $1', id), table);
+    }
+    assert.equal((await store.one("SELECT audit->>'adaptedDocumentId' AS target FROM jobs WHERE id = $1", linkedJobId)).target, document.id);
+    assert.equal(await readFile(store.file(ownedSource), 'utf8'), ownedSource);
     assert.equal(await readFile(store.file(sharedSource), 'utf8'), sharedSource);
     assert.equal(await readFile(store.file(referencedSource), 'utf8'), referencedSource);
     assert.deepEqual(await store.all('SELECT source_id FROM chunks WHERE source_id = $1', sharedSource), [
@@ -342,7 +339,7 @@ test('deleting a document removes its revisions, grading and generation data but
     const blockedDocument = await store.documents.create(initialSettings());
     const blockedSource = randomUUID();
     await store.run(
-      "INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Blocked.txt', 'file', '.txt', 'ready')",
+      "INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Blocked.txt', 'file', '.txt', 'error')",
       blockedSource,
       blockedDocument.id,
     );

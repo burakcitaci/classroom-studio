@@ -18,7 +18,7 @@ import { LocalSourceFiles } from '../dist/api/apps/api/src/sources/local-source-
 import { PostgresSourceStorage } from '../dist/api/apps/api/src/sources/postgres-source-storage.js';
 import { SourceProcessor } from '../dist/api/apps/api/src/sources/source-processor.js';
 import { SourceWorker } from '../dist/api/apps/api/src/sources/source-worker.js';
-import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
+import { initialSettings, summarizeJob } from '../dist/api/libs/contracts/src/index.js';
 import { until } from './fixtures.mjs';
 import { postgresFixture } from './postgres-fixture.mjs';
 
@@ -174,6 +174,33 @@ test('generation records an interruption after a model call without replaying it
     assert.match(failed.error, /Generation was interrupted/);
     assert.equal((await store.documents.document(doc.id)).draft, null);
     assert.equal(generate.mock.callCount(), 1);
+  });
+});
+
+test('assessment validation failures are marked repairable in generation history', async (t) => {
+  await withStore(async (store, services) => {
+    const generator = new DemoGenerator();
+    const generate = generator.generate.bind(generator);
+    t.mock.method(generator, 'generate', async (context) => {
+      const response = await generate(context);
+      response.output.sections[0].questions[0].answer = '';
+      return response;
+    });
+    const generation = generationWithWorker(store, generator, services);
+    const settings = initialSettings();
+    settings.brief.brief = 'Create a geography quiz about cardinal directions.';
+    settings.brief.totalPoints = 60;
+    const doc = await store.documents.create(settings);
+    const job = await generation.service.enqueue(doc.id, randomUUID(), doc.edit, settings);
+    generation.worker.wake();
+
+    const failed = await terminalJob(store, doc, job);
+    assert.equal(failed.stage, 'failed');
+    assert.match(failed.error, /answer and scoring guidance/);
+    assert.equal(failed.repairable, true);
+    assert.equal(summarizeJob(failed).repairable, true);
+    const activity = await store.documents.activity(doc.id);
+    assert.equal(activity.jobs.find(row => row.id === job.id).repairable, true);
   });
 });
 

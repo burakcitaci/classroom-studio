@@ -91,6 +91,12 @@ export class AssessmentBrief {
     this.vm.change();
   }
 
+  protected get draftFailure() {
+    const job = this.vm.recent;
+    if (this.vm.active || job?.stage !== 'failed' || job.settings.questionId || job.settings.adaptation) return;
+    return job;
+  }
+
   protected get canGenerate() {
     return !this.vm.planEditing && !!this.vm.provider && !this.vm.busy && !this.vm.active && !this.vm.reviewBlocked &&
       !!this.taskSequence.trim() &&

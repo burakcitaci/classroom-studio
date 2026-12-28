@@ -9,6 +9,7 @@ import {
   replacementQuestionSchema,
   type ModelAssessment,
 } from '../generation/assessment/assessment-output-schema';
+import { applyPointBudget } from '../generation/assessment/assessment-task-plan';
 import { draftIssue, removeCopiedInstructions } from '../generation/assessment/assessment-validation';
 import {
   pastExamFactInstructions,
@@ -85,10 +86,10 @@ export class OllamaGenerator implements Generator {
         input: { language: context.settings.brief.language, worksheet: wordingInput(context.adaptationOriginal) },
       });
     }
-    const { request, taskSlots } = assessmentDraftRequest(context);
     const { numPredict } = generationParameters(context.settings);
     const existing = context.existing;
     const write = async (feedback?: string) => {
+      const { request, taskSlots } = assessmentDraftRequest(context, feedback);
       const response = await this.client.complete({
         model,
         instructions: existing ? replacementInstructions : assessmentDraftInstructions,
@@ -149,6 +150,7 @@ export class OllamaGenerator implements Generator {
     };
     const response = await write();
     const draft = modelAssessmentSchema.safeParse(response.output);
+    if (draft.success && !existing) applyPointBudget(draft.data, context.settings.brief);
     const feedback = draft.success
       ? draftIssue(draft.data, context)
       : existing

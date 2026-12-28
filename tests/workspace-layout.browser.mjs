@@ -80,6 +80,10 @@ for (const lang of ['en', 'de']) {
         const row = main.getByRole('row').filter({ hasText: title });
         await expect(row).toHaveCount(1);
         await expect(row.getByText(title, { exact: true }).first()).toBeVisible();
+        const metadata = row.getByRole('cell').nth(2);
+        expect((await metadata.boundingBox()).width).toBeGreaterThan(90);
+        const headers = main.getByRole('columnheader');
+        expect(await headers.evaluateAll(cells => cells.every(cell => cell.scrollWidth <= cell.clientWidth + 1))).toBe(true);
         const checkbox = row.getByRole('checkbox');
         await checkbox.check();
         await expect(main.locator('.data-table-action-bar')).toBeVisible();

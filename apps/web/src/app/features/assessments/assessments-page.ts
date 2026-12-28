@@ -60,7 +60,7 @@ export class AssessmentsPage {
     { id: 'type', label: ui('Type'), optional: true, value: item => item.documentType?.title ?? ui(item.kind) },
     { id: 'class', label: $localize`:@@assessmentClass:Class`, optional: true, value: item => item.context?.classTitle ?? '' },
     { id: 'status', label: ui('Status'), optional: true, value: item => item.status },
-    { id: 'progress', label: $localize`:@@assessmentProgress:Approved papers / submitted`, width: '200px' },
+    { id: 'progress', label: $localize`:@@assessmentProgress:Approved papers / submitted`, width: '16rem' },
     { id: 'updated', label: ui('Updated'), optional: true, width: '140px', sortDirection: 'descending', value: item => Date.parse(item.updated) },
   ];
   protected readonly actions = (item: DocumentSummary): TableMenuAction[] => [

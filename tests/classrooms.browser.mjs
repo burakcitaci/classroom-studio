@@ -83,14 +83,8 @@ test('class chat shows actionable errors from the local model', async ({ page })
 
 test('plans a class and a lesson, reuses lesson context and finds the document again', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(
-    '**/api/classes',
-    async (route) => {
-      if (route.request().method() === 'GET') return route.fulfill({ json: [] });
-      await route.continue();
-    },
-    { times: 1 },
-  );
+  // The example appears only in the empty library. Keep it empty through both visits.
+  await page.route('**/api/classes', route => route.fulfill({ json: [] }));
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create class', exact: true })).toBeVisible();
@@ -115,6 +109,7 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   let dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Class title')).toHaveValue('Biology · Grade 5');
   await dialog.getByLabel('School year').fill('2026–27');
+  await page.unroute('**/api/classes');
   await dialog.getByRole('button', { name: 'Create class', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Biology · Grade 5', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -287,6 +282,7 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   await dialog.getByRole('button', { name: 'Create and assign' }).click();
   const groups = dialog.getByRole('group', { name: 'Topics (optional)' });
   await expect(groups.first().getByRole('checkbox', { name: 'Maps' })).toBeChecked();
+  await groups.nth(2).getByRole('checkbox', { name: 'Maps' }).uncheck();
   for (const index of [0, 1]) {
     await groups.nth(index).getByRole('checkbox', { name: 'Maps' }).uncheck();
     await groups.nth(index).getByRole('checkbox', { name: 'Weather and Climate' }).check();
@@ -300,6 +296,14 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   await dialog.getByRole('combobox', { name: 'Class', exact: true }).selectOption({ label: 'Geography · Grade 5' });
   await expect(dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true })).toBeVisible();
   await dialog.getByLabel('Document type').selectOption({ label: 'Exam' });
+  const allTopics = dialog.getByRole('checkbox', { name: 'All topics in this class' });
+  const unassigned = dialog.getByRole('checkbox', { name: 'Past Exam Layout', exact: true });
+  await allTopics.check();
+  await expect(unassigned).toBeChecked();
+  await expect(dialog.getByText('Sources selected: 3 of 16')).toBeVisible();
+  await unassigned.uncheck();
+  await expect(dialog.getByText('Sources selected: 2 of 16')).toBeVisible();
+  await allTopics.uncheck();
   await dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true }).check();
   await expect(dialog.getByRole('checkbox', { name: 'Weather Basics', exact: true })).toBeChecked();
   await dialog.getByRole('checkbox', { name: 'Cloud Types', exact: true }).uncheck();
@@ -313,6 +317,18 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   const document = await (await page.request.get('/api/documents/' + id)).json();
   expect(document.settings.brief.topics).toBe('Weather and Climate');
   assertSelectedMaterials(document);
+
+  await page.goto('/?class=' + classroom.id + '&lang=en');
+  await page.getByRole('button', { name: 'Create document', exact: true }).click();
+  await allTopics.check();
+  await expect(unassigned).toBeChecked();
+  await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
+  await expect(page.getByText('3 staged', { exact: true })).toBeVisible();
+  const wholeClassId = new URL(page.url()).searchParams.get('document');
+  const wholeClass = await (await page.request.get('/api/documents/' + wholeClassId)).json();
+  expect(wholeClass.sources).toHaveLength(3);
+  expect(wholeClass.sources.every(source => source.status === 'ready' && source.chunks > 0)).toBe(true);
+  expect(wholeClass.settings.sources.map(source => source.role)).toEqual(['content', 'content', 'content']);
 });
 
 function assertSelectedMaterials(document) {

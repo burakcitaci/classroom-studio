@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   uuid,
   documentKind,
+  canRepairDraft,
   settingsSchema,
   type Assessment,
   type DocumentActivity,
@@ -175,6 +176,16 @@ export class PostgresDocuments {
     return sources.map((source) => source.id);
   }
 
+  async deletionLinks(id: string) {
+    return this.db.one<{ approved: boolean; papers: boolean; runs: boolean }>(
+      `SELECT
+         EXISTS (SELECT 1 FROM revisions WHERE doc_id = $1 AND kind = 'Ready') AS approved,
+         EXISTS (SELECT 1 FROM revisions r JOIN grading_submissions p ON p.revision_id = r.id WHERE r.doc_id = $1) AS papers,
+         EXISTS (SELECT 1 FROM jobs WHERE doc_id = $1 OR audit->>'adaptedDocumentId' = $1::text) AS runs`,
+      id,
+    );
+  }
+
   async deleteDocument(id: string) {
     const retained = (await this.db.all<{ id: string }>(retainedSourceIds, id)).map((source) => source.id);
     if (retained.length) {
@@ -184,17 +195,7 @@ export class PostgresDocuments {
         retained,
       );
     }
-    await this.db.run(
-      'DELETE FROM grading_submissions WHERE revision_id IN (SELECT id FROM revisions WHERE doc_id = $1)',
-      id,
-    );
-    await this.db.run('DELETE FROM grading_profiles WHERE revision_id IN (SELECT id FROM revisions WHERE doc_id = $1)', id);
     await this.db.run('DELETE FROM revisions WHERE doc_id = $1', id);
-    await this.db.run(
-      "UPDATE jobs SET audit = (audit::jsonb - 'adaptedDocumentId')::json WHERE audit->>'adaptedDocumentId' = $1",
-      id,
-    );
-    await this.db.run('DELETE FROM jobs WHERE doc_id = $1', id);
     await this.db.run('DELETE FROM chunks WHERE source_id IN (SELECT id FROM sources WHERE doc_id = $1)', id);
     await this.db.run('DELETE FROM sources WHERE doc_id = $1', id);
     await this.db.run('DELETE FROM documents WHERE id = $1', id);
@@ -216,7 +217,7 @@ export class PostgresDocuments {
       ),
       this.db.all<Omit<JobSummary, 'settings'> & Omit<JobSummary['settings'], 'review'> & { review: string | null }>(
         `SELECT id, stage, created, audit->>'model' AS model,
-        audit->>'error' AS error, audit->>'versionId' AS "versionId", audit->'settings'->>'questionId' AS "questionId",
+        (audit->>'repairable')::boolean AS repairable, audit->>'error' AS error, audit->>'versionId' AS "versionId", audit->'settings'->>'questionId' AS "questionId",
         audit->>'reviewStep' AS "reviewStep", audit->'settings'->>'review' AS review,
         audit->'settings'->>'adaptation' AS adaptation, audit->'settings'->>'taskEdit' AS "taskEdit",
         audit->'settings'->>'rag' AS rag, (audit->>'preview' IS NOT NULL OR audit->>'adaptationPreview' IS NOT NULL) AS "hasPreview"
@@ -232,19 +233,22 @@ export class PostgresDocuments {
         error: source.error ?? undefined,
         retryable: Boolean(source.retryable),
       })),
-      jobs: rows.map(({ rag, questionId, taskEdit, adaptation, review, reviewStep, error, versionId, ...job }) => ({
-        ...job,
-        reviewStep: reviewStep ?? undefined,
-        error: error ?? undefined,
-        versionId: versionId ?? undefined,
-        settings: {
-          rag,
-          questionId: questionId ?? undefined,
-          taskEdit: taskEdit ?? undefined,
-          adaptation: adaptation ?? undefined,
-          review: review ? decode(review) : undefined,
-        },
-      })),
+      jobs: rows.map(({ rag, questionId, taskEdit, adaptation, review, reviewStep, error, versionId, ...job }) => {
+        const summary: JobSummary = {
+          ...job,
+          reviewStep: reviewStep ?? undefined,
+          error: error ?? undefined,
+          versionId: versionId ?? undefined,
+          settings: {
+            rag,
+            questionId: questionId ?? undefined,
+            taskEdit: taskEdit ?? undefined,
+            adaptation: adaptation ?? undefined,
+            review: review ? decode(review) : undefined,
+          },
+        };
+        return { ...summary, repairable: canRepairDraft(summary) };
+      }),
     };
   }
 

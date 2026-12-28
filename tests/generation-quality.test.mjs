@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import {
+  generationSchema,
   initialSettings,
   normalizeSectionHeading,
   examQualityCheck,
@@ -11,6 +12,7 @@ import {
 } from '../dist/api/libs/contracts/src/index.js';
 import { isReferenceBoilerplate, isTaskOnlyPassage, retrieve } from '../dist/api/apps/api/src/sources/retrieval.js';
 import { assessmentRequirements } from '../dist/api/apps/api/src/generation/assessment/assessment-requirements.js';
+import { assessmentDraftRequest } from '../dist/api/apps/api/src/generation/assessment/assessment-draft-request.js';
 import {
   draftIssue,
   validateAssessment,
@@ -275,6 +277,98 @@ test('Abitur task slots and output budget are explicit, without changing ordinar
   assert.equal(generationParameters(settings).numPredict, 10000);
   assert.equal(generationParameters({ ...settings, questionId: randomUUID() }).numPredict, 3000);
   assert.equal(generationParameters(initialSettings()).numPredict, 5500);
+});
+
+test('one valid question can carry the full 60-point exam budget', () => {
+  const settings = initialSettings('Exam');
+  settings.brief.totalPoints = 60;
+  settings.brief.brief = 'Create exactly 1 question about volcanoes.';
+  const ctx = { ...context(), settings };
+  const draft = completeDraft();
+  draft.sections = draft.sections.slice(0, 1);
+  const [task] = draft.sections[0].questions;
+  draft.sections[0].questions = [task];
+  task.points = 0;
+  task.rubricRows = [
+    { text: 'Identify the process.', points: 2 },
+    { text: 'Explain the cause.', points: 3 },
+    { text: 'Accept a labeled diagram.', points: 1, tag: 'alternative' },
+  ];
+  const result = validateAssessment(draft, ctx);
+  const [question] = result.sections[0].questions;
+  assert.equal(question.points, 60);
+  assert.deepEqual(question.rubricRows.map(row => row.points), [24, 36, 0]);
+  assert.equal(task.points, 0);
+});
+
+test('generated exams preserve AFB budgets and distribute rounding remainders deterministically', () => {
+  const ctx = context();
+  ctx.settings.brief.totalPoints = 60;
+  ctx.settings.brief.brief += ' AFB I 25%, AFB II 45%, AFB III 30%.';
+  const output = completeDraft();
+  const exam = validateAssessment(output, ctx);
+  assert.deepEqual(exam.sections.map(section => section.questions.map(q => q.points)), [[8, 7], [14, 13], [9, 9]]);
+  const invalid = structuredClone(output);
+  invalid.sections[2].questions.forEach(question => { question.prompt = 'Nennen Sie Beispiele.'; });
+  assert.throws(() => validateAssessment(invalid, ctx), /AFB III/);
+});
+
+test('duplicate questions reach the model correction step and still block an invalid draft', () => {
+  const ctx = context();
+  const draft = completeDraft();
+  const [first, second] = draft.sections.flatMap(section => section.questions);
+  second.prompt = first.prompt;
+  assert.match(draftIssue(draft, ctx), /repeated a question/);
+  assert.throws(() => validateAssessment(draft, ctx), /repeated a question/);
+});
+
+test('AFB repairs constrain the first analysis and evaluation prompts in both task layouts', () => {
+  const ctx = context();
+  ctx.settings.brief.totalPoints = 60;
+  const finding = 'Missing substantive tasks for AFB II and AFB III.';
+  for (const withMarks of [false, true]) {
+    const brief = { ...ctx.settings.brief };
+    if (withMarks) brief.brief += ' AFB I 25%, AFB II 45%, AFB III 30%.';
+    const settings = { ...ctx.settings, brief, repairFinding: finding };
+    const { taskSlots, request } = assessmentDraftRequest({ ...ctx, settings });
+    const schema = taskSlots.schema.toJSONSchema();
+    const groups = schema.properties.sections.properties;
+    for (const [area, slot, verb] of [['II', 'area2', 'Analysieren Sie '], ['III', 'area3', 'Beurteilen Sie ']]) {
+      const key = withMarks ? 'afb' + area : slot;
+      const prompt = groups[key].properties.questions.properties.task1.properties.prompt;
+      assert.match(verb + 'die Auswirkungen des Klimawandels.', new RegExp(prompt.pattern));
+      assert.doesNotMatch('Nennen Sie die Materialien.', new RegExp(prompt.pattern));
+      assert.match(request.operatorPlan[key], /task1.prompt/);
+    }
+    const automatic = assessmentDraftRequest({ ...ctx, settings: { ...ctx.settings, brief } }, finding);
+    assert.deepEqual(automatic.request.operatorPlan, request.operatorPlan);
+  }
+  assert.equal(assessmentDraftRequest(ctx).request.operatorPlan, undefined);
+});
+
+test('German Abitur operators are recognized without accepting recall tasks as evaluation', () => {
+  const draft = completeDraft();
+  draft.sections[1].questions[0].prompt = 'Leiten Sie aus den Daten eine Ursache ab.';
+  draft.sections[1].questions[1].prompt = 'Stellen Sie die beiden Regionen gegenüber.';
+  draft.sections[2].questions[0].prompt = 'Wägen Sie die unterschiedlichen Interessen der Bewohner ab.';
+  draft.sections[2].questions[1].prompt = 'Nennen Sie zwei Risiken.';
+  assert.equal(draftIssue(draft, context()), undefined);
+  draft.sections[2].questions[0].prompt = 'Beschreiben Sie das Bild.';
+  assert.match(draftIssue(draft, context()), /AFB III/);
+});
+
+test('validation repair requests preserve the required AFB and point corrections', () => {
+  const ctx = context();
+  ctx.settings.brief.totalPoints = 60;
+  const finding =
+    'Missing substantive tasks for AFB II: Anwendung und Analyse. The generated points did not add up to 60.';
+  const settings = { ...ctx.settings, repairFinding: finding };
+  assert.equal(generationSchema.parse(settings).repairFinding, finding);
+  const { request } = assessmentDraftRequest({ ...ctx, settings });
+  assert.equal(request.finding, finding);
+  assert.match(request.task, /validation finding/);
+  assert.match(request.task, /exact total points/);
+  assert.throws(() => generationSchema.parse({ ...settings, questionId: randomUUID() }));
 });
 
 test('AFB prefixes are normalized once even when the model repeats them', () => {

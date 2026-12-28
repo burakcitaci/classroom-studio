@@ -45,10 +45,12 @@ export const generationSchema = settingsSchema
     questionId: uuid.optional(),
     taskEdit: z.enum(['wording', 'rubric']).optional(),
     taskFinding: text(500).optional(),
+    repairFinding: text(4096).optional(),
     adaptation: z.literal('simpler-wording').optional(),
     review: z.strictObject({ localModel: text(240), gemini: z.boolean() }).optional(),
   })
   .refine((value) => (!value.taskEdit || !!value.questionId) && (!value.taskFinding || value.taskEdit === 'rubric'))
+  .refine((value) => !value.repairFinding || (!value.questionId && !value.taskEdit && !value.adaptation))
   .refine((value) => !value.review || !value.questionId, { message: 'Review is available for full drafts.' })
   .refine((value) => !value.adaptation || (!value.questionId && !value.review), {
     message: 'Simpler wording is a separate document preview.',
@@ -214,6 +216,7 @@ export interface Job {
   evidence: Evidence[];
   warnings: string[];
   error?: string;
+  repairable?: boolean;
   usage?: { input?: number; output?: number };
   versionId?: string;
   preview?: Question;
@@ -224,9 +227,15 @@ export interface Job {
   reviewStep?: ReviewStep;
 }
 export interface JobSummary
-  extends Pick<Job, 'id' | 'stage' | 'created' | 'model' | 'error' | 'versionId' | 'reviewStep'> {
+  extends Pick<Job, 'id' | 'stage' | 'created' | 'model' | 'error' | 'repairable' | 'versionId' | 'reviewStep'> {
   settings: Pick<Generation, 'questionId' | 'rag' | 'review' | 'adaptation' | 'taskEdit'>;
   hasPreview: boolean;
+}
+
+export function canRepairDraft(job: Pick<JobSummary, 'stage' | 'settings' | 'error' | 'repairable'>) {
+  if (job.stage !== 'failed' || job.settings.questionId || job.settings.adaptation) return false;
+  // Older runs saved validation messages before the repair flag was added.
+  return job.repairable ?? /Missing substantive tasks for AFB |The generated points did not add up to /.test(job.error ?? '');
 }
 
 export function summarizeJob(job: Job): JobSummary {
@@ -236,6 +245,7 @@ export function summarizeJob(job: Job): JobSummary {
     created: job.created,
     model: job.model,
     error: job.error,
+    repairable: canRepairDraft(job),
     versionId: job.versionId,
     reviewStep: job.reviewStep,
     settings: {

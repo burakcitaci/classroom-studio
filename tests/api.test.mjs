@@ -225,9 +225,10 @@ test('grading keeps private answers separate and requires an explicit verified s
   assert.equal(current.sources.length, 0);
   assert.doesNotMatch(JSON.stringify(current), /Private sentinel/);
   const deleted = await client.send(path + '?updated=' + encodeURIComponent(current.updated), { method: 'DELETE' });
-  assert.equal(deleted.status, 204, await deleted.text());
-  assert.equal((await client.send(path)).status, 404);
-  assert.equal((await client.send(root + '/submissions')).status, 404);
+  assert.equal(deleted.status, 409);
+  assert.match((await deleted.json()).message, /submissions/);
+  assert.equal((await client.doc(doc.id)).id, doc.id);
+  assert.equal((await client.json(url)).studentId, person.id);
 });
 after(async () => {
   await stop();
@@ -820,6 +821,8 @@ test('class topics and named library files set the scope and exact sources of a 
     ).status,
     400,
   );
+  const unrelated = create({ topics: [weather.id], materials: [{ id: formatPdf.id, role: 'content' }] });
+  assert.equal((await client.send('/documents', unrelated)).status, 400);
   assert.deepEqual((await client.json(path)).documents, []);
   const document = await client.json(
     '/documents',
@@ -843,9 +846,18 @@ test('class topics and named library files set the scope and exact sources of a 
   ]);
   const all = await client.json(
     '/documents',
-    create({ topics: 'all', materials: [{ id: mapsPdf.id, role: 'content' }] }),
+    create({
+      topics: 'all',
+      materials: [
+        { id: mapsPdf.id, role: 'content' },
+        { id: formatPdf.id, role: 'content' },
+      ],
+    }),
   );
   assert.equal(all.settings.brief.topics, 'Kartenlesen, Wetter und Klima, Europa');
+  assert.deepEqual(all.sources.map((source) => source.name).sort(), [mapsPdf.name, formatPdf.name].sort());
+  assert.ok(all.sources.every((source) => source.status === 'ready' && source.chunks > 0));
+  assert.equal(all.settings.sources.length, 2);
 });
 
 test('readiness, source retirement, class materials and duplication preserve teacher work', async () => {

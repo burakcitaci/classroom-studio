@@ -356,8 +356,12 @@ studio-document-types-manager {
   margin-inline-start: auto;
 }
 .studio-table-viewport > .data-table {
-  min-width: 46rem;
+  min-width: var(--table-min-width, 46rem);
   table-layout: fixed;
+}
+/* Leave room for the submission summary and the three sortable metadata columns. */
+studio-assessments-page {
+  --table-min-width: 63rem;
 }
 .data-table thead {
   background: var(--muted);
@@ -408,6 +412,7 @@ studio-document-types-manager {
   overflow-wrap: anywhere;
 }
 .data-table th {
+  white-space: normal;
   font-size: var(--text-caption);
   font-weight: 500;
   height: 40px;
@@ -482,9 +487,6 @@ studio-document-types-manager {
 @media (max-width: 1023px) {
   .data-table .data-table-primary {
     width: 10.5rem;
-  }
-  .data-table th {
-    white-space: normal;
   }
 }
 @media (max-width: 767px) {

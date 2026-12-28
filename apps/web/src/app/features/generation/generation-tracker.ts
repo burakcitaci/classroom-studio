@@ -9,7 +9,7 @@ export class GenerationTracker {
 
   constructor(
     private readonly notifications: Notifications,
-    private readonly actions: { audit(): void; editor(): void; retry(): void },
+    private readonly actions: { audit(): void; editor(): void; fix(): void; retry(): void },
   ) {}
 
   get jobs(): readonly JobSummary[] {
@@ -90,7 +90,12 @@ export class GenerationTracker {
       this.notifications.error(ui('Last attempt failed'), {
         id: 'generation-progress',
         description: ui(completed.error),
-        action: { label: ui('View audit'), onClick: () => this.actions.audit() },
+        action: completed.repairable
+          ? {
+              label: $localize`:@@examFixRubric:Fix with AI`,
+              onClick: () => this.actions.fix(),
+            }
+          : { label: ui('View audit'), onClick: () => this.actions.audit() },
         cancel: { label: ui('Retry'), onClick: () => this.actions.retry() },
       });
     } else if (completed?.stage === 'succeeded') {

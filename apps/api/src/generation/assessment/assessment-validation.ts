@@ -3,6 +3,7 @@ import { assessmentSchema, examQualityCheck, examStudentInstructions, scoringGui
 import type { GenerationContext } from '../generation-provider';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
 import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
+import { applyPointBudget } from './assessment-task-plan';
 import { comparable, examQuestionCheck } from './exam-reference';
 
 export class InvalidAssessmentError extends Error {}
@@ -70,6 +71,10 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
     return 'The replacement repeated the original question. Write a different task on the same topic using a new example.';
   }
   const issues: string[] = [];
+  const prompts = questions.map((question) => comparable(question.prompt));
+  if (new Set(prompts).size !== prompts.length) {
+    issues.push('The model repeated a question. Try a new draft with distinct tasks.');
+  }
   const subject = subjectGroup(comparable(context.settings.brief.subject));
   const titleSubject = subjectGroup(comparable(output.title).replace(examTitlePrefix, ''));
   if (!context.existing && subject >= 0 && titleSubject >= 0 && subject !== titleSubject) {
@@ -118,15 +123,14 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
       }
     }
   }
-  const expected = context.existing?.points ?? context.settings.brief.totalPoints;
-  if (expected !== null && questions.reduce((sum, question) => sum + question.points, 0) !== expected) {
-    issues.push(
-      'The generated points did not add up to ' +
-        expected +
-        '. Create tasks and rubrics totaling exactly ' +
-        expected +
-        '.',
-    );
+  if (context.existing && questions[0].points !== context.existing.points)
+    issues.push('Keep the original point value for the replacement question.');
+  if (context.settings.inclusions?.citations !== false &&
+      questions.some(question => question.citations.some(id => id > context.evidence.length) ||
+        question.rubricRows?.some(row => row.citation !== undefined && row.citation > context.evidence.length))) {
+    issues.push(context.evidence.length
+      ? 'The model cited material outside the supplied excerpts. Use only the supplied excerpt numbers.'
+      : 'The model cited material outside the supplied excerpts. Return empty citation arrays and omit rubric citations because no excerpts were provided.');
   }
   const requireKey = context.settings.inclusions?.teacher !== false && context.settings.taskEdit !== 'wording';
   const incomplete = requireKey ? questions.flatMap((question, i) =>
@@ -184,6 +188,7 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
     );
   const { settings, evidence, existing, format } = context;
   const output = result.data;
+  if (!existing) applyPointBudget(output, settings.brief);
   const questions = output.sections.flatMap((section) => section.questions);
   if ((existing && questions.length !== 1) || questions.length > 40) {
     throw new InvalidAssessmentError(
@@ -192,10 +197,6 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
   }
   const issue = draftIssue(output, context);
   if (issue) throw new InvalidAssessmentError(issue);
-  const prompts = questions.map((question) => comparable(question.prompt));
-  if (new Set(prompts).size !== prompts.length) {
-    throw new InvalidAssessmentError('The model repeated a question. Try a new draft with distinct tasks.');
-  }
   const warnings = output.warnings.map((warning) => examQualityCheck(warning, settings.brief.language));
   const citationId = (index: number) => {
     const item = evidence[index - 1];

@@ -74,12 +74,17 @@ export class GenerationService {
           await this.process(job, audit);
         } catch (error) {
           recordError();
+          const repairable =
+            error instanceof InvalidAssessmentError &&
+            !job.input.settings.questionId &&
+            !job.input.settings.adaptation;
           await this.fail(
             job,
             audit,
             error instanceof ProviderError || error instanceof InvalidAssessmentError
               ? error.message
               : 'Generation could not be completed. Review the selected sources and retry.',
+            repairable,
           );
         }
       });
@@ -175,7 +180,15 @@ export class GenerationService {
         audit.preview = draft.sections[0].questions[0];
         if (settings.taskEdit) audit.taskBase = existing;
       } else {
-        const { questionId: _questionId, taskEdit: _taskEdit, taskFinding: _taskFinding, review: _review, adaptation: _adaptation, ...snapshotSettings } = settings;
+        const {
+          questionId: _questionId,
+          taskEdit: _taskEdit,
+          taskFinding: _taskFinding,
+          repairFinding: _repairFinding,
+          review: _review,
+          adaptation: _adaptation,
+          ...snapshotSettings
+        } = settings;
         const revision = await this.jobs.saveRevision(row, draft, snapshotSettings);
         audit.versionId = revision.id;
         if (!revision.updated) audit.warnings.push('Teacher edits were kept. Open the generated version in History.');
@@ -187,9 +200,9 @@ export class GenerationService {
     if (audit.duration !== undefined) this.observer.outcome('succeeded', audit.duration);
   }
 
-  private async fail(row: GenerationJob, audit: Job, error: string) {
+  private async fail(row: GenerationJob, audit: Job, error: string, repairable = false) {
     const duration = Date.now() - Date.parse(row.started ?? row.created);
-    const failed: Job = { ...audit, stage: 'failed', duration, error };
+    const failed: Job = { ...audit, stage: 'failed', duration, error, repairable };
     if (await this.jobs.recordFailure(row, failed)) this.observer.outcome('failed', duration);
   }
 

@@ -90,6 +90,7 @@ export class WorkspaceStore implements OnDestroy {
   private readonly generation = new GenerationTracker(this.notifications, {
     audit: () => this.selectTab('audit'),
     editor: () => this.selectTab('editor'),
+    fix: () => this.fixGeneration(),
     retry: () => this.retryGeneration(),
   });
   private readonly viewRevision = signal(0);
@@ -1090,7 +1091,13 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
-  async generate(question?: Question, adaptation = false, taskEdit?: Generation['taskEdit'], taskFinding?: string) {
+  async generate(
+    question?: Question,
+    adaptation = false,
+    taskEdit?: Generation['taskEdit'],
+    taskFinding?: string,
+    repairFinding?: string,
+  ) {
     if (!this.doc || this.planEditing || this.active || this.busy || !this.provider) return;
     if (!question && !adaptation && this.reviewBlocked) return;
     const review =
@@ -1118,6 +1125,7 @@ export class WorkspaceStore implements OnDestroy {
         ...(question ? { questionId: question.id } : {}),
         ...(taskEdit ? { taskEdit } : {}),
         ...(taskFinding ? { taskFinding } : {}),
+        ...(repairFinding ? { repairFinding } : {}),
         ...(adaptation ? { adaptation: 'simpler-wording' as const } : {}),
         ...(review ? { review } : {}),
       };
@@ -1136,6 +1144,12 @@ export class WorkspaceStore implements OnDestroy {
       this.busy = false;
       this.publish();
     }
+  }
+
+  fixGeneration() {
+    const recent = this.recent;
+    if (recent?.stage !== 'failed' || !recent.repairable || !recent.error) return;
+    void this.generate(undefined, false, undefined, undefined, recent.error);
   }
 
   retryGeneration() {

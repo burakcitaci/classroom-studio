@@ -6,21 +6,21 @@ export const afbAreas = [
     level: 'II',
     label: 'AFB II: Anwendung und Analyse',
     heading: /\bAFB\s*II\b|anwendung|analyse|application|analysis/i,
-    operator: /analys|erklär|erläut|vergleich|untersuch|berechn|anwenden|wende|explain|compare|apply|calculat/i,
+    operator: /analys|erklär|erläut|vergleich|untersuch|berechn|anwenden|wende|ermittel|arbeit.{1,120}heraus|ordn.{1,120}ein\b|leit.{1,120}ab\b|stell.{1,120}gegenüber|explain|compare|apply|calculat|interpret/i,
   },
   {
     level: 'III',
     label: 'AFB III: Transfer und Bewertung',
     heading: /\bAFB\s*III\b|transfer|bewertung|beurteilung|evaluation/i,
     operator:
-      /beurteil|bewert|erörter|diskut|begründe|begr[uü]nd|entwick|prüf|evaluate|assess|justify|discuss|propose|design|argue|stellung/i,
+      /beurteil|bewert|erörter|diskut|begründe|begr[uü]nd|entwick|prüf|evaluate|assess|justify|discuss|propose|design|argue|stellung|wägen.{1,120}ab\b|abwäg|entscheiden|reflektier|überprüf|kritisch.{1,80}auseinander/i,
   },
 ];
 
 export function requestedTaskCount(brief: Brief) {
-  const match = /\b(?:genau|exactly)\s+(\d+)\s+(?:aufgaben|fragen|questions|tasks)\b/i.exec(
-    brief.brief + ' ' + brief.mix,
-  );
+  const plan = brief.brief + ' ' + brief.mix;
+  if (/\b(?:genau\s+eine\s+(?:Aufgabe|Frage)|exactly\s+one\s+(?:question|task))\b/i.test(plan)) return 1;
+  const match = /\b(?:genau|exactly)\s+(\d+)\s+(?:aufgaben?|fragen?|questions?|tasks?)\b/i.exec(plan);
   return match ? Number(match[1]) : undefined;
 }
 

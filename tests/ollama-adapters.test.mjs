@@ -448,7 +448,8 @@ test('Ollama sends structured output and validates citation scope, totals and fr
   assert.throws(() => validateAssessment(output, context), /outside the supplied excerpts/);
   question.citations = [];
   question.points = 4;
-  assert.throws(() => validateAssessment(output, context), /add up to 5/);
+  assert.equal(validateAssessment(output, context).sections[0].questions[0].points, 5);
+  assert.equal(question.points, 4);
   question.points = 5;
   assert.throws(
     () => validateAssessment(output, { ...context, format: [{ ...evidence[0], text: question.prompt }] }),
@@ -526,6 +527,19 @@ test('retries a draft with missing answers and scoring guidance before returning
   const response = await generator.generate(context);
   assert.equal(calls, 2);
   assert.equal(validateAssessment(response.output, context).sections[0].questions[0].answer, 'North.');
+});
+
+test('single-task plans supply the whole 60-point budget even if the model gives no marks', () => {
+  for (const instruction of ['Create exactly one question.', 'Genau 1 Aufgabe.', 'Genau eine Frage.']) {
+    const brief = { ...initialSettings().brief, totalPoints: 60, brief: instruction };
+    const plan = assessmentMarkPlan(brief);
+    const question = { prompt: 'Evaluate the proposal.', answer: 'A supported decision.', rubric: 'A justified decision.', lines: 5, citations: [] };
+    const result = markedTaskSlots(plan).project({
+      title: 'Trade', instructions: '', teacherNotes: '', warnings: [],
+      sections: { section1: { title: 'Evaluation', instructions: '', questions: { task1: question } } },
+    });
+    assert.deepEqual(result.sections.flatMap(section => section.questions.map(q => q.points)), [60]);
+  }
 });
 
 test('uses a fixed point budget for explicit AFB percentages', () => {

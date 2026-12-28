@@ -20,6 +20,7 @@ import { ApplicationError } from '../application-error';
 import type { DocumentChanges } from './document-changes';
 
 interface DocumentWorkspace {
+  deletionLinks(id: string): Promise<{ approved: boolean; papers: boolean; runs: boolean } | undefined>;
   sourceIds(id: string): Promise<string[]>;
   sourceFilesToDelete(id: string): Promise<string[]>;
   deleteDocument(id: string): Promise<void>;
@@ -79,6 +80,15 @@ export class DocumentsService {
       const current = await this.store.document(id, true);
       if (current.updated !== updated)
         throw new ApplicationError('conflict', 'This document changed. Refresh the list and select it again.');
+      const links = await this.store.deletionLinks(id);
+      if (links?.papers)
+        throw new ApplicationError('conflict', 'This exam has submissions. Keep it with the original papers and grades.');
+      if (current.ready || links?.approved)
+        throw new ApplicationError('conflict', 'An approved exam is protected. Keep it with its approved versions.');
+      if (links?.runs)
+        throw new ApplicationError('conflict', 'This document has generation history. Check AI activity for active or linked runs before deleting.');
+      if (current.sources.some(source => source.status !== 'error'))
+        throw new ApplicationError('conflict', 'This document retains source evidence. Remove unreadable files or keep the document with its materials.');
       const sourceIds = await this.store.sourceIds(id);
       const sourceFiles = await this.store.sourceFilesToDelete(id);
       await this.sources.removeDocumentIndex(id, sourceIds);
@@ -134,6 +144,7 @@ export class DocumentsService {
         if (material?.status !== 'ready')
           throw new ApplicationError('invalid', 'Choose materials that are ready in this class.');
         if (
+          selection.topics !== 'all' &&
           selectedTopicIds.size &&
           choice.role !== 'format' &&
           !material.topicIds.some((id) => selectedTopicIds.has(id))

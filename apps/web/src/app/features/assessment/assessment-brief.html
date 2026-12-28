@@ -282,9 +282,12 @@
     }
   <div hlmCard class="plan-generate-panel">
     @let materialStatus = selectedMaterialStatus;
+    @let failure = draftFailure;
     <div class="section-head">
       <h2>
-        @if (!examPlan) {
+        @if (failure) {
+          {{ ui('Last attempt failed') }}
+        } @else if (!examPlan) {
           {{ ui('Generate draft') }}
         } @else if (canGenerate) {
           <ng-container i18n="@@examDraftReady">Ready to draft exam</ng-container>
@@ -338,29 +341,44 @@
         }
       </p>
     </div>
-    <button
-      hlmBtn
-      class="plan-generate-action"
-      variant="default"
-      (click)="vm.generate()"
-      aria-describedby="generation-material-status generation-help"
-      [attr.title]="!canGenerate && !vm.active ? (vm.planEditing ? saveBeforeGenerating : generateHelp) : null"
-      [disabled]="!canGenerate">
-      @if (vm.active || vm.busy) {
-        <span class="spinner"></span>
-      } @else {
-        <studio-icon name="spark" />
-      }
-      @if (vm.active) {
-        {{ ui('Generating…') }}
-      } @else if (vm.reviewMode() !== 'standard') {
-        <ng-container i18n="@@generateReviewedDraft">Generate with review</ng-container>
-      } @else if (examPlan) {
-        <ng-container i18n="@@examGenerateButton">Generate exam draft</ng-container>
-      } @else {
-        {{ vm.draft ? ui('Generate new draft') : ui('Generate draft') }}
-      }
-    </button>
+    @if (failure) {
+      <section hlmCard class="review-warnings" aria-live="polite">
+        <p>{{ ui(failure.error) }}</p>
+        @if (failure.repairable) {
+          <p class="generation-help" i18n="@@draftFixHint">Fix with AI sends these issues to the model. Retry starts a fresh draft with your current settings.</p>
+        }
+        <div class="button-row">
+          @if (failure.repairable) {
+            <button hlmBtn type="button" [disabled]="!canGenerate" (click)="vm.fixGeneration()" i18n="@@examFixRubric">Fix with AI</button>
+          }
+          <button hlmBtn type="button" variant="outline" [disabled]="!canGenerate" (click)="vm.generate()">{{ ui('Retry') }}</button>
+        </div>
+      </section>
+    } @else {
+      <button
+        hlmBtn
+        class="plan-generate-action"
+        variant="default"
+        (click)="vm.generate()"
+        aria-describedby="generation-material-status generation-help"
+        [attr.title]="!canGenerate && !vm.active ? (vm.planEditing ? saveBeforeGenerating : generateHelp) : null"
+        [disabled]="!canGenerate">
+        @if (vm.active || vm.busy) {
+          <span class="spinner"></span>
+        } @else {
+          <studio-icon name="spark" />
+        }
+        @if (vm.active) {
+          {{ ui('Generating…') }}
+        } @else if (vm.reviewMode() !== 'standard') {
+          <ng-container i18n="@@generateReviewedDraft">Generate with review</ng-container>
+        } @else if (examPlan) {
+          <ng-container i18n="@@examGenerateButton">Generate exam draft</ng-container>
+        } @else {
+          {{ vm.draft ? ui('Generate new draft') : ui('Generate draft') }}
+        }
+      </button>
+    }
   </div>
   </div>
 </div>

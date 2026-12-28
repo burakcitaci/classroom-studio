@@ -73,7 +73,7 @@ export class CreateDocument {
   private readonly preferences = signal<Record<string, boolean>>({});
   protected readonly sourceLimit = sourceLimit;
   protected readonly candidates = computed(() => {
-    const scope = this.scopeIds();
+    const scope = this.allTopics() ? [] : this.topicIds();
     return this.materials().filter(
       (item) => item.id !== this.formatId() && (!scope.length || item.topicIds.some((id) => scope.includes(id))),
     );

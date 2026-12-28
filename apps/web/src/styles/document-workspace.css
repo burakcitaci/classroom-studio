@@ -1292,7 +1292,7 @@ studio-assessment-editor .rail-warning {
 }
 
 @media (min-width: 1200px) {
-  studio-assessment-brief .plan-options:not(:has(details[open])) .plan-generate-panel {
+  studio-assessment-brief .plan-options:not(:has(details[open])) .plan-generate-panel:not(:has(.review-warnings)) {
     position: sticky;
     bottom: 12px;
     z-index: 1;
