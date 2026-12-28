@@ -84,6 +84,12 @@ for (const lang of ['en', 'de']) {
         await checkbox.check();
         await expect(main.locator('.data-table-action-bar')).toBeVisible();
         await expect(page).toHaveURL(/view=assessments/);
+        const label = lang === 'de' ? 'Ausgewählte Leistungsnachweise löschen' : 'Delete selected assessments';
+        await main.getByRole('button', { name: label }).click();
+        const confirmation = page.getByRole('dialog', { name: label });
+        await expect(confirmation.getByRole('listitem')).toContainText(title);
+        await snapshot('confirm');
+        await confirmation.getByRole('button', { name: lang === 'de' ? 'Abbrechen' : 'Cancel' }).click();
         await checkbox.uncheck();
         await expect(main.locator('.data-table-action-bar')).toHaveCount(0);
         const submissions = row.getByRole('button', { name: new RegExp(copy.submissions, 'i') });
@@ -107,3 +113,30 @@ for (const lang of ['en', 'de']) {
     });
   }
 }
+
+test('deleting selected assessments retains only the protected exam with an explanation', async ({ page }) => {
+  const title = 'Deletion scope ' + Date.now();
+  const approved = await seedExam(page, false, undefined, title + ' approved');
+  const draft = await seedExam(page, false, undefined, title + ' draft');
+  const response = await page.request.post(approved.path + '/versions', { data: { edit: approved.edit, kind: 'Ready' } });
+  expect(response.ok()).toBe(true);
+  await page.goto('/?view=assessments&lang=en');
+  const main = page.getByRole('main');
+  await main.getByRole('searchbox').fill(title);
+  const rows = main.getByRole('row').filter({ hasText: title });
+  await expect(rows).toHaveCount(2);
+  for (const row of await rows.all()) await row.getByRole('checkbox').check();
+  const label = 'Delete selected assessments';
+  await main.getByRole('button', { name: label }).click();
+  const dialog = page.getByRole('dialog', { name: label });
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await dialog.getByRole('button', { name: label }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  await expect(dialog.getByRole('listitem')).toContainText('approved exam is protected');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByRole('checkbox')).toBeChecked();
+  expect((await page.request.get(draft.path)).status()).toBe(404);
+  expect((await page.request.get(approved.path)).ok()).toBe(true);
+});

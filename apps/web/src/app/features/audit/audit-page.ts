@@ -162,6 +162,7 @@ export class AuditPage implements OnInit, OnDestroy {
   }
 
   protected filterChanged() {
+    this.table()?.clearSelection();
     clearTimeout(this.searchTimer);
     this.requestToken++;
     this.requestedPage = 1;

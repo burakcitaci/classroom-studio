@@ -70,7 +70,9 @@ The **AI activity** page shows generation attempts across documents. Search by d
 
 To adapt a student worksheet, choose **Simpler wording → Generate simpler wording**. Compare the original and revised wording in the preview and check the answers and scoring. The preview shows how many instructions and questions changed. **Save as separate document** opens an editable copy with its source references preserved. A preview needs a wording change before it can be saved. If you edit the original after generating, create a new preview. Completed previews remain available when you reopen the panel. Ollama provides full text simplification. Demo mode demonstrates the workflow with a small set of wording substitutions.
 
-The **Classes**, **Documents**, and **Document types** lists share search, sorting, view options, and page-size controls. Select rows to download one JSON file. In **Classes**, the selection bar also lets you archive or reopen classes together.
+Select rows in **Classes**, **Students**, **Documents**, **Document types**, **Assessments**, **Submissions** or **AI activity** to see bulk actions. Review the full list, including selections hidden by filters, before confirming deletion. Successful rows leave the selection. If a record is protected, the dialog explains why and keeps it selected. Cancel to review the remaining rows or retry them after resolving the conflict.
+
+Archive classes that still contain work. Students linked to papers, approved exams, source evidence, generation history and runs linked to versions or proposals are protected. Documents and Assessments share the same drafts. Deleting a draft removes it and its draft versions from both views. Deleting papers also removes their answers, feedback and grades. Existing backups retain their copies.
 
 ## Prepare an exam
 

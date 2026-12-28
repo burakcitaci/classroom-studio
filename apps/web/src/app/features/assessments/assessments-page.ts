@@ -32,8 +32,9 @@ export class AssessmentsPage {
   readonly documentsRemoved = output<readonly DocumentSummary[]>();
   protected itemsRemoved(deleted: readonly DocumentSummary[]) {
     for (const item of deleted) this.table()?.deselect(item.id);
-    if (this.classDocuments()) this.documentsRemoved.emit(deleted);
-    else {
+    if (this.classDocuments()) {
+      this.documentsRemoved.emit(deleted);
+    } else {
       const ids = new Set(deleted.map(item => item.id));
       this.exams.update(rows => rows?.filter(item => !ids.has(item.id)));
     }
@@ -45,7 +46,7 @@ export class AssessmentsPage {
   protected readonly ui = ui;
   protected readonly matchesLabel = $localize`:@@assessmentNoMatch:No assessments match these filters.`;
   protected readonly exporter = inject(DocumentExport);
-  protected readonly allExams = computed(() => this.exams.value() ?? []);
+  protected readonly allExams = computed(() => this.classDocuments()?.filter(isAssessment) ?? this.exams.value() ?? []);
   protected readonly showCreate = signal(false);
   protected readonly search = signal('');
   protected readonly classId = signal('');
@@ -69,9 +70,8 @@ export class AssessmentsPage {
 
   // The search endpoint filters by a single type ID. Custom exam types use the shared brief policy.
   protected readonly exams = resource({
-    params: () => ({ documents: this.classDocuments() }),
-    loader: async ({ params, abortSignal }) => {
-      if (params.documents) return params.documents.filter(isAssessment);
+    params: () => this.classDocuments() ? undefined : true,
+    loader: async ({ abortSignal }) => {
       const exams = new Map<string, DocumentSummary>();
       const query = new URLSearchParams({ pageSize: '50', sort: 'updated', direction: 'descending' });
       for (let page = 1; ; page++) {

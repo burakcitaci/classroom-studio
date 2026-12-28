@@ -217,7 +217,7 @@ export class GradingPanel {
     if (this.canUpload) this.fileInput().nativeElement.click();
   }
   @HostListener('window:beforeunload', ['$event']) guard(event: BeforeUnloadEvent) {
-    if (this.s.dirty()) event.preventDefault();
+    if (this.deleting() || this.s.dirty()) event.preventDefault();
   }
   protected get unscoredQuestions() {
     return this.s
