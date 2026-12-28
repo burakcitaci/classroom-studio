@@ -134,3 +134,13 @@ test('ambiguous answers stay unresolved', () => {
   assert.deepEqual(mapAnswers('Aufgabe 1\nWhy?\n42', q), [{ questionId: 'a', text: '42', kind: 'text' }]);
   assert.deepEqual(mapAnswers('Q1\nA\nQ1\nB', q), []);
 });
+
+import { paperHeader } from '../dist/api/apps/api/src/grading/paper-header.js';
+test('typed paper headers accept English and German dates and ignore ambiguous answer text',()=>{
+  assert.deepEqual(paperHeader("Student name: Zoë D’Angelo\nExam date: 2026-04-30\nQ1\nDate: 08.12.1999"),
+    {studentName:"Zoë D’Angelo",examDate:'2026-04-30'});
+  assert.deepEqual(paperHeader('Name: Ali Yılmaz   Datum: 8.3.2026\nAufgabe 1\nAntwort'),
+    {studentName:'Ali Yılmaz',examDate:'2026-03-08'});
+  assert.deepEqual(paperHeader('Name: _______ Datum: 31.02.2026\nQuestion 1\nName: In the answer'),
+    {studentName:'',examDate:null});
+});

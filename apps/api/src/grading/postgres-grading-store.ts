@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { NewPaper, PaperReview } from '../../../../libs/contracts/src';
+import type { PaperIdentity, NewPaper, PaperReview } from '../../../../libs/contracts/src';
 import { ApplicationError } from '../application-error';
 import { encode, decode, type StudioStore } from '../persistence/studio-store';
 import type { ListRecord, GradingStore, Scope, RecordData } from './grading-store';
-const summary = `s.id,paper_code AS "paperCode",state,edit,final_score::jsonb AS "finalScore",finalized,updated,
+const summary = `s.id,paper_code AS "paperCode",student_name AS "studentName",exam_date::text AS "examDate",
+  student_id AS "studentId", (SELECT name FROM class_students WHERE id=s.student_id) AS "linkedName",
+  (SELECT class_id FROM class_students WHERE id=s.student_id) AS "linkedClassId",state,edit,final_score::jsonb AS "finalScore",finalized,updated,
   (SELECT count(DISTINCT split_part(item->>'criterionId','/',1))::int FROM json_array_elements(review->'suggestions') item)
   + json_array_length(review->'issues') AS progress`;
 const scoped = ' FROM grading_submissions s JOIN revisions r ON r.id=s.revision_id WHERE r.doc_id=$1 AND r.id=$2';
@@ -47,7 +49,7 @@ export class PostgresGradingStore implements GradingStore {
       throw new ApplicationError('conflict', 'Refresh the grading scale.');
     const id = randomUUID();
     const result = await this.db.run(
-      `INSERT INTO grading_submissions(id,revision_id,paper_code,create_key,create_digest,state,run_key,run_base_edit,claim_id,started,extracted_text,answers,review) VALUES($1,$2,$3,$4,$5,'grading',$4,0,$4,now(),$6,$7,$8) ON CONFLICT DO NOTHING`,
+      `INSERT INTO grading_submissions(id,revision_id,paper_code,create_key,create_digest,state,run_key,run_base_edit,claim_id,started,extracted_text,answers,review,student_name,exam_date) VALUES($1,$2,$3,$4,$5,'grading',$4,0,$4,now(),$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING`,
       id,
       scope.version,
       input.paperCode,
@@ -56,18 +58,24 @@ export class PostgresGradingStore implements GradingStore {
       input.extractedText,
       encode(input.answers),
       encode(review),
+      input.header?.studentName ?? '',
+      input.header?.examDate ?? null,
     );
     if (!result.changes) throw new ApplicationError('conflict', 'Choose another paper code.');
     return { id, created: true };
   }
   list({ doc, version }: Scope) {
     return this.db.all<ListRecord>(
-      'SELECT ' + summary +
+      'SELECT ' +
+        summary +
         `,(SELECT coalesce(json_agg(json_build_object('criterionId',a->>'criterionId','points',a->'points')), '[]')::jsonb
             FROM json_array_elements(review->'suggestions') a) AS proposals,
           (SELECT coalesce(json_agg(json_build_object('criterionId',d->>'criterionId','points',d->'points')), '[]')::jsonb
             FROM json_array_elements(review->'decisions') d) AS awards` +
-        scoped + ' ORDER BY updated DESC,s.id', doc, version,
+        scoped +
+        ' ORDER BY updated DESC,s.id',
+      doc,
+      version,
     );
   }
   async read({ doc, version }: Scope, id: string, lock = false) {
@@ -84,6 +92,53 @@ export class PostgresGradingStore implements GradingStore {
     );
     if (!row) throw new ApplicationError('missing', 'Paper not found.');
     return row;
+  }
+  async identify(scope: Scope, id: string, input: PaperIdentity) {
+    const { link, studentName, examDate } = input;
+    let studentId: string | null = null;
+    if (link.action !== 'clear') {
+      const doc = await this.db.one<{ class_id: string | null }>(
+        'SELECT class_id FROM documents WHERE id=$1 FOR SHARE',
+        scope.doc,
+      );
+      if (!doc || (doc.class_id && doc.class_id !== link.classId))
+        throw new ApplicationError('conflict', 'Check the class assigned to this exam.');
+      const room = await this.db.one<{ archived: number }>(
+        'SELECT archived FROM classrooms WHERE id=$1 FOR UPDATE',
+        link.classId,
+      );
+      if (!room || room.archived) throw new ApplicationError('invalid', 'Select an active class.');
+      if (link.action === 'link') {
+        const student = await this.db.one(
+          'SELECT id FROM class_students WHERE id=$1 AND class_id=$2',
+          link.studentId,
+          link.classId,
+        );
+        if (!student) throw new ApplicationError('invalid', 'Choose a student from this class.');
+        studentId = link.studentId;
+      } else {
+        const duplicate = await this.db.one(
+          'SELECT id FROM class_students WHERE class_id=$1 AND lower(name)=lower($2)',
+          link.classId,
+          studentName,
+        );
+        if (duplicate) throw new ApplicationError('conflict', 'Choose an existing student with this name.');
+        studentId = randomUUID();
+        await this.db.run(
+          'INSERT INTO class_students(id,class_id,name) VALUES($1,$2,$3)',
+          studentId,
+          link.classId,
+          studentName,
+        );
+      }
+    }
+    await this.db.run(
+      'UPDATE grading_submissions SET student_name=$1,exam_date=$2,student_id=$3,edit=edit+1,updated=now() WHERE id=$4',
+      studentName,
+      examDate,
+      studentId,
+      id,
+    );
   }
   async save(r: RecordData) {
     const result = await this.db.run(

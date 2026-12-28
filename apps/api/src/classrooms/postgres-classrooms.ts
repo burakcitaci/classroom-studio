@@ -1,4 +1,12 @@
-import type { Classroom, ClassroomInput, ClassroomSummary, ClassTopic, Lesson, LessonInput } from '../../../../libs/contracts/src/index';
+import type {
+  Student,
+  Classroom,
+  ClassroomInput,
+  ClassroomSummary,
+  ClassTopic,
+  Lesson,
+  LessonInput,
+} from '../../../../libs/contracts/src/index';
 import { now, type StudioStore } from '../persistence/studio-store';
 import type { ClassroomRepository } from './classrooms.service';
 
@@ -40,6 +48,22 @@ const lessonQuery = `SELECT l.*, (SELECT COUNT(*) FROM documents d WHERE d.lesso
 export class PostgresClassrooms implements ClassroomRepository {
   constructor(private readonly store: StudioStore) {}
 
+  students(classId: string) {
+    return this.store.all<Student>(
+      `SELECT st.id, st.name, count(s.id)::int AS "paperCount", max(s.exam_date)::text AS "lastExamDate"
+       FROM class_students st LEFT JOIN grading_submissions s ON s.student_id=st.id
+       WHERE st.class_id=$1 GROUP BY st.id ORDER BY lower(st.name), st.id`,
+      classId,
+    );
+  }
+
+  async saveStudent(classId: string, id: string, name: string, create: boolean) {
+    const sql = create
+      ? 'INSERT INTO class_students(class_id,id,name) VALUES($1,$2,$3)'
+      : 'UPDATE class_students SET name=$3 WHERE class_id=$1 AND id=$2';
+    return !!(await this.store.run(sql, classId, id, name)).changes;
+  }
+
   async list(): Promise<ClassroomSummary[]> {
     return (
       await this.store.all<ClassroomRow>(`SELECT c.*,
@@ -54,10 +78,12 @@ export class PostgresClassrooms implements ClassroomRepository {
   }
 
   async lessons(id: string) {
-    return (await this.store.all<LessonRow>(
-      lessonQuery + ' WHERE l.class_id = $1 ORDER BY l.lesson_date IS NULL, l.lesson_date, l.position',
-      id,
-    )).map(lessonView);
+    return (
+      await this.store.all<LessonRow>(
+        lessonQuery + ' WHERE l.class_id = $1 ORDER BY l.lesson_date IS NULL, l.lesson_date, l.position',
+        id,
+      )
+    ).map(lessonView);
   }
 
   documents(id: string) {
@@ -115,17 +141,22 @@ export class PostgresClassrooms implements ClassroomRepository {
   }
 
   async hasDuplicateTopic(classId: string, title: string, id: string) {
-    return Boolean(await this.store.one(
-      'SELECT id FROM class_topics WHERE class_id = $1 AND lower(title) = lower($2) AND id <> $3',
-      classId,
-      title,
-      id,
-    ));
+    return Boolean(
+      await this.store.one(
+        'SELECT id FROM class_topics WHERE class_id = $1 AND lower(title) = lower($2) AND id <> $3',
+        classId,
+        title,
+        id,
+      ),
+    );
   }
 
   async updateTopic(classId: string, id: string, title: string) {
     const { changes } = await this.store.run(
-      'UPDATE class_topics SET title = $1 WHERE class_id = $2 AND id = $3', title, classId, id,
+      'UPDATE class_topics SET title = $1 WHERE class_id = $2 AND id = $3',
+      title,
+      classId,
+      id,
     );
     return changes > 0;
   }
@@ -177,7 +208,10 @@ export class PostgresClassrooms implements ClassroomRepository {
   }
 
   async find(id: string, lock = false) {
-    const row = await this.store.one<ClassroomRow>('SELECT * FROM classrooms WHERE id = $1' + (lock ? ' FOR UPDATE' : ''), id);
+    const row = await this.store.one<ClassroomRow>(
+      'SELECT * FROM classrooms WHERE id = $1' + (lock ? ' FOR UPDATE' : ''),
+      id,
+    );
     return row && classroomView(row);
   }
 

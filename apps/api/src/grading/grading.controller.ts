@@ -18,7 +18,13 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { z } from 'zod';
-import { uuid, createPaperSchema, reviewSchema } from '../../../../libs/contracts/src';
+import {
+  paperIdentitySchema,
+  paperHeaderSchema,
+  uuid,
+  createPaperSchema,
+  reviewSchema,
+} from '../../../../libs/contracts/src';
 import { check, editSchema as edit } from '../http/validation';
 import { MAX_UPLOAD } from '../sources/source-text';
 import { GradingService } from './grading.service';
@@ -54,7 +60,7 @@ export class GradingController {
   }
   @Post('submissions')
   @UseInterceptors(
-    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD, files: 1, fields: 2, parts: 4, fieldSize: 4096 } }),
+    FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD, files: 1, fields: 4, parts: 6, fieldSize: 4096 } }),
   )
   async create(
     @Param() p: Params,
@@ -62,7 +68,15 @@ export class GradingController {
     @Body() body: unknown,
     @UploadedFile() file?: Express.Multer.File,
   ) {
-    const fields = check(z.strictObject({ paperCode: createPaperSchema.shape.paperCode, scale: z.string() }), body);
+    const fields = check(
+      z.strictObject({
+        paperCode: createPaperSchema.shape.paperCode,
+        studentName: paperHeaderSchema.shape.studentName.optional(),
+        examDate: z.union([z.iso.date(), z.literal('')]).optional(),
+        scale: z.string(),
+      }),
+      body,
+    );
     let scale: unknown;
     try {
       scale = JSON.parse(fields.scale);
@@ -72,10 +86,22 @@ export class GradingController {
     return this.service.create(
       scope(p),
       check(uuid, key),
-      { paperCode: fields.paperCode, scale: check(createPaperSchema.shape.scale, scale) },
+      {
+        paperCode: fields.paperCode,
+        header:
+          fields.studentName === undefined && fields.examDate === undefined
+            ? undefined
+            : { studentName: fields.studentName ?? '', examDate: fields.examDate || null },
+        scale: check(createPaperSchema.shape.scale, scale),
+      },
       file,
     );
   }
+  @Patch('submissions/:paper/identity')
+  identity(@Param() p: Params, @Body() body: unknown) {
+    return this.service.identify(scope(p), check(uuid, p.paper), check(paperIdentitySchema, body));
+  }
+
   @Patch('submissions/:paper/review') review(@Param() p: Params, @Body() body: unknown) {
     return this.service.change(scope(p), check(uuid, p.paper), { type: 'review', ...check(reviewSchema, body) });
   }

@@ -113,11 +113,13 @@ test('finalized papers retain the AI subtotal when one answer has no suggestion'
   expect(version.ok()).toBeTruthy();
   await page.goto('/?document=' + doc.id + '&view=submissions&lang=en');
   const panel = page.locator('#panel-submissions');
-  await panel.locator('input[type=file]').setInputFiles({
-    name: 'partial.txt',
-    mimeType: 'text/plain',
-    buffer: Buffer.from('Question 1\n42\nQuestion 2\nUncertain'),
-  });
+  await panel
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'partial.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('Question 1\n42\nQuestion 2\nUncertain'),
+    });
   await page.getByLabel('Paper code').fill('P-020');
   await page.getByRole('button', { name: 'Submit paper' }).click();
   await expect(panel).toContainText('Partial · 10/10', { timeout: 10000 });
@@ -138,8 +140,12 @@ test('finalized papers retain the AI subtotal when one answer has no suggestion'
   await expect(panel).toContainText('Missing AI marks for tasks 2');
 });
 
-async function seedExam(page, includeSecond = false) {
-  const doc = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
+async function seedExam(page, includeSecond = false, classId) {
+  const doc = await (
+    await page.request.post('/api/documents', {
+      data: { kind: 'Exam', ...(classId ? { context: { classId, lessonId: null } } : {}) },
+    })
+  ).json();
   const path = '/api/documents/' + doc.id;
   const draft = {
     title: 'Arithmetic',
@@ -269,4 +275,92 @@ test('submissions pagination stays within the page when the table scrolls', asyn
     page: window.innerWidth,
   }));
   expect(desktopWidths.document).toBeLessThanOrEqual(desktopWidths.page);
+});
+
+test('upload a named paper, add the student, then match the next exam to the same class roster', async ({ page }) => {
+  const room = await (
+    await page.request.post('/api/classes', { data: { title: 'Weather 10', subject: 'Science', grade: '10' } })
+  ).json();
+  const { doc, path, edit } = await seedExam(page, false, room.id);
+  const approved = await page.request.post(path + '/versions', { data: { edit, kind: 'Ready' } });
+  expect(approved.ok()).toBeTruthy();
+  await page.goto('/?document=' + doc.id + '&view=submissions&lang=en');
+  const panel = page.locator('#panel-submissions');
+  const dialog = page.getByRole('dialog');
+  for (const [index, name] of ['Lea Meier', 'Lea Meyer'].entries()) {
+    const code = 'WEATHER-' + index;
+    await panel
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'paper.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('Name: ' + name + '   Datum: 17.03.2026\nQuestion 1\n42'),
+      });
+    await expect(panel.getByLabel('Student name')).toHaveValue(name);
+    await expect(panel.getByLabel('Exam date')).toHaveValue('2026-03-17');
+    await expect(panel.locator('article blockquote')).toHaveText('42');
+    await page.getByLabel('Paper code').fill(code);
+    await panel.getByRole('button', { name: 'Submit paper' }).click();
+    await expect(panel).toContainText('10/10', { timeout: 10000 });
+    await panel.getByRole('button', { name: 'All submissions' }).click();
+    const row = panel.getByRole('row').filter({ hasText: code });
+    await expect(row).toContainText(name);
+    await row.getByRole('button', { name: 'Add to class' }).click();
+    await expect(dialog).toContainText('Weather 10');
+    if (!index) {
+      await dialog.getByLabel('Student name').fill('Lea Meyer');
+      await dialog.getByLabel('Exam date').fill('2026-03-18');
+    }
+    await dialog.getByRole('button', { name: index ? 'Link student' : 'Add to class' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toContainText('Lea Meyer');
+    await expect(row.getByRole('button', { name: 'Student and exam date' })).toBeVisible();
+  }
+  await page.reload();
+  await expect(panel.getByRole('row').filter({ hasText: 'Lea Meyer' })).toHaveCount(2);
+  await page.goto('/?class=' + room.id + '&lang=en');
+  await page.getByRole('button', { name: 'Students', exact: true }).click();
+  const roster = page.locator('studio-class-students');
+  const student = roster.getByRole('row').filter({ hasText: 'Lea Meyer' });
+  await expect(student).toHaveCount(1);
+  await expect(student.getByRole('cell', { name: '2', exact: true })).toBeVisible();
+  await roster.getByRole('button', { name: 'Add student' }).click();
+  await dialog.getByLabel('Student name').fill('Alex Stern');
+  await dialog.getByRole('button', { name: 'Add student' }).click();
+  await expect(roster.getByText('Alex Stern')).toBeVisible();
+  await roster.getByRole('searchbox').fill('lea');
+  await expect(student).toBeVisible();
+  await expect(roster.getByText('Alex Stern')).toHaveCount(0);
+  // An ambiguous name must never be linked by default.
+  const rosterPath = '/api/classes/' + room.id + '/students';
+  const duplicate = await page.request.post(rosterPath, { data: { name: 'Lea Meyer' } });
+  expect(duplicate.ok()).toBeTruthy();
+  const version = await approved.json();
+  const api = '/api/documents/' + doc.id + '/versions/' + version.id + '/grading/submissions';
+  const response = await page.request.post(api, {
+    headers: { 'idempotency-key': crypto.randomUUID() },
+    multipart: {
+      paperCode: 'WEATHER-3',
+      scale: 'null',
+      file: {
+        name: 'third.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('Student name: Lea Meyer\nDate: 2026-03-19\nQ1\n42'),
+      },
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+  await page.goto('/?document=' + doc.id + '&view=submissions&lang=en');
+  const third = panel.getByRole('row').filter({ hasText: 'WEATHER-3' });
+  await third.getByRole('button', { name: 'Add to class' }).click();
+  const picker = dialog.getByRole('combobox', { name: 'Class roster' });
+  await expect(picker).toHaveValue('choose');
+  await expect(dialog.getByRole('button', { name: 'Link student' })).toBeDisabled();
+  const rosterRows = await (await page.request.get(rosterPath)).json();
+  const correct = rosterRows.find((person) => person.paperCount === 2);
+  await picker.selectOption(correct.id);
+  await dialog.getByRole('button', { name: 'Link student' }).click();
+  await expect(dialog).toHaveCount(0);
+  const updated = await (await page.request.get(rosterPath)).json();
+  expect(updated.find((person) => person.id === correct.id).paperCount).toBe(3);
 });

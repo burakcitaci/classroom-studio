@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { paperHeader } from './paper-header';
 import type {
+  PaperIdentity,
   NewPaper,
   PaperReview,
   Paper,
@@ -53,7 +55,11 @@ export class GradingService {
     this.reading = true;
     try {
       const extractedText = await this.extract(file.buffer, ext);
-      return { extractedText, candidates: mapAnswers(extractedText, setup.questions, revision.draft) };
+      return {
+        extractedText,
+        header: paperHeader(extractedText),
+        candidates: mapAnswers(extractedText, setup.questions, revision.draft),
+      };
     } catch {
       throw new ApplicationError('invalid', 'Upload readable typed text. Scans require OCR.');
     } finally {
@@ -74,9 +80,30 @@ export class GradingService {
     const { questions, scale } = await this.setup(s);
     const rows = questions.flatMap((q) => q.criteria);
     const r = await this.db.read(s, id);
-    const { paperCode, state, edit, progress, updated, finalScore, finalized, answers, extractedText, review } = r;
+    const {
+      studentName,
+      examDate,
+      studentId,
+      linkedName,
+      linkedClassId,
+      paperCode,
+      state,
+      edit,
+      progress,
+      updated,
+      finalScore,
+      finalized,
+      answers,
+      extractedText,
+      review,
+    } = r;
     return {
       id,
+      studentName,
+      examDate,
+      studentId,
+      linkedName,
+      linkedClassId,
       paperCode,
       state,
       edit,
@@ -94,27 +121,31 @@ export class GradingService {
   async create(
     s: Scope,
     key: string,
-    fields: Pick<NewPaper, 'paperCode' | 'scale'>,
+    fields: Pick<NewPaper, 'paperCode' | 'scale' | 'header'>,
     file?: { buffer: Buffer; originalname: string },
   ) {
     // Derive the immutable answers from the uploaded file, never from browser form fields.
-    const { extractedText, candidates } = await this.preview(s, file);
-    const input: NewPaper = { ...fields, extractedText, answers: candidates };
+    const { extractedText, candidates, header } = await this.preview(s, file);
+    const input: NewPaper = { ...fields, header: fields.header ?? header, extractedText, answers: candidates };
     const { id, created } = await this.db.transaction(async () => {
       const { questions, issues } = rubric(await this.db.revision(s, true));
       requireValid(!issues.length);
       checkMapping(questions, input.answers);
-      return this.db.create(
-        s,
-        key,
-        createHash('sha256').update(JSON.stringify(input)).digest('hex'),
-        input,
-        empty(),
-      );
+      return this.db.create(s, key, createHash('sha256').update(JSON.stringify(input)).digest('hex'), input, empty());
     });
     if (created) this.startReview(s, id, key);
     return this.detail(s, id);
   }
+  identify(s: Scope, id: string, input: PaperIdentity) {
+    return this.db.transaction(async () => {
+      const row = await this.db.read(s, id, true);
+      if (row.edit !== input.edit || row.state === 'grading') conflict();
+      if (input.link.action === 'add') requireValid(input.studentName.length > 0);
+      await this.db.identify(s, id, input);
+      return this.detail(s, id);
+    });
+  }
+
   async change(s: Scope, id: string, c: Change) {
     const result = await this.db.transaction(async () => {
       if (c.type === 'delete') await this.db.revision(s, true);
@@ -170,15 +201,17 @@ export class GradingService {
   // Start this submission immediately after commit. A slow model call must
   // neither hold a database lock nor keep the upload request open.
   private startReview(s: Scope, id: string, key: string) {
-    void this.compare(s, id, key).catch(async () => {
-      // Re-read after an uncertain write. A completed review or newer run wins.
-      const current = await this.db.read(s, id, true);
-      if (current.claim !== key || current.state !== 'grading') return;
-      current.state = 'failed';
-      await this.db.save(current);
-    }).catch(() => {
-      // Startup recovery handles an unavailable database.
-    });
+    void this.compare(s, id, key)
+      .catch(async () => {
+        // Re-read after an uncertain write. A completed review or newer run wins.
+        const current = await this.db.read(s, id, true);
+        if (current.claim !== key || current.state !== 'grading') return;
+        current.state = 'failed';
+        await this.db.save(current);
+      })
+      .catch(() => {
+        // Startup recovery handles an unavailable database.
+      });
   }
 
   private async compare(s: Scope, id: string, key: string) {

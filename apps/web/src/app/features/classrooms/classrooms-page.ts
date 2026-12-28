@@ -43,6 +43,8 @@ import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { ClassroomsApi } from './classrooms-api';
 import { ClassDocuments } from './class-documents';
+import { ClassStudents } from './class-students';
+import { studentCopy } from './student-copy';
 import { ClassLibraryPanel } from './class-library';
 import { ApiError } from '../../core/studio-api';
 
@@ -82,6 +84,7 @@ const example: ClassroomInput = {
     TeacherDialog,
     ClassDocuments,
     ClassLibraryPanel,
+    ClassStudents,
     Skeleton,
     DataTable,
   ],
@@ -126,7 +129,8 @@ export class ClassroomsPage {
   }
   readonly classId = input<string>();
   readonly lessonId = input<string>();
-  protected readonly classSection = linkedSignal<string | undefined, 'overview' | 'topics' | 'materials'>({
+  protected readonly studentLabel = studentCopy.students;
+  protected readonly classSection = linkedSignal<string | undefined, 'overview' | 'students' | 'topics' | 'materials'>({
     source: this.classId,
     computation: () => 'overview',
   });

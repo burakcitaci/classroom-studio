@@ -1,0 +1,66 @@
+<studio-page-header [title]="t.students" [description]="classroom().title">
+  @if (!classroom().archived) {
+    <button hlmBtn (click)="open()">{{ t.addStudent }}</button>
+  }
+</studio-page-header>
+@if (roster.error()) {
+  <div class="button-row" role="alert"
+    >{{ t.rosterError }} <button hlmBtn variant="outline" (click)="roster.reload()">{{ t.rosterRefresh }}</button></div
+  >
+} @else if (roster.hasValue()) {
+  <studio-data-table
+    [items]="results()"
+    [allItems]="rows()"
+    [columns]="columns"
+    [heading]="t.students"
+    [searchLabel]="t.rosterSearch"
+    [(query)]="query"
+    [rowActionsLabel]="t.rosterActions"
+    [pagesLabel]="t.rosterPages"
+    [cells]="cells"
+    [rowActions]="actions"
+    [empty]="empty"
+    (rowOpen)="open($event)" />
+  <ng-template #cells let-student let-column="column">
+    @switch (column) {
+      @case ('code') {
+        <span class="font-mono">{{ student.id.slice(0, 8) }}</span>
+      }
+      @case ('count') {
+        {{ student.paperCount }}
+      }
+      @case ('date') {
+        {{ student.lastExamDate ? date.format(parseDate(student.lastExamDate)) : '—' }}
+      }
+    }
+  </ng-template>
+  <ng-template #empty
+    ><div class="empty-library">{{ query() ? t.rosterNoMatch : t.rosterEmpty }}</div></ng-template
+  >
+}
+@if (form(); as entry) {
+  <studio-teacher-dialog
+    [title]="entry.id ? t.renameStudent : t.addStudent"
+    [busy]="saving()"
+    (closed)="form.set(null)">
+    <form (ngSubmit)="save()">
+      @if (failed()) {
+        <p role="alert">{{ t.rosterError }}</p>
+      }
+      <label hlmField
+        >{{ t.studentName }}<input hlmInput required maxlength="120" name="name" [(ngModel)]="entry.name"
+      /></label>
+      @if (entry.id) {
+        <small>{{ t.studentCode }} · {{ entry.id.slice(0, 8) }}</small>
+      }
+      <div class="button-row dialog-actions">
+        <button hlmBtn variant="outline" type="button" [disabled]="saving()" (click)="form.set(null)">{{
+          t.rosterCancel
+        }}</button>
+        <button hlmBtn type="submit" [disabled]="saving() || !entry.name.trim()">{{
+          entry.id ? t.saveStudent : t.addStudent
+        }}</button>
+      </div>
+    </form>
+  </studio-teacher-dialog>
+}

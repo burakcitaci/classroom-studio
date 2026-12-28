@@ -1,5 +1,6 @@
 import { Injectable, effect, inject, resource, type Signal } from '@angular/core';
 import type {
+  Student,
   Classroom,
   ClassChatRequest,
   ClassChatReply,
@@ -25,6 +26,17 @@ export class ClassroomsApi {
 
   list() {
     return this.api.request<ClassroomSummary[]>('/classes');
+  }
+
+  students(classId: string) {
+    return this.api.request<Student[]>('/classes/' + classId + '/students');
+  }
+
+  saveStudent(classId: string, name: string, id?: string) {
+    return this.api.request<Student[]>('/classes/' + classId + '/students' + (id ? '/' + id : ''), {
+      method: id ? 'PATCH' : 'POST',
+      body: { name },
+    });
   }
 
   detail(id: string) {

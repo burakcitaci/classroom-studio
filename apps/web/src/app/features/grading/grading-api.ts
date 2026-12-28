@@ -1,6 +1,15 @@
 import { inject, Injectable } from '@angular/core';
 import { StudioApi } from '../../core/studio-api';
-import type { GradingSetup, Paper, SubmissionRow, PaperSummary, MappedAnswer, NewPaper } from '../../../../../../libs/contracts/src';
+import type {
+  PaperHeader,
+  PaperIdentity,
+  GradingSetup,
+  Paper,
+  SubmissionRow,
+  PaperSummary,
+  MappedAnswer,
+  NewPaper,
+} from '../../../../../../libs/contracts/src';
 @Injectable()
 export class GradingApi {
   private api = inject(StudioApi);
@@ -17,17 +26,22 @@ export class GradingApi {
   preview(file: File) {
     const body = new FormData();
     body.append('file', file);
-    return this.api.request<{ extractedText: string; candidates: MappedAnswer[] }>(this.root + 'preview', {
-      method: 'POST',
-      body,
-    });
+    return this.api.request<{ header: PaperHeader; extractedText: string; candidates: MappedAnswer[] }>(
+      this.root + 'preview',
+      { method: 'POST', body },
+    );
   }
-  create(file: File, paperCode: string, scale: NewPaper['scale'], key: string) {
+  create(file: File, paperCode: string, scale: NewPaper['scale'], header: PaperHeader, key: string) {
     const body = new FormData();
     body.append('file', file);
     body.append('paperCode', paperCode);
+    body.append('studentName', header.studentName);
+    body.append('examDate', header.examDate ?? '');
     body.append('scale', JSON.stringify(scale));
     return this.api.request<Paper>(this.root + 'submissions', { method: 'POST', body, key });
+  }
+  identify(id: string, data: PaperIdentity) {
+    return this.api.request<Paper>(this.root + 'submissions/' + id + '/identity', { method: 'PATCH', body: data });
   }
   get(id: string) {
     return this.api.request<Paper>(this.root + 'submissions/' + id);

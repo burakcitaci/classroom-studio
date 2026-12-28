@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   documentKind,
   uuid,
+  type Student,
   type Classroom,
   type ClassroomDetail,
   type ClassroomInput,
@@ -22,6 +23,8 @@ interface PositionedTopic extends ClassTopic {
 export interface ClassroomRepository {
   transaction<T>(work: () => Promise<T>): Promise<T>;
   list(): Promise<ClassroomSummary[]>;
+  students(classId: string): Promise<Student[]>;
+  saveStudent(classId: string, id: string, name: string, create: boolean): Promise<boolean>;
   find(id: string, lock?: boolean): Promise<Classroom | undefined>;
   lessons(id: string): Promise<Lesson[]>;
   documents(id: string): Promise<DocumentSummary[]>;
@@ -44,6 +47,20 @@ export class ClassroomsService {
 
   list() {
     return this.store.list();
+  }
+
+  async students(classId: string) {
+    await this.get(classId);
+    return this.store.students(classId);
+  }
+
+  saveStudent(classId: string, name: string, id?: string) {
+    return this.store.transaction(async () => {
+      await this.lockOpenClass(classId);
+      const saved = await this.store.saveStudent(classId, id ?? randomUUID(), name, !id);
+      if (!saved) throw new ApplicationError('missing', 'Student not found.');
+      return this.store.students(classId);
+    });
   }
 
   async detail(id: string): Promise<ClassroomDetail> {
@@ -109,7 +126,7 @@ export class ClassroomsService {
 
   private async lockOpenClass(id: string) {
     const classroom = await this.get(id, true);
-    if (classroom.archived) throw new ApplicationError('invalid', 'Reopen this class before editing its topics.');
+    if (classroom.archived) throw new ApplicationError('invalid', 'Reopen this class before making changes.');
   }
 
   async createLesson(classId: string, input: LessonInput) {
@@ -169,9 +186,10 @@ export class ClassroomsService {
   }
 
   private async getLesson(classId: string, id: string): Promise<Lesson> {
-    const lesson = uuid.safeParse(classId).success && uuid.safeParse(id).success
-      ? await this.store.findLesson(classId, id)
-      : undefined;
+    const lesson =
+      uuid.safeParse(classId).success && uuid.safeParse(id).success
+        ? await this.store.findLesson(classId, id)
+        : undefined;
     if (!lesson) throw new ApplicationError('missing', 'Lesson was not found in this class.');
     return lesson;
   }

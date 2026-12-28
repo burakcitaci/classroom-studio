@@ -1,5 +1,6 @@
 import { inject, Injectable, signal, DestroyRef } from '@angular/core';
 import {
+  type PaperIdentity,
   type Paper,
   type SubmissionRow,
   type GradingSetup,
@@ -7,6 +8,7 @@ import {
   scaleSchema,
 } from '../../../../../../libs/contracts/src';
 import { WorkspaceStore } from '../workspace/workspace-store';
+import { studentCopy } from '../classrooms/student-copy';
 import { GradingApi } from './grading-api';
 import { ApiError } from '../../core/studio-api';
 import { gradingCopy as t } from './grading-copy';
@@ -14,7 +16,7 @@ import { gradingCopy as t } from './grading-copy';
 export class GradingStore {
   private api = inject(GradingApi);
   private workspace = inject(WorkspaceStore);
-  private revisionId = "";
+  private revisionId = '';
   private destroy = inject(DestroyRef);
   private timer?: ReturnType<typeof setTimeout>;
   private retryKey = '';
@@ -31,6 +33,8 @@ export class GradingStore {
   }
   conflict?: Paper;
   original = '';
+  studentName = '';
+  examDate = '';
   code = '';
   scaleText = '';
   index = 0;
@@ -52,7 +56,7 @@ export class GradingStore {
   get active() {
     return this.paper?.state === 'grading';
   }
-  private async run(work: () => Promise<void>, message = t.error) {
+  private async run(work: () => Promise<void>, message = t.error, conflictMessage = t.conflict) {
     if (this.busy()) return;
     clearTimeout(this.timer);
     clearTimeout(this.listTimer);
@@ -62,7 +66,8 @@ export class GradingStore {
     try {
       await work();
     } catch (e) {
-      this.error.set(e instanceof ApiError && e.status === 409 ? t.conflict : message);
+      const conflict = e instanceof ApiError && e.status === 409;
+      this.error.set(conflict ? conflictMessage : message);
       if (this.paper && this.error() === t.conflict) {
         this.conflict = await this.api.get(this.paper.id).catch(() => undefined);
         if (this.conflict?.state === 'finalized' && !this.dirty()) {
@@ -78,7 +83,8 @@ export class GradingStore {
     }
   }
   private scheduleList() {
-    if (this.destroy.destroyed || this.original || this.error() || !this.papers().some((p) => p.state === 'grading')) return;
+    if (this.destroy.destroyed || this.original || this.error() || !this.papers().some((p) => p.state === 'grading'))
+      return;
     this.listTimer = setTimeout(async () => {
       const current = this.papers();
       const stale = () => this.destroy.destroyed || this.busy() || this.original || this.papers() !== current;
@@ -138,9 +144,10 @@ export class GradingStore {
   }
   private display(p: Paper) {
     if (this.destroy.destroyed) return;
-    const previouslyWaiting = this.paper?.id === p.id
-      ? this.paper.state === 'review'
-      : this.papers().some((row) => row.id === p.id && row.state === 'review');
+    const previouslyWaiting =
+      this.paper?.id === p.id
+        ? this.paper.state === 'review'
+        : this.papers().some((row) => row.id === p.id && row.state === 'review');
     if (previouslyWaiting !== (p.state === 'review')) {
       this.workspace.waitingReviews.update((counts) => ({
         ...counts,
@@ -163,6 +170,8 @@ export class GradingStore {
     if (!file) return;
     return this.run(async () => {
       const result = await this.api.preview(file);
+      this.studentName = result.header.studentName;
+      this.examDate = result.header.examDate ?? '';
       this.file = file;
       this.original = result.extractedText;
       this.code = 'P-' + crypto.randomUUID().slice(0, 8).toUpperCase();
@@ -211,11 +220,24 @@ export class GradingStore {
       return;
     }
     return this.run(async () => {
-      const key = this.key({ code: this.code, scale: scale.data, text: this.original });
-      const paper = await this.api.create(file, this.code, scale.data, key);
+      const header = { studentName: this.studentName.trim(), examDate: this.examDate || null };
+      const key = this.key({ code: this.code, header, scale: scale.data, text: this.original });
+      const paper = await this.api.create(file, this.code, scale.data, header, key);
       this.setup = { ...this.setup!, locked: true, scale: scale.data };
       this.display(paper);
     });
+  }
+  async identify(id: string, data: PaperIdentity) {
+    if (this.busy()) return false;
+    await this.run(
+      async () => {
+        await this.api.identify(id, data);
+        await this.load();
+      },
+      studentCopy.rosterError,
+      studentCopy.rosterConflict,
+    );
+    return !this.error();
   }
   private async transition(p: Paper, action: string, body: object) {
     const result = await this.api.change(

@@ -1,0 +1,79 @@
+<studio-teacher-dialog
+  [title]="t.editStudent"
+  [description]="paper().paperCode"
+  [busy]="store.busy()"
+  (closed)="closed.emit()">
+  <form class="grid gap-4" (ngSubmit)="save()">
+    <label hlmField
+      >{{ t.studentName }}
+      <input hlmInput maxlength="120" [(ngModel)]="name" name="studentName" />
+    </label>
+    <label hlmField>{{ t.examDate }}<input hlmInput type="date" name="date" [(ngModel)]="date" /></label>
+    @if (context(); as room) {
+      <strong>{{ t.rosterClass }} · {{ room.classTitle }}</strong>
+    } @else {
+      <label hlmField
+        >{{ t.rosterClass }}
+        <select hlmNativeSelect [(ngModel)]="classId" name="class">
+          <option value="">{{ t.chooseClass }}</option>
+          @if (classes.hasValue()) {
+            @for (room of classes.value(); track room.id) {
+              <option [value]="room.id">{{ room.title }} · {{ room.subject }} {{ room.schoolYear }}</option>
+            }
+          }
+        </select>
+      </label>
+    }
+    @if (classId() && students.hasValue()) {
+      <label hlmField
+        >{{ t.rosterLink }}
+        <select hlmNativeSelect name="student" [(ngModel)]="choice">
+          @if (matches().length > 1) {
+            <option value="choose" disabled>{{ t.chooseStudent }}</option>
+          }
+          <option value="">{{ t.noLink }}</option>
+          @if (!matches().length && name().trim()) {
+            <option value="new">{{ t.linkNew }}</option>
+          }
+          @if (matches().length) {
+            <optgroup [label]="t.matchStudent">
+              @for (person of matches(); track person.id) {
+                <option [value]="person.id">{{ studentLabel(person) }}</option>
+              }
+            </optgroup>
+          }
+          @if (others().length) {
+            <optgroup [label]="t.otherStudents">
+              @for (person of others(); track person.id) {
+                <option [value]="person.id">{{ studentLabel(person) }}</option>
+              }
+            </optgroup>
+          }
+        </select>
+      </label>
+      @if (matches().length > 1) {
+        <small>{{ t.rosterDistinct }}</small>
+      }
+    }
+    @if (error() || students.error() || classes.error()) {
+      <p role="alert">{{ error() || t.rosterError }}</p>
+    }
+    <div class="button-row dialog-actions">
+      <button hlmBtn type="button" variant="outline" [disabled]="store.busy()" (click)="closed.emit()">{{
+        t.rosterCancel
+      }}</button>
+      <button
+        hlmBtn
+        type="submit"
+        [disabled]="store.busy() || choice() === 'choose' || (!!classId() && !students.hasValue())">
+        {{
+          !classId() || !choice() || choice() === paper().studentId
+            ? t.saveStudent
+            : choice() === 'new'
+              ? t.addToClass
+              : t.linkStudent
+        }}
+      </button>
+    </div>
+  </form>
+</studio-teacher-dialog>

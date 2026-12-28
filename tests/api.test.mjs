@@ -140,6 +140,35 @@ test('grading keeps private answers separate and requires an explicit verified s
   assert.equal(final.suggestedScore.label, 'A');
   assert.equal((await client.json(url)).state, 'finalized');
   assert.equal((await client.send(url + '/manual', post({ edit: final.edit }))).status, 404);
+
+  const createClass = (name) => client.json('/classes', post({ title: name, subject: 'Biology', grade: '10' }));
+  const firstRoom = await createClass('10A');
+  const secondRoom = await createClass('10B');
+  const endpoint = url + '/identity';
+  const identity = {
+    edit: final.edit,
+    studentName: 'Alex Lee',
+    examDate: '2026-04-04',
+    link: { action: 'add', classId: firstRoom.id },
+  };
+  const changeIdentity = (body) => ({ method:'PATCH', body });
+  assert.equal((await client.send(endpoint,changeIdentity({...identity, examDate:'2026-02-31'}))).status,400);
+  const linked = await client.json(endpoint, changeIdentity(identity));
+  assert.equal(linked.state,'finalized');
+  assert.deepEqual(linked.finalScore,final.finalScore);
+  assert.deepEqual(linked.answers,final.answers);
+  assert.equal((await client.send(endpoint,changeIdentity(identity))).status,409);
+  const listStudents = '/classes/' + firstRoom.id + '/students';
+  const [person] = await client.json(listStudents);
+  assert.equal(person.id,linked.studentId);
+  assert.equal(person.paperCount,1);
+  assert.equal(person.lastExamDate,identity.examDate);
+  const crossClass = { ...identity, edit:linked.edit, link:{ action:'link',classId:secondRoom.id, studentId:person.id } };
+  assert.equal((await client.send(endpoint,changeIdentity(crossClass))).status,400);
+  assert.equal((await client.send(endpoint,changeIdentity({...identity, edit:linked.edit}))).status,409);
+  assert.equal((await client.json(listStudents)).length,1);
+  assert.equal((await client.json(url)).studentId,person.id);
+
   const other = await client.create();
   assert.equal((await client.send(url.replace(doc.id, other.id))).status, 404);
   const second = await client.json(root+'/submissions',upload('P-018','No heading'));
@@ -170,7 +199,7 @@ test('grading keeps private answers separate and requires an explicit verified s
   const current = await client.doc(doc.id);
   assert.equal(current.sources.length, 0);
   assert.doesNotMatch(JSON.stringify(current), /Private sentinel/);
-  assert.equal((await client.send(url + '?edit=' + final.edit, { method: 'DELETE' })).status, 204);
+  assert.equal((await client.send(url + '?edit=' + linked.edit, { method: 'DELETE' })).status, 204);
   assert.deepEqual(await client.json(root + '/submissions'), []);
 });
 after(async () => {

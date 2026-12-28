@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import {
   gradeFromPoints,
   totalPoints,
+  type DocumentContext,
   type SubmissionRow,
   type Revision,
   type Score,
@@ -25,6 +26,8 @@ import { Icon } from '../../shared/icon/icon';
 import { HlmInput, HlmTextarea, HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { gradingCopy } from './grading-copy';
+import { PaperStudent } from './paper-student';
+import { studentCopy } from '../classrooms/student-copy';
 import { GradingApi } from './grading-api';
 import { GradingStore } from './grading-store';
 import { WorkspaceStore } from '../workspace/workspace-store';
@@ -32,7 +35,18 @@ type PaperRow = SubmissionRow & { title: string };
 
 @Component({
   selector: 'studio-grading-panel',
-  imports: [FormsModule, HlmButton, DataTable, HlmNativeSelect, HlmCard, HlmBadge, Icon, HlmInput, HlmTextarea],
+  imports: [
+    PaperStudent,
+    FormsModule,
+    HlmButton,
+    DataTable,
+    HlmNativeSelect,
+    HlmCard,
+    HlmBadge,
+    Icon,
+    HlmInput,
+    HlmTextarea,
+  ],
   providers: [GradingApi, GradingStore],
   templateUrl: './grading-panel.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -40,6 +54,12 @@ type PaperRow = SubmissionRow & { title: string };
   styleUrl: './grading-panel.css',
 })
 export class GradingPanel {
+  readonly context = input<DocumentContext | null>(null);
+  protected readonly student = studentCopy;
+  protected readonly editing = signal<PaperRow | null>(null);
+  protected readonly date = new Intl.DateTimeFormat(interfaceLocale, { timeZone: 'UTC' });
+  protected readonly parseDate = Date.parse;
+  protected readonly codeLabel = (p: PaperRow) => (p.linkedName || p.studentName ? p.paperCode : '');
   readonly documentId = input.required<string>();
   readonly revision = input.required<Revision>();
 
@@ -52,7 +72,8 @@ export class GradingPanel {
   private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('file');
   protected readonly order = { column: 'status', direction: 'ascending' } as const;
   protected readonly columns: TableColumn<PaperRow>[] = [
-    { id: 'title', label: this.t.code, value: (p) => p.paperCode },
+    { id: 'title', label: this.student.paperStudent, value: (p) => p.title },
+    { id: 'date', label: this.student.examDate, width: '130px', optional: true, value: (p) => p.examDate ?? '' },
     { id: 'status', label: this.t.subStatus, width: '150px', value: (p) => this.states.indexOf(p.state) },
     {
       id: 'ai',
@@ -72,12 +93,17 @@ export class GradingPanel {
       cellClass: 'tabular-nums',
       value: (p) => p.teacherScore?.earned ?? -1,
     },
+    { id: 'roster', label: this.student.rosterLink, width: '155px' },
   ];
-  protected readonly rows = computed(() => this.s.papers().map((p) => ({ ...p, title: p.paperCode })));
+  protected readonly rows = computed(() =>
+    this.s.papers().map((p) => ({ ...p, title: p.linkedName || p.studentName || p.paperCode })),
+  );
   protected readonly visiblePapers = computed(() => {
     const query = this.search().trim().toLowerCase();
     return this.rows().filter(
-      (p) => (!this.filter() || p.state === this.filter()) && p.paperCode.toLowerCase().includes(query),
+      (p) =>
+        (!this.filter() || p.state === this.filter()) &&
+        [p.paperCode, p.studentName, p.linkedName ?? ''].join(' ').toLowerCase().includes(query),
     );
   });
   protected status(state: PaperRow['state']) {
@@ -88,6 +114,11 @@ export class GradingPanel {
   }
   protected readonly actions = (p: PaperRow): TableMenuAction[] => [
     { label: this.reviewLabel(p), disabled: this.s.dirty(), run: () => this.inspect(p.id) },
+    {
+      label: this.student.editStudent,
+      disabled: this.s.dirty() || p.state === 'grading',
+      run: () => this.editing.set(p),
+    },
   ];
   protected inspect(id: string) {
     if (this.s.dirty()) return;
@@ -161,8 +192,8 @@ export class GradingPanel {
     if (this.s.dirty()) event.preventDefault();
   }
   protected get unscoredQuestions() {
-    return this.s.setup!.questions
-      .filter((q) => q.criteria.some((c) => this.s.suggestion(c.id)?.points == null))
+    return this.s
+      .setup!.questions.filter((q) => q.criteria.some((c) => this.s.suggestion(c.id)?.points == null))
       .map((q) => q.number)
       .join(', ');
   }

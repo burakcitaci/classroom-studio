@@ -1,5 +1,5 @@
 export const gradingCopy = {
-  subSearch: $localize`:@@subSearch:Search by paper code`,
+  subSearch: $localize`:@@subSearch:Search by student or paper code`,
   subStates: $localize`:@@subStates:All statuses`,
   subNoMatch: $localize`:@@subNoMatch:No submissions match your search and status filter.`,
   subActions: $localize`:@@subActions:Paper actions`,

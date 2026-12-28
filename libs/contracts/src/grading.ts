@@ -27,6 +27,32 @@ const answers = z
   )
   .max(40)
   .refine((rows) => rows.reduce((n, r) => n + (r.kind === 'text' ? r.text.length : 0), 0) <= 64000);
+export const studentSchema = z.strictObject({ name: line(120) });
+export const paperHeaderSchema = z.strictObject({
+  studentName: z
+    .string()
+    .trim()
+    .max(120)
+    .regex(/^[^\r\n\0]*$/),
+  examDate: z.iso.date().nullable(),
+});
+export const paperIdentitySchema = paperHeaderSchema.extend({
+  edit,
+  link: z.discriminatedUnion('action', [
+    z.strictObject({ action: z.literal('clear') }),
+    z.strictObject({ action: z.literal('add'), classId: z.uuid() }),
+    z.strictObject({ action: z.literal('link'), classId: z.uuid(), studentId: z.uuid() }),
+  ]),
+});
+export type PaperHeader = z.infer<typeof paperHeaderSchema>;
+export type PaperIdentity = z.infer<typeof paperIdentitySchema>;
+export interface Student {
+  id: string;
+  name: string;
+  paperCount: number;
+  lastExamDate: string | null;
+}
+
 export const createPaperSchema = z.strictObject({
   paperCode: z
     .string()
@@ -34,6 +60,7 @@ export const createPaperSchema = z.strictObject({
     .toUpperCase()
     .regex(/^[A-Z0-9_-]{1,32}$/),
   scale: scaleSchema,
+  header: paperHeaderSchema.optional(),
   extractedText: line(64000),
   answers,
 });
@@ -99,7 +126,10 @@ export function gradeFromPoints(earned: number, possible: number, scale: NewPape
   };
 }
 
-export interface PaperSummary {
+export interface PaperSummary extends PaperHeader {
+  studentId: string | null;
+  linkedName: string | null;
+  linkedClassId: string | null;
   id: string;
   paperCode: string;
   state: 'mapping' | 'grading' | 'failed' | 'review' | 'finalized';
@@ -122,7 +152,4 @@ export interface PaperReview {
   issues: number[];
   run: { mode: GradingSetup['mode']; model: string; promptVersion: string; completed?: string } | null;
 }
-export type Paper = PaperSummary &
-  SubmissionScores &
-  PaperReview &
-  Pick<NewPaper, 'answers' | 'extractedText'>;
+export type Paper = PaperSummary & SubmissionScores & PaperReview & Pick<NewPaper, 'answers' | 'extractedText'>;

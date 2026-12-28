@@ -1,6 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Header, Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { classChatSchema, classroomSchema, classTopicSchema, lessonSchema } from '../../../../libs/contracts/src/index';
+import {
+  studentSchema,
+  classChatSchema,
+  classroomSchema,
+  classTopicSchema,
+  lessonSchema,
+} from '../../../../libs/contracts/src/index';
 import { ClassChat } from './class-chat';
 import { check } from '../http/validation';
 import { ClassroomsService } from './classrooms.service';
@@ -27,6 +33,24 @@ export class ClassroomsController {
   @Post()
   create(@Body() body: unknown) {
     return this.classrooms.create(check(classroomSchema, body));
+  }
+
+  @Get(':classId/students')
+  @Header('Cache-Control', 'no-store')
+  students(@Param('classId') classId: string) {
+    return this.classrooms.students(classId);
+  }
+
+  @Post(':classId/students')
+  @Header('Cache-Control', 'no-store')
+  addStudent(@Param('classId') classId: string, @Body() body: unknown) {
+    return this.classrooms.saveStudent(classId, check(studentSchema, body).name);
+  }
+
+  @Patch(':classId/students/:studentId')
+  @Header('Cache-Control', 'no-store')
+  renameStudent(@Param('classId') classId: string, @Param('studentId') id: string, @Body() body: unknown) {
+    return this.classrooms.saveStudent(classId, check(studentSchema, body).name, check(z.uuid(), id));
   }
 
   @Get(':classId')

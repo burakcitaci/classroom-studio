@@ -198,6 +198,8 @@
           i18n="@@classOverview"
           >Overview</button
         >
+        <button type="button" [attr.aria-pressed]="classSection() === 'students'"
+            (click)="classSection.set('students')">{{ studentLabel }}</button>
         <button
           type="button"
           [attr.aria-pressed]="classSection() === 'topics'"
@@ -275,6 +277,8 @@
             </section>
           </div>
         </div>
+      } @else if (classSection() === 'students') {
+        <studio-class-students [classroom]="data.classroom" />
       } @else {
         <studio-class-library
           [classId]="data.classroom.id"

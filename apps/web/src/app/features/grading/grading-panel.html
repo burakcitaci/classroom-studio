@@ -55,6 +55,7 @@
             [heading]="t.back"
             [columns]="columns"
             [searchLabel]="t.subSearch"
+            [rowSubtitle]="codeLabel"
             [query]="search()"
             (queryChange)="search.set($event)"
             [defaultSort]="order"
@@ -80,6 +81,9 @@
           </ng-template>
           <ng-template #cells let-p let-column="column">
             @switch (column) {
+              @case ('date') {
+                {{ p.examDate ? date.format(parseDate(p.examDate)) : '—' }}
+              }
               @case ('status') {
                 <span hlmBadge [variant]="p.finalScore ? 'success' : p.state === 'review' ? 'warning' : 'neutral'">{{
                   status(p.state)
@@ -87,6 +91,18 @@
               }
               @case ('ai') {
                 {{ aiGrade(p) }}
+              }
+              @case ('roster') {
+                <button
+                  hlmBtn
+                  variant="outline"
+                  type="button"
+                  size="sm"
+                  aria-haspopup="dialog"
+                  [disabled]="p.state === 'grading' || s.dirty()"
+                  (click)="$event.stopPropagation(); editing.set(p)">
+                  {{ p.studentId ? student.editStudent : student.addToClass }}
+                </button>
               }
               @case ('teacher') {
                 <strong>{{ p.teacherScore ? format(p.teacherScore) : '—' }}</strong>
@@ -110,7 +126,13 @@
             <button hlmBtn variant="outline" [disabled]="s.dirty()" (click)="s.refresh()"
               ><studio-icon class="rotate-180" name="arrow" />{{ t.back }}</button
             >
-            <h2>{{ p.paperCode }}</h2>
+            <h2>{{ p.linkedName || p.studentName || p.paperCode }}</h2>
+            @if (p.studentName || p.linkedName) {
+              <span>{{ p.paperCode }}</span>
+            }
+            @if (p.examDate) {
+              <time [attr.datetime]="p.examDate">{{ date.format(parseDate(p.examDate)) }}</time>
+            }
           </div>
           <p role="status"
             >{{ t[p.state] }}
@@ -133,6 +155,12 @@
               <small class="text-muted-foreground">{{ t.warn }}</small>
             </div>
             @if (!s.paper) {
+              <label class="grid min-w-0 gap-1"
+                >{{ student.studentName }}<input hlmInput maxlength="120" [(ngModel)]="s.studentName"
+              /></label>
+              <label class="grid min-w-0 gap-1"
+                >{{ student.examDate }}<input hlmInput type="date" [(ngModel)]="s.examDate"
+              /></label>
               <label class="grid min-w-0 gap-1"
                 >{{ t.code }}<input hlmInput maxlength="32" [(ngModel)]="s.code"
               /></label>
@@ -328,3 +356,7 @@
     }
   </fieldset></div
 >
+
+@if (editing(); as paper) {
+  <studio-paper-student [paper]="paper" [context]="context()" (closed)="editing.set(null)" />
+}
