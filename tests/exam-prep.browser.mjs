@@ -64,6 +64,24 @@ test('task-scoped suggestions preview and apply only the requested fields', asyn
   expect(current).toEqual({ ...edited, prompt: 'Name one feature of a map.' });
 });
 
+test('legacy point scales follow the editor and teacher export', async ({ page }) => {
+  const { url, working } = await seed(page);
+  const doc = await (await page.request.get(url)).json();
+  Object.assign(working.sections[0].questions[0], { points: 5, rubric: '1 Punkt: richtig. 0 Punkte: falsch.' });
+  expect((await page.request.patch(url, { data: { edit: doc.edit, settings: doc.settings, draft: working } })).ok()).toBe(true);
+  await page.reload();
+  const first = page.locator('.question').first();
+  const guidance = first.getByLabel('Point breakdown and scoring guidance');
+  await expect(guidance).toHaveValue('5 Punkte: richtig. 0 Punkte: falsch.');
+  await first.getByLabel('Points', { exact: true }).fill('7');
+  await expect(guidance).toHaveValue('7 Punkte: richtig. 0 Punkte: falsch.');
+  await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].questions[0].rubric)
+    .toBe('7 Punkte: richtig. 0 Punkte: falsch.');
+  await page.reload();
+  await expect(guidance).toHaveValue('7 Punkte: richtig. 0 Punkte: falsch.');
+  expect(await (await page.request.get(url + '/export?copy=teacher&format=print')).text()).toContain('7 Punkte: richtig.');
+});
+
 test('rubric criteria persist and only appear in the teacher export', async ({ page }) => {
   const { url } = await seed(page);
   const first = page.locator('.question').first();

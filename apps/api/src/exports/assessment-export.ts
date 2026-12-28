@@ -12,7 +12,7 @@ import {
   TextRun,
 } from 'docx';
 import type { Assessment, Settings } from '../../../../libs/contracts/src/index';
-import { examQualityCheck, examStudentInstructions, normalizeSectionHeading, totalPoints } from '../../../../libs/contracts/src/index';
+import { examQualityCheck, examStudentInstructions, normalizeSectionHeading, scoringGuidance, totalPoints } from '../../../../libs/contracts/src/index';
 
 import type { StudentMaterial } from './export-document';
 
@@ -87,7 +87,7 @@ function presentation(draft: Assessment, settings: Settings, copy: Copy) {
         return [row.points + ' ' + labels.points, row.text, tag, source ? source.name + ' §' + (source.ordinal + 1) : '']
           .filter(Boolean).join(' · ');
       });
-      const rubric = [question.rubric, ...structured].filter(Boolean).join('\n');
+      const rubric = [scoringGuidance(question), ...structured].filter(Boolean).join('\n');
       return { ...student, teacher: { answer: question.answer, rubric, references } };
     }),
   }));

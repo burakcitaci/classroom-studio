@@ -360,8 +360,9 @@
                       type="number"
                       min="0"
                       max="500"
-                      [(ngModel)]="question.points"
-                      (ngModelChange)="vm.change()"
+                      [ngModel]="question.points"
+                      (focus)="startPointsEdit(question)"
+                      (ngModelChange)="changePoints(question, $event)"
                   /></label>
                   @if (deliverable() !== 'key') {
                     <label hlmField
@@ -396,8 +397,8 @@
                         [id]="'missingScoring-' + question.id"
                         rows="2"
                         maxlength="3500"
-                        [(ngModel)]="question.rubric"
-                        (ngModelChange)="vm.change()"></textarea>
+                        [ngModel]="scoringGuidance(question)"
+                        (ngModelChange)="question.rubric = $event; vm.change()"></textarea>
                     </label>
                     @for (row of question.rubricRows ?? []; track row; let rowIndex = $index) {
                       <div class="exam-rubric-row">

@@ -1,0 +1,136 @@
+import test from 'node:test';
+import { scoringGuidance } from '../dist/api/libs/contracts/src/index.js';
+
+test('full and partial credit follow task points without rewriting independent criteria', () => {
+  const rubric = '1 Punkt: korrekte Zuordnung. 0 Punkte: falsche oder keine Zuordnung.';
+  assert.equal(scoringGuidance({ points: 5, rubric }), '5 Punkte: korrekte Zuordnung. 0 Punkte: falsche oder keine Zuordnung.');
+  assert.equal(scoringGuidance({ points: 10, rubric: '2 Punkte: richtig. 1 Punkt: teilweise. 0 Punkte: falsch.' }),
+    '10 Punkte: richtig. 5 Punkte: teilweise. 0 Punkte: falsch.');
+  assert.equal(scoringGuidance({ points: 7, rubric: '3 points: full. 2 points: good. 1 point: fair. 0 points: missing.' }),
+    '7 points: full. 5 points: good. 2 points: fair. 0 points: missing.');
+  assert.equal(scoringGuidance({ points: 5, rubric, rubricRows: [{ points: 5 }] }), rubric);
+  for (const text of ['1 Punkt: A. 1 Punkt: B.', 'Mention 1 point: wind.', '2 points: A. 1 point: B.']) {
+    assert.equal(scoringGuidance({ points: 5, rubric: text }), text);
+  }
+});
+import { pdfStream } from './fixtures.mjs';
+import { extractText } from '../dist/api/apps/api/src/sources/extract-text.js';
+
+test('typed PDF overlays follow page positions and exclude printed section transitions', async () => {
+  const contents = [
+    [20, 20, 'Seite 1 von 1'],
+    [50, 700, 'Aufgabe 1'],
+    [430, 700, '/ 5 Punkte'],
+    [50, 680, 'First prompt'],
+    [50, 600, 'Next section'],
+    [50, 580, 'Read this.'],
+    [50, 550, 'Aufgabe 2 / 4 Punkte'],
+    [50, 530, 'Second prompt'],
+    [50, 820, '12/27/26, 8:19 PM Weather'],
+    [50, 510, 'Second answer'],
+    [50, 660, 'First answer'],
+    [50, 640, 'continued'],
+    [50, 775, 'Private name'],
+  ]
+    .map(([x, y, value]) => 'BT /F1 10 Tf ' + x + ' ' + y + ' Td (' + value + ') Tj ET')
+    .join('\n');
+  const { text } = await extractText(pdfStream(contents), '.pdf', true);
+  const questions = ['First prompt', 'Second prompt'].map((prompt, i) => ({
+    prompt,
+    number: i + 1,
+    questionId: String(i),
+  }));
+  const draft = { title: 'Weather', sections: [{ title: 'Next section', instructions: 'Read this.' }] };
+  assert.deepEqual(
+    mapAnswers(text, questions, draft).map((a) => a.text),
+    ['First answer\ncontinued', 'Second answer'],
+  );
+  assert.match(text, /Private name/);
+});
+import assert from 'node:assert/strict';
+import { score, mapAnswers, validateReview, rubric } from '../dist/api/apps/api/src/grading/policy.js';
+import { scaleSchema } from '../dist/api/libs/contracts/src/index.js';
+
+test('map scales paper preserves 8/10 suggestion when teacher verifies 9/10', () => {
+  const scale = [
+    { label: 'A', minPercent: 90 },
+    { label: 'B', minPercent: 80 },
+    { label: 'C', minPercent: 60 },
+    { label: 'D', minPercent: 0 },
+  ];
+  assert.ok(scaleSchema.safeParse(scale).success);
+  assert.ok(!scaleSchema.safeParse(scale.slice(0, 3)).success);
+  const question = { id: 'scale', prompt: 'Interpret', answer: '500 metres', points: 4, rubric: 'Scale' };
+  const result = rubric({
+    kind: 'Ready',
+    settings: { brief: { totalPoints: 10 } },
+    draft: {
+      instructions: '',
+      sections: [
+        {
+          instructions: '',
+          questions: [
+            question,
+            {
+              ...question,
+              id: 'distance',
+              points: 6,
+              rubricRows: [
+                { text: 'Multiply', points: 2 },
+                { text: 'Alternative', points: 0, tag: 'alternative' },
+                { text: 'Convert', points: 3 },
+                { text: 'Units', points: 1 },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  });
+  assert.deepEqual(result.issues, []);
+  const rows = result.questions.flatMap((q) => q.criteria);
+  assert.equal(rows[2].id, 'distance/row/2');
+  const suggestions = rows.map((r, i) => ({ criterionId: r.id, points: [4, 2, 2, 0][i] }));
+  const decisions = suggestions.map((s) => ({ ...s, action: 'accept', comment: '' }));
+  decisions[2].points = 3;
+  assert.throws(() => validateReview(rows, { suggestions, decisions }, scale));
+  decisions[2].action = 'manual';
+
+  assert.deepEqual(validateReview(rows, { suggestions, decisions }, scale), {
+    earned: 9,
+    possible: 10,
+    percent: 90,
+    label: 'A',
+  });
+  assert.deepEqual(score(rows, suggestions, scale), { earned: 8, possible: 10, percent: 80, label: 'B' });
+  assert.throws(() => score(rows, [...suggestions, suggestions[0]], scale));
+});
+test('a teacher can replace 1 with 7 without a comment', () => {
+  const rows = [{ id: 'a', maxPoints: 7 }];
+  const suggestions = [{ criterionId: 'a', points: 1 }];
+  const decisions = [{ criterionId: 'a', points: 7, action: 'manual', comment: '' }];
+  assert.equal(validateReview(rows, { suggestions, decisions }, null).earned, 7);
+  decisions[0].points = 8;
+  assert.throws(() => validateReview(rows, { suggestions, decisions }, null));
+});
+
+test('exact boundaries and incomplete scoring', () => {
+  const scale = [
+    { label: 'A', minPercent: 90 },
+    { label: 'B', minPercent: 0 },
+  ];
+  const rows = [{ id: 'a', maxPoints: 2000 }];
+  assert.equal(score(rows, [], scale), null);
+  assert.deepEqual(score(rows, [{ criterionId: 'a', points: 1799 }], scale), {
+    earned: 1799,
+    possible: 2000,
+    percent: 90,
+    label: 'B',
+  });
+  assert.throws(() => score(rows, [{ criterionId: 'a', points: 2001 }], scale));
+});
+test('ambiguous answers stay unresolved', () => {
+  const q = [{ number: 1, questionId: 'a', prompt: 'Why?' }];
+  assert.deepEqual(mapAnswers('Aufgabe 1\nWhy?\n42', q), [{ questionId: 'a', text: '42', kind: 'text' }]);
+  assert.deepEqual(mapAnswers('Q1\nA\nQ1\nB', q), []);
+});

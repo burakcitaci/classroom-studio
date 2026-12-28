@@ -1,0 +1,264 @@
+<hlm-sheet
+  [title]="t.title + ' · ' + (revision().versionLabel ?? revision().number)"
+  [description]="revision().draft.title"
+  [busy]="s.busy() || s.dirty()"
+  (closed)="closed.emit()">
+  @if (s.error()) {
+    <p role="alert">{{ s.error() }}</p>
+    @if (s.conflict; as server) {
+      <details>
+        <summary>{{ t.saved }} · {{ server.paperCode }} · {{ t[server.state] }}</summary>
+        @for (answer of server.answers; track answer.questionId) {
+          <p>{{ answer.kind === 'text' ? answer.text : t.blank }}</p>
+        }
+        @for (q of s.setup?.questions; track q.questionId) {
+          @for (c of q.criteria; track c.id) {
+            @for (d of server.decisions; track d.criterionId) {
+              @if (c.id === d.criterionId) {
+                <p>{{ c.text }} · {{ d.points }} · {{ d.comment }}</p>
+              }
+            }
+          }
+        }
+        <p>{{ server.feedback }}</p>
+      </details>
+    }
+  }
+  @if (s.busy()) {
+    <p role="status">{{ t.loading }}</p>
+  }
+  <fieldset class="stack" [disabled]="s.busy()">
+    @if (s.dirty()) {
+      <div class="button-row"
+        >{{ t.dirty }} <button hlmBtn variant="outline" (click)="discard()">{{ t.discard }}</button></div
+      >
+    } @else if (s.error()) {
+      <button hlmBtn (click)="discard()">{{ t.refresh }}</button>
+    }
+    @if (s.setup; as setup) {
+      <p class="muted">{{ (s.paper?.run?.mode ?? setup.mode) === 'demo' ? t.demo : t.local }}</p>
+      @if (!s.original) {
+        <p>{{ t.privacy }}</p>
+        @if (setup.issues.length) {
+          <p role="alert">{{ t.ineligible }} · {{ setup.issues.join(', ') }}</p>
+        } @else {
+          <details>
+            <summary>{{ t.key }} · {{ maximum }}</summary>
+            @for (question of setup.questions; track question.questionId) {
+              <h3>{{ question.number }}. {{ question.prompt }}</h3>
+              <p>{{ question.answerKey }}</p>
+              @for (row of question.criteria; track row.id) {
+                <p>{{ row.text }} · {{ row.maxPoints }}</p>
+              }
+            }
+          </details>
+          @if (setup.locked) {
+            <p>{{ t.locked }} · {{ s.scaleText || '%' }}</p>
+          } @else {
+            <label
+              >{{ t.scale
+              }}<textarea
+                hlmTextarea
+                placeholder="90 A&#10;80 B&#10;0 C"
+                [(ngModel)]="s.scaleText"
+                (ngModelChange)="s.dirty.set(true)"></textarea></label
+            ><small>{{ t.scaleHint }}</small>
+          }
+          <label
+            >{{ t.upload
+            }}<input
+              type="file"
+              accept=".txt,.docx,.pdf"
+              (change)="s.preview($any($event.target).files[0]); $any($event.target).value = ''"
+          /></label>
+        }
+        <h3>{{ t.back }}</h3>
+        @for (p of s.papers; track p.id) {
+          <button
+            hlmBtn
+            variant="outline"
+            class="h-auto whitespace-normal"
+            [disabled]="s.dirty()"
+            (click)="s.index = 0; s.open(p.id)"
+            >{{ p.paperCode }} · {{ t[p.state] }}
+            @if (p.finalScore) {
+              · {{ format(p.finalScore) }}
+            }
+          </button>
+        } @empty {
+          <p>{{ t.empty }}</p>
+        }
+      } @else {
+        @if (s.paper; as p) {
+          <div class="button-row"
+            ><button hlmBtn variant="outline" [disabled]="s.dirty()" (click)="s.refresh()">{{ t.back }}</button
+            ><strong>{{ p.paperCode }}</strong></div
+          >
+          <p role="status"
+            >{{ t[p.state] }}
+            @if (s.active) {
+              · {{ p.progress }}
+            }
+            @if (!s.dirty() && !s.active) {
+              · {{ t.saved }}
+            }
+          </p>
+        }
+        <details
+          ><summary>{{ t.original }}</summary
+          ><p>{{ s.original }}</p></details
+        >
+        @if (!s.paper || s.paper.state === 'mapping') {
+          @if (!s.paper) {
+            <label>{{ t.code }}<input hlmInput maxlength="32" [(ngModel)]="s.code" /></label>
+          }
+          <p>{{ t.warn }}</p>
+          @for (q of setup.questions; track q.questionId) {
+            <article class="stack">
+              <strong>{{ q.number }}. {{ q.prompt }}</strong>
+              <blockquote>{{ s.answers[q.questionId] || t.missing }}</blockquote>
+            </article>
+          }
+          @if (!s.paper) {
+            <div class="button-row">
+              <button hlmBtn [disabled]="!s.code.trim()" (click)="s.grade('suggest')">{{ t.suggest }}</button>
+              <button hlmBtn variant="outline" [disabled]="!s.code.trim()" (click)="s.grade('manual')">{{
+                t.manual
+              }}</button>
+            </div>
+          }
+        }
+        @if (s.paper; as p) {
+          @if (p.state === 'mapping' || p.state === 'failed') {
+            <div class="button-row">
+              <button hlmBtn [disabled]="s.dirty()" (click)="s.action('suggest')">{{
+                p.state === 'failed' ? t.retry : t.suggest
+              }}</button>
+              <button hlmBtn variant="outline" [disabled]="s.dirty()" (click)="s.action('manual')">{{
+                t.manual
+              }}</button>
+            </div>
+          }
+          @if (p.state === 'review' || p.state === 'finalized') {
+            <div class="totals">
+              @if (p.run) {
+                <p>{{ p.run.model }} · {{ p.run.promptVersion }}</p
+                ><p>{{ t.ai }} · {{ format(p.suggestedScore) }}</p>
+              }
+              <strong
+                >{{ p.finalScore ? t.finalized : t.teacher }} ·
+                {{ s.dirty() ? t.dirty : format(p.teacherScore) }}</strong
+              >
+              @if (p.finalized) {
+                <p>{{ p.finalized }}</p>
+              } @else {
+                <p aria-live="polite">{{ t.remaining }} · {{ s.remaining }}</p>
+              }
+            </div>
+            <div class="button-row">
+              <button hlmBtn size="sm" variant="outline" [disabled]="s.index === 0" (click)="s.index = s.index - 1">{{
+                t.prev
+              }}</button>
+              {{ s.index + 1 }} / {{ setup.questions.length }}
+              <button
+                hlmBtn
+                size="sm"
+                variant="outline"
+                [disabled]="s.index + 1 === setup.questions.length"
+                (click)="s.index = s.index + 1"
+                >{{ t.next }}</button
+              >
+              @if (s.remaining) {
+                <button hlmBtn size="sm" variant="ghost" (click)="s.nextOpen()">{{ t.unresolved }}</button>
+              }
+            </div>
+            @if (setup.questions[s.index]; as q) {
+              <h3>{{ q.number }}. {{ q.prompt }}</h3>
+              <strong>{{ t.answer }}</strong
+              ><blockquote>
+                @for (part of evidence(q.questionId); track $index) {
+                  @if (part.matched) {
+                    <mark>{{ part.text }}</mark>
+                  } @else {
+                    <span>{{ part.text }}</span>
+                  }
+                }
+              </blockquote>
+              <p>{{ t.key }} · {{ q.answerKey }}</p>
+              @for (hint of q.guidance; track $index) {
+                <small>{{ hint }}</small>
+              }
+              @for (c of q.criteria; track c.id) {
+                <article class="stack"
+                  ><strong>{{ c.text }} · {{ c.maxPoints }}</strong>
+                  @if (s.suggestion(c.id); as a) {
+                    <p>{{ t.ai }} · {{ a.points ?? t.pending }} {{ a.source === 'blank' ? t.blank : a.reason }}</p>
+                    @if (a.quote) {
+                      <blockquote>“{{ a.quote }}”</blockquote>
+                    }
+                    @if (!p.finalScore && a.points !== null) {
+                      <button hlmBtn variant="outline" (click)="s.decide(c.id, a.points, true)"
+                        >{{ t.accept }} · {{ a.points }} / {{ c.maxPoints }}</button
+                      >
+                    }
+                  } @else if (p.run) {
+                    <p>{{ t.pending }}</p>
+                  }
+                  <label
+                    >{{ t.marks }} / {{ c.maxPoints
+                    }}<input
+                      hlmInput
+                      type="number"
+                      #award
+                      min="0"
+                      [max]="c.maxPoints"
+                      step="1"
+                      [disabled]="!!p.finalScore"
+                      [ngModel]="s.decisions[c.id]?.points"
+                      (ngModelChange)="s.decide(c.id, $event)"
+                  /></label>
+                  @if (!award.validity.valid) {
+                    <small role="alert">{{ t.marks }} · 0–{{ c.maxPoints }}</small>
+                  }
+                  @if (s.decisions[c.id]; as d) {
+                    <label
+                      >{{ t.comment
+                      }}<input
+                        hlmInput
+                        maxlength="500"
+                        [disabled]="!!p.finalScore"
+                        [(ngModel)]="d.comment"
+                        (ngModelChange)="s.dirty.set(true)"
+                    /></label>
+                  }
+                </article>
+              }
+            }
+            <label
+              >{{ t.feedback
+              }}<textarea
+                hlmTextarea
+                maxlength="2000"
+                [disabled]="!!p.finalScore"
+                [(ngModel)]="s.feedback"
+                (ngModelChange)="s.dirty.set(true)"></textarea>
+            </label>
+            @if (!p.finalScore) {
+              <div class="button-row"
+                ><button hlmBtn [disabled]="!s.dirty()" (click)="s.saveReview()">{{ t.saveReview }}</button>
+                <button hlmBtn [disabled]="s.remaining > 0" (click)="finalize()">{{
+                  t.final
+                }}</button></div
+              >
+            }
+          }
+          @if (!s.active && !s.dirty()) {
+            <div class="button-row">
+              <button hlmBtn variant="ghost" (click)="remove()">{{ t.remove }}</button></div
+            >
+          }
+        }
+      }
+    }
+  </fieldset></hlm-sheet
+>

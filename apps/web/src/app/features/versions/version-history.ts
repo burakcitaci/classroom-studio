@@ -1,3 +1,5 @@
+import { GradingSheet } from '../grading/grading-sheet';
+import { gradingCopy } from '../grading/grading-copy';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput } from '../../shared/helm/hlm-field';
@@ -17,11 +19,28 @@ import { formatTimestamp } from '../../shared/format-timestamp';
 
 @Component({
   selector: 'studio-version-history',
-  imports: [HlmCard, HlmButton, HlmField, HlmInput, HlmBadge, DocumentFiling, Icon, EmptyState, FormsModule, TeacherDialog],
+  imports: [
+    GradingSheet,
+    HlmCard,
+    HlmButton,
+    HlmField,
+    HlmInput,
+    HlmBadge,
+    DocumentFiling,
+    Icon,
+    EmptyState,
+    FormsModule,
+    TeacherDialog,
+  ],
   templateUrl: './version-history.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VersionHistory {
+  protected grading?: Revision;
+  protected readonly grades = gradingCopy;
+  protected get hasReady() {
+    return this.vm.revisions.some((r) => r.kind === 'Ready');
+  }
   protected duplicateVersion?: Revision;
   protected readonly ui = ui;
   protected readonly normalizeHeading = normalizeSectionHeading;

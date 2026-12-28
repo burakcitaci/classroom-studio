@@ -49,6 +49,10 @@ export function readZip(buffer) {
 
 export function pdf(message) {
   const content = message ? 'BT /F1 16 Tf 72 700 Td (' + message + ') Tj ET' : 'q 0.8 g 20 20 40 40 re f Q';
+  return pdfStream(content);
+}
+
+export function pdfStream(content) {
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',

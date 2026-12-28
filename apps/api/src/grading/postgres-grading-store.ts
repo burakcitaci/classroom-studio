@@ -1,0 +1,117 @@
+import { randomUUID } from 'node:crypto';
+import type { NewPaper, PaperReview, PaperSummary } from '../../../../libs/contracts/src';
+import { ApplicationError } from '../application-error';
+import { encode, decode, type StudioStore } from '../persistence/studio-store';
+import type { GradingStore, Scope, RecordData } from './grading-store';
+const summary = `s.id,paper_code AS "paperCode",state,edit,final_score::jsonb AS "finalScore",finalized,updated,json_array_length(review->'suggestions') AS progress`;
+const scoped = ' FROM grading_submissions s JOIN revisions r ON r.id=s.revision_id WHERE r.doc_id=$1 AND r.id=$2';
+export class PostgresGradingStore implements GradingStore {
+  constructor(private db: StudioStore) {}
+  transaction<T>(work: () => Promise<T>) {
+    return this.db.transaction(work);
+  }
+  async revision({ doc, version }: Scope, lock = false) {
+    if (lock) await this.db.one('SELECT id FROM revisions WHERE doc_id=$1 AND id=$2 FOR UPDATE', doc, version);
+    return this.db.documents.snapshot(doc, version);
+  }
+  async profile({ doc, version }: Scope) {
+    const row = await this.db.one<{ scale: string | null }>(
+      'SELECT scale FROM grading_profiles JOIN revisions ON revision_id=id WHERE doc_id=$1 AND id=$2',
+      doc,
+      version,
+    );
+    if (!row) return undefined;
+    return row.scale === null ? null : decode<NewPaper['scale']>(row.scale);
+  }
+  async create(scope: Scope, key: string, digest: string, input: NewPaper, review: PaperReview) {
+    const existing = await this.db.one<{ id: string; digest: string }>(
+      'SELECT s.id,create_digest AS digest' + scoped + ' AND create_key=$3',
+      scope.doc,
+      scope.version,
+      key,
+    );
+    if (existing) {
+      if (existing.digest !== digest) throw new ApplicationError('conflict', 'Upload changed.');
+      return existing.id;
+    }
+    const scale = await this.profile(scope);
+    if (scale === undefined)
+      await this.db.run(
+        'INSERT INTO grading_profiles(revision_id,scale) VALUES($1,$2)',
+        scope.version,
+        input.scale === null ? null : encode(input.scale),
+      );
+    else if (encode(scale) !== encode(input.scale))
+      throw new ApplicationError('conflict', 'Refresh the grading scale.');
+    const id = randomUUID();
+    const result = await this.db.run(
+      `INSERT INTO grading_submissions(id,revision_id,paper_code,create_key,create_digest,state,extracted_text,answers,review) VALUES($1,$2,$3,$4,$5,'mapping',$6,$7,$8) ON CONFLICT DO NOTHING`,
+      id,
+      scope.version,
+      input.paperCode,
+      key,
+      digest,
+      input.extractedText,
+      encode(input.answers),
+      encode(review),
+    );
+    if (!result.changes) throw new ApplicationError('conflict', 'Choose another paper code.');
+    return id;
+  }
+  list({ doc, version }: Scope) {
+    return this.db.all<PaperSummary>('SELECT ' + summary + scoped + ' ORDER BY updated DESC,s.id', doc, version);
+  }
+  async read({ doc, version }: Scope, id: string, lock = false) {
+    const row = await this.db.one<RecordData>(
+      'SELECT ' +
+        summary +
+        `,extracted_text AS "extractedText",answers::jsonb,review::jsonb,run_key AS "runKey",run_base_edit AS base,claim_id AS claim,create_digest AS digest` +
+        scoped +
+        ' AND s.id=$3' +
+        (lock ? ' FOR UPDATE OF s' : ''),
+      doc,
+      version,
+      id,
+    );
+    if (!row) throw new ApplicationError('missing', 'Paper not found.');
+    return row;
+  }
+  async save(r: RecordData) {
+    const result = await this.db.run(
+      `UPDATE grading_submissions SET state=$1,review=$2,run_key=$3,run_base_edit=$4,final_score=$5,finalized=$6,edit=edit+1,updated=now(),claim_id=CASE WHEN $1='grading' THEN claim_id END WHERE id=$7 AND edit=$8 AND claim_id IS NOT DISTINCT FROM $9::uuid AND ($9::uuid IS NULL OR (state='grading' AND run_key=$3))`,
+      r.state,
+      encode(r.review),
+      r.runKey,
+      r.base,
+      r.finalScore ? encode(r.finalScore) : null,
+      r.finalized,
+      r.id,
+      r.edit,
+      r.claim,
+    );
+    return !!result.changes;
+  }
+  async remove({ doc, version }: Scope, id: string) {
+    await this.db.run(
+      'DELETE FROM grading_submissions USING revisions r WHERE r.doc_id=$1 AND r.id=$2 AND revision_id=r.id AND grading_submissions.id=$3',
+      doc,
+      version,
+      id,
+    );
+    await this.db.run(
+      'DELETE FROM grading_profiles WHERE revision_id=$1 AND NOT EXISTS(SELECT 1 FROM grading_submissions WHERE revision_id=$1)',
+      version,
+    );
+  }
+  claim() {
+    return this.db.one<Scope & { id: string; claim: string }>(
+      `UPDATE grading_submissions s SET state='grading',claim_id=$1,started=now(),edit=edit+1,updated=now() FROM revisions r WHERE r.id=s.revision_id AND s.id=(SELECT id FROM grading_submissions WHERE state='queued' ORDER BY updated,id LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING s.id,s.claim_id AS claim,r.doc_id AS doc,r.id AS version`,
+      randomUUID(),
+    );
+  }
+  async recover() {
+    await this.db.run(
+      "UPDATE grading_submissions SET state='failed',claim_id=NULL,edit=edit+1,updated=now() WHERE state='grading'",
+    );
+  }
+}

@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apiClient, until } from '../tests/fixtures.mjs';
+import { randomUUID } from 'node:crypto';
 import { postgresFixture } from '../tests/postgres-fixture.mjs';
 
 const database = await postgresFixture();
@@ -56,6 +57,41 @@ try {
     6,
   );
   assert.ok(questions.some((question) => question.citations.length));
+  const post = (body) => ({ method: 'POST', key: randomUUID(), body });
+  const path = '/documents/' + doc.id;
+  const ready = await client.json(path + '/versions', post({ edit: doc.edit, kind: 'Ready', acceptWarnings: true }));
+  const root = path + '/versions/' + ready.id + '/grading/submissions';
+  const answers = questions.map((q) => ({ questionId: q.id, kind: 'text', text: q.answer }));
+  const upload = new FormData();
+  const text = answers.map((a, i) => 'Q' + (i + 1) + '\n' + a.text).join('\n');
+  upload.append('file', new Blob([text]), 'answers.txt');
+  upload.append('paperCode', 'SMOKE');
+  upload.append('scale', 'null');
+  const paper = await client.json(root, post(upload));
+  const url = root + '/' + paper.id;
+  await client.json(url + '/suggest', post({ edit: paper.edit }));
+  const result = await until(
+    async () => {
+      const r = await client.json(url);
+      return ['review', 'failed'].includes(r.state) && r;
+    },
+    { timeout: 510000, interval: 500 },
+  );
+  assert.equal(result.state, 'review');
+  assert.equal(result.finalScore, null);
+  assert.equal(result.decisions.length, 0);
+  assert.ok(result.suggestions.length > 0);
+  for (const s of result.suggestions) {
+    assert.equal(s.source, 'ollama');
+    if (s.points > 0) assert.ok(answers.find((a) => s.criterionId.startsWith(a.questionId)).text.includes(s.quote));
+  }
+  console.log(
+    'Grading review ready with ' +
+      result.suggestions.length +
+      ' criterion suggestions and ' +
+      result.issues.length +
+      ' manual tasks.',
+  );
   console.log(
     'Live smoke passed with ' +
       status.model +

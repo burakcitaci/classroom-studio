@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto';
 import { DocumentChanges } from '../dist/api/apps/api/src/documents/document-changes.js';
 import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
 import { PostgresGenerationJobs } from '../dist/api/apps/api/src/generation/postgres-generation-jobs.js';
+import { PostgresGradingStore } from '../dist/api/apps/api/src/grading/postgres-grading-store.js';
 import { SourcesService } from '../dist/api/apps/api/src/sources/sources.service.js';
 import { LocalSourceFiles } from '../dist/api/apps/api/src/sources/local-source-files.js';
 import { PostgresSourceStorage } from '../dist/api/apps/api/src/sources/postgres-source-storage.js';
@@ -145,6 +146,7 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       { name: '005-class-materials.sql' },
       { name: '006-class-topics.sql' },
       { name: '007-revision-version-label.sql' },
+      { name: '008-exam-grading.sql' },
     ]);
     const saved = await Promise.allSettled(
       [1, 2].map((number) =>
@@ -218,6 +220,31 @@ test('portable backup preserves database records and original files in a new wor
   try {
     store = await StudioStore.connect(data, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
     const document = await store.documents.create(initialSettings('Worksheet'));
+    const revision = await store.documents.addSnapshot(
+      document.id,
+      'Ready',
+      { title: 'Backup exam', instructions: '', teacherNotes: '', evidence: [], warnings: [], sections: [] },
+      document.settings,
+    );
+    const scope = { doc: document.id, version: revision.id };
+    const grading = new PostgresGradingStore(store);
+    const id = await grading.create(
+      scope,
+      randomUUID(),
+      'digest',
+      { paperCode: 'P-12', scale: null, answers: [], extractedText: 'Test answer' },
+      { suggestions: [], issues: [], feedback: '', decisions: [], run: null },
+    );
+    const queued = await grading.read(scope, id);
+    queued.state = 'queued';
+    queued.runKey = randomUUID();
+    assert.ok(await grading.save(queued));
+    const claims = await Promise.all([grading.claim(), grading.claim()]);
+    assert.equal(claims.filter(Boolean).length, 1);
+    const stale = await grading.read(scope, id);
+    await grading.recover();
+    stale.state = 'review';
+    assert.equal(await grading.save(stale), false);
     const sourceId = randomUUID();
     await store.run(
       "INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Map.txt', 'file', '.txt', 'ready')",
@@ -284,6 +311,11 @@ test('portable backup preserves database records and original files in a new wor
     await restore();
     await assert.rejects(restore(), /does not already exist/);
     store = await StudioStore.connect(restoredData, database.env.DATABASE_URL, restoredSchema);
+    const restoredGrading = new PostgresGradingStore(store);
+    assert.equal(await restoredGrading.profile(scope), null);
+    const restoredPaper = await restoredGrading.read(scope, id);
+    assert.equal(restoredPaper.extractedText, 'Test answer');
+    assert.equal(restoredPaper.state, 'failed');
     assert.equal((await store.documents.document(document.id)).sources[0].id, sourceId);
     assert.equal(await readFile(store.file(sourceId), 'utf8'), 'A map legend explains symbols.');
     assert.equal(await readFile(store.file(libraryId), 'utf8'), 'The scale shows real-world distances.');

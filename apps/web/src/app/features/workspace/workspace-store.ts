@@ -39,6 +39,7 @@ type ReviewMode = 'standard' | 'local' | 'gemini';
 
 @Injectable()
 export class WorkspaceStore implements OnDestroy {
+  gradingHasPendingWork?: () => boolean;
   private readonly documents = inject(DocumentsApi);
   private readonly generationApi = inject(GenerationApi);
   readonly documentTypes = inject(DocumentTypesStore);
@@ -778,6 +779,7 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   private canLeavePlan() {
+    if (this.gradingHasPendingWork?.()) return false;
     if (this.savingPlan) return false;
     if (this.planEditing && this.dirty) {
       this.fail($localize`:@@planSaveBeforeLeaving:Save or cancel your plan changes before leaving.`);

@@ -81,12 +81,59 @@ async function wordText(buffer: Buffer) {
   return text;
 }
 
-export async function extractText(buffer: Buffer, extension: string) {
+// PDF editors often append all typed answers after the printed layer. Rebuild
+// single-column exam lines in displayed coordinates, one page at a time.
+async function submissionPdf(buffer: Buffer) {
+  const { getDocument, Util } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({
+    data: new Uint8Array(buffer),
+    disableFontFace: true,
+    isEvalSupported: false,
+    verbosity: 0,
+  });
+  try {
+    const doc = await task.promise;
+    if (doc.numPages > 40) throw new Error('PDFs are limited to 40 pages.');
+    const pages: string[] = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const page = await doc.getPage(n);
+      const viewport = page.getViewport({ scale: 1 });
+      const { items } = await page.getTextContent();
+      const pieces = items.flatMap((item) => {
+        if (!('str' in item) || !item.str.trim()) return [];
+        const [, , , , x, y] = Util.transform(viewport.transform, item.transform);
+        return [{ x, y, width: item.width, text: item.str }];
+      }).sort((a,b) => a.y - b.y);
+      const lines: string[] = [];
+      for (let start = 0; start < pieces.length;) {
+        let end = start + 1;
+        while (end < pieces.length && pieces[end].y - pieces[start].y <= 2) end++;
+        const row = pieces.slice(start, end).sort((a,b) => a.x - b.x);
+        lines.push(row.map((part, i) => {
+          const previous = row[i-1];
+          return (previous && part.x > previous.x + previous.width + 1 ? ' ' : '') + part.text;
+        }).join(''));
+        start = end;
+      }
+      pages.push(lines.join('\n'));
+      page.cleanup();
+    }
+    return pages.join('\n\n');
+  } finally {
+    await task.destroy();
+  }
+}
+
+export async function extractText(buffer: Buffer, extension: string, submission = false) {
   let raw: string;
   switch (extension) {
     case '.pdf': {
       if (!buffer.subarray(0, 5).equals(Buffer.from('%PDF-')))
         throw new Error('The file is not a readable PDF. Export it again as PDF.');
+      if (submission) {
+        raw = await submissionPdf(buffer);
+        break;
+      }
       const { PDFParse } = await import('pdf-parse');
       const parser = new PDFParse({
         data: new Uint8Array(buffer),
@@ -128,12 +175,12 @@ export async function extractText(buffer: Buffer, extension: string) {
   }
   const text = normalize(raw);
   if (text.length > MAX_TEXT) throw new Error('The extracted text is too long. Split the material into shorter files.');
-  if (!/[\p{L}\p{N}]{2}/u.test(text)) {
+  if (!(submission ? /[\p{L}\p{N}]/u : /[\p{L}\p{N}]{2}/u).test(text)) {
     throw new Error(
       extension === '.pdf'
         ? 'No selectable text found. Run OCR on the scanned PDF or paste the text as notes.'
         : 'No readable text found. Add text or upload a text-only copy.',
     );
   }
-  return { text, chunks: splitText(text) };
+  return { text, chunks: submission ? [] : splitText(text) };
 }

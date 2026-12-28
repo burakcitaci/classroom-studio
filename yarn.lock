@@ -5274,6 +5274,7 @@ __metadata:
     luxon: "npm:3.7.2"
     nx: "npm:24.0.5"
     pdf-parse: "npm:2.4.5"
+    pdfjs-dist: "npm:5.4.296"
     pg: "npm:^8.23.1"
     postcss: "npm:^8.5.0"
     reflect-metadata: "npm:0.2.2"

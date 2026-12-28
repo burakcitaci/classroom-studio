@@ -14,6 +14,8 @@ const tables = [
   'class_materials',
   'chunks',
   'revisions',
+  'grading_profiles',
+  'grading_submissions',
   'jobs',
   'class_topics',
   'class_material_topics',
@@ -69,6 +71,9 @@ async function inspect(directory) {
     !tables.every(
       (table) =>
         Array.isArray(backup.records?.[table]) ||
+        (table.startsWith('grading_') &&
+          !backup.migrations.includes('008-exam-grading.sql') &&
+          backup.records?.[table] === undefined) ||
         (optionalTables.has(table) &&
           !backup.migrations.includes('006-class-topics.sql') &&
           backup.records?.[table] === undefined),

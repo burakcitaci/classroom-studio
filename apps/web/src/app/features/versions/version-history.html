@@ -1,4 +1,10 @@
+@if (grading; as selected) {
+  <studio-grading-sheet [revision]="selected" [documentId]="vm.doc!.id" (closed)="grading = undefined" />
+}
 <div class="stack">
+  @if (!hasReady) {
+    <p class="muted">{{ grades.ready }}</p>
+  }
   <section hlmCard
     ><div class="section-head"
       ><div
@@ -26,8 +32,11 @@
         <button hlmBtn variant="outline" size="sm" (click)="vm.viewVersion(version)"
           ><ng-container i18n="@@ui_933d4419bb90">Preview version</ng-container> {{ (version.versionLabel ?? version.number) }}</button
         >
-        <div class="history-actions button-row"
-          ><button
+        <div class="history-actions button-row">
+          @if (version.kind === 'Ready') {
+            <button type="button" hlmBtn size="sm" variant="outline" (click)="grading = version">{{ grades.open }}</button>
+          }
+          <button
             hlmBtn
             variant="ghost"
             size="sm"

@@ -16,6 +16,7 @@ import {
   isLegacyGradingPrompt,
   assessmentLimits,
   renumberTaskWarning,
+  scoringGuidance,
   warningTaskNumber,
   totalPoints,
   type Assessment,
@@ -85,6 +86,20 @@ export class AssessmentEditor {
     return this.workspace.view;
   }
   protected readonly points = totalPoints;
+  protected readonly scoringGuidance = scoringGuidance;
+  private originalScale?: { id: string; rubric: string };
+
+  protected startPointsEdit(question: Question) {
+    this.originalScale = { id: question.id, rubric: question.rubric };
+  }
+
+  protected changePoints(question: Question, points: number | null) {
+    // Scale from the original values even when a multi-digit edit goes through 1 or 0.
+    const rubric = this.originalScale?.id === question.id ? this.originalScale.rubric : question.rubric;
+    question.points = points ?? 0;
+    question.rubric = scoringGuidance({ ...question, rubric });
+    this.vm.change();
+  }
   protected readonly evidenceFor = evidenceFor;
   protected readonly copy = designCopy;
   protected readonly showRail = signal(false);

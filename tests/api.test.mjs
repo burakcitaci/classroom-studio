@@ -53,6 +53,115 @@ before(async () => {
   folder = await mkdtemp(join(tmpdir(), 'classroom-api-'));
   await start();
 });
+test('grading keeps private answers separate and requires an explicit verified score', async () => {
+  const doc = await client.create();
+  const questionId = randomUUID();
+  const draft = {
+    title: 'Arithmetic',
+    instructions: '',
+    warnings: [],
+    teacherNotes: '',
+    evidence: [],
+    sections: [
+      {
+        id: randomUUID(),
+        title: 'Math',
+        instructions: '',
+        questions: [
+          {
+            id: questionId,
+            prompt: '6 x 7?',
+            points: 10,
+            lines: 1,
+            answer: '42',
+            rubric: 'Correct result',
+            citations: [],
+          },
+        ],
+      },
+    ],
+  };
+  const { edit } = await client.update(doc, { draft });
+  const path = '/documents/' + doc.id;
+  const post = (body, key) => ({ method: 'POST', body, key });
+  const version = await client.json(path + '/versions', post({ edit, kind: 'Ready' }));
+  const root = path + '/versions/' + version.id + '/grading';
+  for (const [name, bytes] of [
+    ['a.txt', 'Q1\n42'],
+    ['a.docx', await word('42')],
+    ['a.pdf', pdf('42')],
+  ]) {
+    const form = new FormData();
+    form.append('file', new Blob([bytes]), name);
+    const preview = await client.json(root + '/preview', post(form));
+    assert.match(preview.extractedText, /42/);
+  }
+  const upload = (code, text) => {
+    const form = new FormData();
+    form.append('file', new Blob([text]), 'paper.txt');
+    form.append('paperCode', code);
+    form.append('scale', JSON.stringify([{minPercent:90,label:'A'},{minPercent:0,label:'B'}]));
+    return post(form, randomUUID());
+  };
+  const create = upload('P-017', 'Q1\n42');
+  const paper = await client.json(root + '/submissions', create);
+  assert.equal((await client.json(root + '/submissions', create)).id, paper.id);
+  const url = root + '/submissions/' + paper.id;
+  const suggest = post({ edit: 0 }, randomUUID());
+  await client.json(url + '/suggest', suggest);
+  await client.json(url + '/suggest', suggest);
+  const result = await until(async () => {
+    const r = await client.json(url);
+    return r.state === 'review' && r;
+  });
+  assert.equal(result.suggestedScore.earned, 10);
+  assert.equal((await client.send(url + '/finalize', post({ edit: result.edit, confirm: true }))).status, 400);
+  const save = {
+    method: 'PATCH',
+    body: {
+      edit: result.edit,
+      feedback: 'Private sentinel',
+      decisions: [
+        { criterionId: result.suggestions[0].criterionId, action: 'manual', points: 8, comment: '' },
+      ],
+    },
+  };
+  const saved = await client.json(url + '/review', save);
+  assert.equal((await client.send(url + '/review', save)).status, 409);
+  const final = await client.json(url + '/finalize', post({ edit: saved.edit, confirm: true }));
+  assert.equal(final.finalScore.label, 'B');
+  assert.equal(final.suggestedScore.label, 'A');
+  assert.equal((await client.json(url)).state, 'finalized');
+  assert.equal((await client.send(url + '/manual', post({ edit: final.edit }))).status, 409);
+  const other = await client.create();
+  assert.equal((await client.send(url.replace(doc.id, other.id))).status, 404);
+  const second = await client.json(root+'/submissions',upload('P-018','No heading'));
+  const secondUrl = root+'/submissions/'+second.id;
+  assert.equal((await client.send(secondUrl+'/answers',{method:'PATCH',body:{edit:0,answers:[{questionId,kind:'blank'}]}})).status,404);
+  assert.equal((await client.send(secondUrl+'/remap',post({edit:0,confirmReset:true}))).status,404);
+  const tampered = upload('P-019','Q1\n42');
+  tampered.body.append('answers','[]');
+  assert.equal((await client.send(root+'/submissions',tampered)).status,400);
+  const manual = await client.json(secondUrl+'/manual',post({edit:0}));
+  assert.deepEqual(manual.decisions, []);
+  assert.equal(manual.suggestedScore, null);
+  const reviewed = await client.json(secondUrl + '/review', {
+    method: 'PATCH',
+    body: {
+      edit: manual.edit,
+      decisions: [{ criterionId: questionId + '/summary', points: 0, action: 'manual', comment: '' }],
+      feedback: '',
+    },
+  });
+  const verified = await client.json(secondUrl + '/finalize', post({ edit: reviewed.edit, confirm: true }));
+  assert.equal(verified.finalScore.earned, 0);
+  assert.equal((await client.send(secondUrl + '?edit=' + verified.edit, { method: 'DELETE' })).status, 204);
+  const current = await client.doc(doc.id);
+  assert.equal(current.sources.length, 0);
+  assert.doesNotMatch(JSON.stringify(current), /Private sentinel/);
+  assert.equal((await client.send(url + '?edit=' + final.edit, { method: 'DELETE' })).status, 204);
+  assert.deepEqual(await client.json(root + '/submissions'), []);
+});
 after(async () => {
   await stop();
   await database?.close();

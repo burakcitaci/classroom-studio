@@ -1,0 +1,111 @@
+import { z } from 'zod';
+const line = (n: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(n)
+    .refine((t) => !t.includes('\0'));
+const edit = z.number().int().nonnegative();
+export const scaleSchema = z
+  .array(z.strictObject({ minPercent: edit.max(100), label: line(24) }))
+  .min(2)
+  .max(20)
+  .refine(
+    (rows) =>
+      rows.at(-1)?.minPercent === 0 &&
+      rows.every((r, i) => !i || rows[i - 1].minPercent > r.minPercent) &&
+      new Set(rows.map((r) => r.label.toLowerCase())).size === rows.length,
+  )
+  .nullable();
+const answers = z
+  .array(
+    z.discriminatedUnion('kind', [
+      z.strictObject({ questionId: z.uuid(), kind: z.literal('text'), text: line(64000) }),
+      z.strictObject({ questionId: z.uuid(), kind: z.literal('blank') }),
+    ]),
+  )
+  .max(40)
+  .refine((rows) => rows.reduce((n, r) => n + (r.kind === 'text' ? r.text.length : 0), 0) <= 64000);
+export const createPaperSchema = z.strictObject({
+  paperCode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9_-]{1,32}$/),
+  scale: scaleSchema,
+  extractedText: line(64000),
+  answers,
+});
+export const reviewSchema = z.strictObject({
+  edit,
+  feedback: z.string().max(2000),
+  decisions: z
+    .array(
+      z.strictObject({
+        criterionId: line(64),
+        points: edit.max(500),
+        action: z.enum(['manual', 'accept']),
+        comment: z.string().trim().max(500).default(''),
+      }),
+    )
+    .max(480),
+});
+export type NewPaper = z.infer<typeof createPaperSchema>;
+export type MappedAnswer = NewPaper['answers'][number];
+export type Decision = z.infer<typeof reviewSchema>['decisions'][number];
+export interface Criterion {
+  id: string;
+  text: string;
+  maxPoints: number;
+  tag?: string;
+}
+export interface GradingQuestion {
+  questionId: string;
+  number: number;
+  prompt: string;
+  answerKey: string;
+  criteria: Criterion[];
+  guidance: string[];
+  instructions: string;
+}
+export interface GradingSetup {
+  questions: GradingQuestion[];
+  issues: number[];
+  scale: NewPaper['scale'];
+  locked: boolean;
+  mode: 'demo' | 'ollama';
+}
+export interface Suggestion {
+  criterionId: string;
+  points: number | null;
+  reason: string;
+  quote: string | null;
+  source: 'demo' | 'ollama' | 'blank';
+}
+export interface Score {
+  earned: number;
+  possible: number;
+  percent: number;
+  label: string | null;
+}
+export interface PaperSummary {
+  id: string;
+  paperCode: string;
+  state: 'mapping' | 'queued' | 'grading' | 'failed' | 'review' | 'finalized';
+  edit: number;
+  finalScore: Score | null;
+  finalized: string | null;
+  updated: string;
+  progress: number;
+}
+export interface PaperReview {
+  suggestions: Suggestion[];
+  decisions: Decision[];
+  feedback: string;
+  issues: number[];
+  run: { mode: GradingSetup['mode']; model: string; promptVersion: string; completed?: string } | null;
+}
+export type Paper = PaperSummary &
+  PaperReview &
+  Pick<NewPaper, 'answers' | 'extractedText'> & { suggestedScore: Score | null; teacherScore: Score | null };

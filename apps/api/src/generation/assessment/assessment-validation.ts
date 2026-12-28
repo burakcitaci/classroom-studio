@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { assessmentSchema, examQualityCheck, examStudentInstructions, type Assessment } from '../../../../../libs/contracts/src/index';
+import { assessmentSchema, examQualityCheck, examStudentInstructions, scoringGuidance, type Assessment } from '../../../../../libs/contracts/src/index';
 import type { GenerationContext } from '../generation-provider';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
 import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
@@ -241,7 +241,7 @@ export function validateAssessment(raw: unknown, context: GenerationContext, pre
             ...question,
             id,
             answer: includeKey ? question.answer : '',
-            rubric: includeKey ? question.rubric : '',
+            rubric: includeKey ? scoringGuidance(question) : '',
             rubricRows: includeKey ? rows?.map(({ citation, ...row }) => ({
               ...row,
               citation: includeCitations && citation !== undefined ? citationId(citation) : undefined,
