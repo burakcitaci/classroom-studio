@@ -43,6 +43,14 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(row.getByText('succeeded', { exact: true })).toBeVisible();
   await expect(page.getByText('Reported for 0 of 1 runs', { exact: true })).toHaveCount(2);
 
+  await row.getByRole('checkbox').check();
+  const label = 'Delete selected runs';
+  await page.getByRole('button', { name: label }).click();
+  const confirmation = page.getByRole('dialog', { name: label });
+  await confirmation.getByRole('button', { name: label }).click();
+  await expect(confirmation.getByRole('listitem')).toContainText('Runs linked to versions');
+  await confirmation.getByRole('button', { name: 'Cancel' }).click();
+  await row.getByRole('checkbox').uncheck();
   await row.getByRole('button', { name: new RegExp('^' + marker) }).click();
   const detailSheet = page.getByRole('dialog');
   await expect(detailSheet).toBeVisible();

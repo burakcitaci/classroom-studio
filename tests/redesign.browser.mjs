@@ -440,4 +440,52 @@ test('documents use shared sorting, page size and export for selected documents'
   expect(download.suggestedFilename()).toBe('classroom-studio-documents.json');
   const exported = JSON.parse(await readFile(await download.path(), 'utf8'));
   expect(exported.map(({ draft }) => draft.title)).toEqual([prefix + ' A', prefix + ' B']);
+
+  const label = 'Delete selected documents';
+  await page.getByRole('button', { name: label }).click();
+  const dialog = page.getByRole('dialog', { name: label });
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await dialog.getByRole('button', { name: label }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(table.getByRole('row').filter({ hasText: prefix })).toHaveCount(0);
+  for (const item of exported) expect((await page.request.get('/api/documents/' + item.id)).status()).toBe(404);
+});
+
+test('roster deletion releases an empty class while the populated class stays selected', async ({ page }) => {
+  const title = 'Deletion scope ' + crypto.randomUUID().slice(0, 8);
+  const create = async suffix => {
+    const response = await page.request.post('/api/classes', {
+      data: { title: title + suffix, subject: 'History', grade: '10' },
+    });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const full = await create(' Full');
+  await create(' Empty');
+  const path = '/api/classes/' + full.id + '/students';
+  for (const name of ['Avery', 'Kim']) expect((await page.request.post(path, { data: { name } })).ok()).toBe(true);
+  await page.goto('/?lang=en');
+  await page.getByRole('searchbox', { name: 'Search classes' }).fill(title);
+  const rows = page.getByRole('row').filter({ hasText: title });
+  await expect(rows).toHaveCount(2);
+  const select = page.getByRole('checkbox', { name: 'Select this page' });
+  const dialog = page.getByRole('dialog');
+  async function deleteSelection(label) {
+    await select.check();
+    await page.getByRole('button', { name: label }).click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(2);
+    await dialog.getByRole('button', { name: label }).click();
+  }
+  await deleteSelection('Delete selected classes');
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toContainText('archive the class');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByRole('checkbox')).toBeChecked();
+  await page.goto('/?class=' + full.id + '&lang=en');
+  await page.getByRole('button', { name: 'Students', exact: true }).click();
+  await expect(page.getByRole('row').filter({ hasText: /Avery|Kim/ })).toHaveCount(2);
+  await deleteSelection('Delete selected students');
+  await expect(dialog).toHaveCount(0);
+  expect(await (await page.request.get(path)).json()).toEqual([]);
 });
