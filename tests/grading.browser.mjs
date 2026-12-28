@@ -362,7 +362,9 @@ test('bulk paper removal confirms its scope, handles a conflict and retries only
   const confirm = dialog.getByRole('button', { name: 'Delete selected papers' });
   await confirm.click();
   await expect(dialog.getByRole('alert')).toBeVisible();
-  await expect(dialog.getByRole('listitem')).toHaveText(['BATCH-B']);
+  const remainingPaper = dialog.getByRole('listitem');
+  await expect(remainingPaper).toContainText('BATCH-B');
+  await expect(remainingPaper).toContainText('Paper changed');
   await expect.poll(async () => (await list()).map(row => row.id)).toEqual([failed.id]);
   await expect(confirm).toBeEnabled();
   await confirm.click();
