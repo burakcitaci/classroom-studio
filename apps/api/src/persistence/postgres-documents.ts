@@ -39,6 +39,25 @@ const documentFields = 'd.*, c.title AS class_title, l.title AS lesson_title';
 const documentFrom =
   'FROM documents d LEFT JOIN classrooms c ON c.id = d.class_id LEFT JOIN lessons l ON l.id = d.lesson_id';
 const documentQuery = 'SELECT ' + documentFields + ' ' + documentFrom;
+const retainedSourceIds = `WITH RECURSIVE retained(id) AS (
+  SELECT s.id
+  FROM sources s
+  WHERE s.doc_id = $1 AND (
+    EXISTS (SELECT 1 FROM class_materials m WHERE m.source_id = s.id)
+    OR EXISTS (
+      SELECT 1 FROM sources linked
+      WHERE linked.doc_id IS DISTINCT FROM $1
+        AND (linked.original_id = s.id OR linked.material_id = s.id)
+    )
+  )
+  UNION
+  SELECT parent.id
+  FROM sources parent
+  JOIN sources child ON child.original_id = parent.id OR child.material_id = parent.id
+  JOIN retained ON retained.id = child.id
+  WHERE parent.doc_id = $1
+)
+SELECT id FROM retained`;
 const contextView = (row: ContextRow) =>
   row.class_id && row.class_title
     ? { classId: row.class_id, classTitle: row.class_title, lessonId: row.lesson_id, lessonTitle: row.lesson_title }
@@ -140,25 +159,44 @@ export class PostgresDocuments {
     };
   }
 
-  // The service holds the document lock. Preserve approved snapshots, grading data, evidence and generation history.
-  async deleteDraft(id: string) {
-    const links = await this.db.one<{ approved: boolean; papers: boolean; sources: boolean; runs: boolean }>(
-      `SELECT
-         EXISTS (SELECT 1 FROM revisions WHERE doc_id = $1 AND kind = 'Ready') AS approved,
-         EXISTS (SELECT 1 FROM revisions r JOIN grading_submissions p ON p.revision_id = r.id WHERE r.doc_id = $1) AS papers,
-         EXISTS (SELECT 1 FROM sources WHERE doc_id = $1) AS sources,
-         EXISTS (SELECT 1 FROM jobs WHERE doc_id = $1 OR audit->>'adaptedDocumentId' = $1::text) AS runs`,
+  async sourceFilesToDelete(id: string) {
+    const retained = (await this.db.all<{ id: string }>(retainedSourceIds, id)).map((source) => source.id);
+    const files = await this.db.all<{ id: string }>(
+      `SELECT id FROM sources
+       WHERE doc_id = $1 AND type = 'file' AND NOT (id = ANY($2::uuid[]))`,
+      id,
+      retained,
+    );
+    return files.map((source) => source.id);
+  }
+
+  async sourceIds(id: string) {
+    const sources = await this.db.all<{ id: string }>('SELECT id FROM sources WHERE doc_id = $1', id);
+    return sources.map((source) => source.id);
+  }
+
+  async deleteDocument(id: string) {
+    const retained = (await this.db.all<{ id: string }>(retainedSourceIds, id)).map((source) => source.id);
+    if (retained.length) {
+      await this.db.run(
+        'UPDATE sources SET doc_id = NULL WHERE doc_id = $1 AND id = ANY($2::uuid[])',
+        id,
+        retained,
+      );
+    }
+    await this.db.run(
+      'DELETE FROM grading_submissions WHERE revision_id IN (SELECT id FROM revisions WHERE doc_id = $1)',
       id,
     );
-    if (links?.papers)
-      throw new ApplicationError('conflict', 'This exam has submissions. Keep it with the original papers and grades.');
-    if (links?.approved)
-      throw new ApplicationError('conflict', 'An approved exam is protected. Keep it with its approved versions.');
-    if (links?.sources)
-      throw new ApplicationError('conflict', 'This document retains source evidence. Remove unreadable files or keep the document with its materials.');
-    if (links?.runs)
-      throw new ApplicationError('conflict', 'This document has generation history. Check AI activity for active or linked runs before deleting.');
+    await this.db.run('DELETE FROM grading_profiles WHERE revision_id IN (SELECT id FROM revisions WHERE doc_id = $1)', id);
     await this.db.run('DELETE FROM revisions WHERE doc_id = $1', id);
+    await this.db.run(
+      "UPDATE jobs SET audit = (audit::jsonb - 'adaptedDocumentId')::json WHERE audit->>'adaptedDocumentId' = $1",
+      id,
+    );
+    await this.db.run('DELETE FROM jobs WHERE doc_id = $1', id);
+    await this.db.run('DELETE FROM chunks WHERE source_id IN (SELECT id FROM sources WHERE doc_id = $1)', id);
+    await this.db.run('DELETE FROM sources WHERE doc_id = $1', id);
     await this.db.run('DELETE FROM documents WHERE id = $1', id);
   }
 

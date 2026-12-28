@@ -27,9 +27,9 @@ import { ClassLibraryController } from './class-library.controller';
     },
     {
       provide: SourcesService,
-      inject: [StudioStore],
-      useFactory: (store: StudioStore) =>
-        new SourcesService(new PostgresSourceStorage(store), new LocalSourceFiles((id) => store.file(id))),
+      inject: [StudioStore, VECTOR_INDEX],
+      useFactory: (store: StudioStore, index: VectorIndex) =>
+        new SourcesService(new PostgresSourceStorage(store), new LocalSourceFiles((id) => store.file(id)), index),
     },
     {
       provide: ClassLibrary,

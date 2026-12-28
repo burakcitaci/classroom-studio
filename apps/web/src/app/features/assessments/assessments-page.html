@@ -24,7 +24,7 @@
       <studio-icon name="download" /><span i18n="@@typeExportSelected">Export JSON</span>
     </button>
     <studio-bulk-delete [items]="items" [label]="deleteLabel" [remove]="deleteItem"
-      description="Permanently delete these assessments and their draft versions from Documents and the class? Approved versions and submitted papers are protected." i18n-description="@@deleteAssessmentsHelp"
+      description="Permanently delete these assessments from Documents and the class, including approved versions, student submissions and grades, document-owned sources, and generation history? Shared class materials remain available." i18n-description="@@deleteAssessmentsHelp"
       [disabled]="exporter.exporting()" (removed)="itemsRemoved($event)" />
   </ng-template>
   <ng-template #filters>

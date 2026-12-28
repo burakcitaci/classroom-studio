@@ -442,11 +442,26 @@ test('documents use shared sorting, page size and export for selected documents'
   expect(exported.map(({ draft }) => draft.title)).toEqual([prefix + ' A', prefix + ' B']);
 
   const label = 'Delete selected documents';
+  let failOnce = true;
+  await page.route('**/api/documents/' + exported[1].id + '*', (route) => {
+    if (failOnce && route.request().method() === 'DELETE') {
+      failOnce = false;
+      return route.fulfill({ status: 503, json: { message: 'Temporary test failure' } });
+    }
+    return route.continue();
+  });
   await page.getByRole('button', { name: label }).click();
   const dialog = page.getByRole('dialog', { name: label });
   await expect(dialog.getByRole('listitem')).toHaveCount(2);
   await dialog.getByRole('button', { name: label }).click();
+  await expect(dialog.getByRole('alert')).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  await expect(
+    page.getByText('Some selected records could not be deleted. See the dialog for details.'),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: label }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByText('Selected records deleted.')).toBeVisible();
   await expect(table.getByRole('row').filter({ hasText: prefix })).toHaveCount(0);
   for (const item of exported) expect((await page.request.get('/api/documents/' + item.id)).status()).toBe(404);
 });

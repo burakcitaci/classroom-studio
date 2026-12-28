@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import { uuid, type ClassMaterialInput } from '../../../../libs/contracts/src/index';
-import { ApplicationError } from '../application-error';
+import { ApplicationError, ProviderError } from '../application-error';
+import type { VectorIndex } from './retrieval';
 import type { SourceCommandStorage, SourceFiles, Upload } from './source-storage';
 import { MAX_SOURCES, MAX_UPLOAD, normalize, splitText } from './source-text';
 
@@ -11,6 +12,7 @@ export class SourcesService {
   constructor(
     private readonly store: SourceCommandStorage,
     private readonly files: Pick<SourceFiles, 'write' | 'remove'>,
+    private readonly index: Pick<VectorIndex, 'removeDocument'>,
   ) {}
 
   async addFile(doc: string, file: Upload | undefined) {
@@ -194,5 +196,22 @@ export class SourcesService {
       }
       return source;
     });
+  }
+
+  async removeFiles(ids: readonly string[]) {
+    try {
+      for (const id of ids) await this.files.remove(id);
+    } catch {
+      throw new ApplicationError('unavailable', 'Could not remove the source files. Check the local data directory and try again.');
+    }
+  }
+
+  async removeDocumentIndex(docId: string, sourceIds: readonly string[]) {
+    try {
+      await this.index.removeDocument(docId, sourceIds);
+    } catch (error) {
+      if (error instanceof ProviderError) throw new ApplicationError('unavailable', error.message);
+      throw error;
+    }
   }
 }

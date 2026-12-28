@@ -720,6 +720,8 @@ test('Qdrant rebuilds its projection from chunks and scopes query by both docume
     if (url.pathname.endsWith('/points/count'))
       return available ? Response.json({ result: { count } }) : new Response(null, { status: 404 });
     if (url.pathname.endsWith('/points/query')) return Response.json({ result: { points: [{ id, score: 0.8 }] } });
+    if (url.pathname.endsWith('/points/delete'))
+      return Response.json({ result: { status: 'completed' }, status: 'ok' });
     if (url.pathname.endsWith('/points')) {
       count = body.points.length;
       return Response.json({ result: true });
@@ -743,8 +745,23 @@ test('Qdrant rebuilds its projection from chunks and scopes query by both docume
     { key: 'docId', match: { value: docId } },
     { key: 'sourceId', match: { any: [sourceId] } },
   ]);
+  await index.removeDocument(docId, [sourceId]);
+  const deletion = requests.find((item) => item.path.endsWith('/points/delete'));
+  assert.deepEqual(deletion.body.filter.must, [{ key: 'docId', match: { value: docId } }]);
+  await index.prepare(docId, sourceId, chunks);
+  assert.equal(requests.filter((item) => item.method === 'PUT' && item.path.endsWith('/points')).length, 1);
   assert.ok(requests.some((item) => item.body?.input?.[0].startsWith('search_document: ')));
   assert.ok(requests.some((item) => item.body?.input?.[0].startsWith('search_query: ')));
+});
+
+test('Qdrant document deletion tolerates a collection that was never created', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 404 }));
+  const index = new QdrantIndex({
+    ollamaUrl: 'http://localhost:11434',
+    qdrantUrl: 'http://localhost:6333',
+    embedding: 'nomic-embed-text',
+  });
+  await index.removeDocument(randomUUID(), []);
 });
 
 test('teacher document types send reusable guidance and reference tasks without student copy restrictions', async (t) => {

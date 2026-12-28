@@ -1088,6 +1088,8 @@
     "paperBulkActions": "Selected paper actions",
     "bulkDeleteFailed": "Some records could not be deleted. The remaining records are still selected.",
     "bulkDeleteCount": "Records to delete · {$INTERPOLATION}",
+    "bulkDeleteToastError": "Some selected records could not be deleted. See the dialog for details.",
+    "bulkDeleteToastSuccess": "Selected records deleted.",
     "bulkDeleting": "Deleting…",
     "assessmentBulkActions": "Selected assessment actions",
     "deleteGuard0": "Wait for the run to finish. Runs linked to versions, proposals or copies must stay with their documents.",
@@ -1099,7 +1101,7 @@
     "deleteGuard6": "This document retains source evidence. Remove unreadable files or keep the document with its materials.",
     "deleteGuard7": "This document has generation history. Check AI activity for active or linked runs before deleting.",
     "deleteGuard8": "This document changed. Refresh the list and select it again.",
-    "deleteAssessmentsHelp": "Permanently delete these assessments and their draft versions from Documents and the class? Approved versions and submitted papers are protected.",
+    "deleteAssessmentsHelp": "Permanently delete these assessments from Documents and the class, including approved versions, student submissions and grades, document-owned sources, and generation history? Shared class materials remain available.",
     "deleteAssessments": "Delete selected assessments",
     "deleteRunsHelp": "Permanently delete these AI activity records? Active runs and runs linked to versions, proposals or copies are protected.",
     "deleteRuns": "Delete selected runs",
@@ -1108,7 +1110,7 @@
     "deleteStudents": "Delete selected students",
     "deleteClassesHelp": "Permanently delete these empty classes? Classes with lessons, students, topics, materials or documents must be kept or archived.",
     "deleteClasses": "Delete selected classes",
-    "deleteDocumentsHelp": "Permanently delete these documents and their draft versions? Approved exams, student work, source materials and generation history are protected.",
+    "deleteDocumentsHelp": "Permanently delete these documents, including approved versions, student submissions and grades, document-owned sources, and generation history? Shared class materials remain available.",
     "deleteDocuments": "Delete selected documents"
   }
 }

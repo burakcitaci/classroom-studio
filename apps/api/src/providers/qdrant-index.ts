@@ -8,10 +8,13 @@ const hitsResponse = z.object({
   result: z.object({ points: z.array(z.object({ id: z.string(), score: z.number() })).max(32) }),
 });
 const countResponse = z.object({ result: z.object({ count: z.number() }) });
+const deleteResponse = z.object({ result: z.unknown(), status: z.literal('ok') });
 
 export class QdrantIndex implements VectorIndex {
   private readonly collection: string;
   private readonly pending = new Map<string, Promise<void>>();
+  private readonly deleting = new Map<string, Promise<void>>();
+  private readonly deletedDocuments = new Set<string>();
   private creating?: Promise<void>;
 
   constructor(
@@ -70,8 +73,17 @@ export class QdrantIndex implements VectorIndex {
     await this.creating;
   }
 
-  prepare(docId: string, sourceId: string, chunks: Passage[]) {
+  async prepare(docId: string, sourceId: string, chunks: Passage[]) {
     if (!chunks.length) return Promise.resolve();
+    const deleting = this.deleting.get(docId);
+    if (deleting) {
+      // If deletion fails, the document remains live and the source can still be indexed.
+      await deleting.then(
+        () => undefined,
+        () => undefined,
+      );
+    }
+    if (this.deletedDocuments.has(docId)) return;
     const pending = this.pending.get(sourceId);
     if (pending) return pending;
     const indexing = this.index(docId, sourceId, chunks).finally(() => this.pending.delete(sourceId));
@@ -105,6 +117,32 @@ export class QdrantIndex implements VectorIndex {
         { points: batch.map((chunk, i) => ({ id: chunk.id, vector: vectors[i], payload: { docId, sourceId } })) },
         'PUT',
       );
+    }
+  }
+
+  async removeDocument(docId: string, sourceIds: readonly string[]) {
+    if (this.deletedDocuments.has(docId)) return;
+    const deletion = this.deleting.get(docId);
+    if (deletion) return deletion;
+    const pending = sourceIds.map((id) => this.pending.get(id)).filter((job): job is Promise<void> => !!job);
+    const removing = (async () => {
+      await Promise.all(pending);
+      const result = await this.request(
+        '/points/delete?wait=true',
+        { filter: { must: [{ key: 'docId', match: { value: docId } }] } },
+        'POST',
+        true,
+      );
+      if (result !== null && !deleteResponse.safeParse(result).success) {
+        throw new ProviderError('Qdrant returned an invalid deletion response.');
+      }
+      this.deletedDocuments.add(docId);
+    })();
+    this.deleting.set(docId, removing);
+    try {
+      await removing;
+    } finally {
+      if (this.deleting.get(docId) === removing) this.deleting.delete(docId);
     }
   }
 

@@ -181,7 +181,7 @@ test('source processing retries a database rollback without losing the upload or
   await withStore(async (store, services) => {
     const repository = new PostgresSourceStorage(store);
     const files = new LocalSourceFiles((id) => store.file(id));
-    const service = new SourcesService(repository, files);
+    const service = new SourcesService(repository, files, new DemoIndex());
     const worker = new SourceWorker(new SourceProcessor(repository, files, new DemoIndex()));
     services.push(worker);
     const run = store.run.bind(store);
@@ -214,7 +214,7 @@ test('uploads preserve the original after a lost commit acknowledgment and clean
   await withStore(async (store) => {
     const repository = new PostgresSourceStorage(store);
     const files = new LocalSourceFiles((id) => store.file(id));
-    const service = new SourcesService(repository, files);
+    const service = new SourcesService(repository, files, new DemoIndex());
     const doc = await store.documents.create(initialSettings());
     const buffer = Buffer.from('North is a cardinal direction.');
     const upload = { name: 'notes.txt', size: buffer.length, content: buffer };

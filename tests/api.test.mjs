@@ -53,7 +53,7 @@ before(async () => {
   folder = await mkdtemp(join(tmpdir(), 'classroom-api-'));
   await start();
 });
-test('delete guards check draft timestamps, class contents and roster identity', async () => {
+test('deletion checks the document timestamp while class and roster protections remain', async () => {
   const remove = (path, body) => client.send(path, { method: 'DELETE', body });
   const doc = await client.create();
   const path = '/documents/' + doc.id;
@@ -186,8 +186,6 @@ test('grading keeps private answers separate and requires an explicit verified s
   const [person] = await client.json(listStudents);
   assert.equal(person.id,linked.studentId);
   assert.equal((await client.send(listStudents + '/' + person.id, { method: 'DELETE', body: { name: person.name } })).status, 409);
-  const approved = await client.doc(doc.id);
-  assert.equal((await client.send(path + '?updated=' + encodeURIComponent(approved.updated), { method: 'DELETE' })).status, 409);
   assert.equal(person.paperCount,1);
   assert.equal(person.lastExamDate,identity.examDate);
   const crossClass = { ...identity, edit:linked.edit, link:{ action:'link',classId:secondRoom.id, studentId:person.id } };
@@ -226,8 +224,10 @@ test('grading keeps private answers separate and requires an explicit verified s
   const current = await client.doc(doc.id);
   assert.equal(current.sources.length, 0);
   assert.doesNotMatch(JSON.stringify(current), /Private sentinel/);
-  assert.equal((await client.send(url + '?edit=' + linked.edit, { method: 'DELETE' })).status, 204);
-  assert.deepEqual(await client.json(root + '/submissions'), []);
+  const deleted = await client.send(path + '?updated=' + encodeURIComponent(current.updated), { method: 'DELETE' });
+  assert.equal(deleted.status, 204, await deleted.text());
+  assert.equal((await client.send(path)).status, 404);
+  assert.equal((await client.send(root + '/submissions')).status, 404);
 });
 after(async () => {
   await stop();

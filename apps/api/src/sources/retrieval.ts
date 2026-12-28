@@ -19,6 +19,7 @@ export interface Hit {
 }
 export interface VectorIndex {
   prepare(docId: string, sourceId: string, chunks: Passage[]): Promise<void>;
+  removeDocument(docId: string, sourceIds: readonly string[]): Promise<void>;
   search(docId: string, sourceIds: string[], query: string, limit: number, corpus: Passage[]): Promise<Hit[]>;
 }
 
@@ -41,6 +42,8 @@ export class DemoIndex implements VectorIndex {
   async prepare() {
     /* The demo projection is deterministic and derived from PostgreSQL. */
   }
+
+  async removeDocument() {}
 
   async search(_docId: string, _sources: string[], query: string, limit: number, corpus: Passage[]) {
     const vector = unique(query);

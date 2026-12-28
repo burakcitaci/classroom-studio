@@ -20,7 +20,9 @@ import { ApplicationError } from '../application-error';
 import type { DocumentChanges } from './document-changes';
 
 interface DocumentWorkspace {
-  deleteDraft(id: string): Promise<void>;
+  sourceIds(id: string): Promise<string[]>;
+  sourceFilesToDelete(id: string): Promise<string[]>;
+  deleteDocument(id: string): Promise<void>;
   list(): Promise<DocumentSummary[]>;
   searchDocuments(search: DocumentSearch): Promise<DocumentPage>;
   activity(id: string): Promise<DocumentActivity>;
@@ -45,6 +47,8 @@ interface DocumentClassrooms {
 interface DocumentMaterials {
   libraryMaterials(classId: string): Promise<ClassLibrary['materials']>;
   attachMaterial(id: string, materialId: string): Promise<{ id: string }>;
+  removeFiles(ids: readonly string[]): Promise<void>;
+  removeDocumentIndex(id: string, sourceIds: readonly string[]): Promise<void>;
 }
 
 interface CreateDocumentInput {
@@ -75,9 +79,11 @@ export class DocumentsService {
       const current = await this.store.document(id, true);
       if (current.updated !== updated)
         throw new ApplicationError('conflict', 'This document changed. Refresh the list and select it again.');
-      if (current.ready)
-        throw new ApplicationError('conflict', 'An approved exam is protected. Keep it with its approved versions.');
-      await this.store.deleteDraft(id);
+      const sourceIds = await this.store.sourceIds(id);
+      const sourceFiles = await this.store.sourceFilesToDelete(id);
+      await this.sources.removeDocumentIndex(id, sourceIds);
+      await this.sources.removeFiles(sourceFiles);
+      await this.store.deleteDocument(id);
     });
   }
 

@@ -7,12 +7,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DocumentChanges } from '../dist/api/apps/api/src/documents/document-changes.js';
+import { DocumentsService } from '../dist/api/apps/api/src/documents/documents.service.js';
 import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
 import { PostgresGenerationJobs } from '../dist/api/apps/api/src/generation/postgres-generation-jobs.js';
 import { PostgresGradingStore } from '../dist/api/apps/api/src/grading/postgres-grading-store.js';
 import { SourcesService } from '../dist/api/apps/api/src/sources/sources.service.js';
 import { LocalSourceFiles } from '../dist/api/apps/api/src/sources/local-source-files.js';
 import { PostgresSourceStorage } from '../dist/api/apps/api/src/sources/postgres-source-storage.js';
+import { DemoIndex } from '../dist/api/apps/api/src/sources/retrieval.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 import { dropTestSchema, postgresFixture } from './postgres-fixture.mjs';
 
@@ -187,7 +189,11 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
         'Maps for Class 5A',
       );
       const target = await store.documents.create(settings, { classId: classroom, lessonId: null });
-      const sources = new SourcesService(new PostgresSourceStorage(store), new LocalSourceFiles((id) => store.file(id)));
+      const sources = new SourcesService(
+        new PostgresSourceStorage(store),
+        new LocalSourceFiles((id) => store.file(id)),
+        new DemoIndex(),
+      );
       const query = t.mock.method(store, 'one');
 
       const attached = await sources.attachMaterial(target.id, source);
@@ -198,6 +204,155 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       assert.equal((await sources.attachMaterial(target.id, source)).id, attached.id);
       assert.equal((await store.documents.document(target.id)).sources.length, 1);
     });
+  } finally {
+    await store?.close();
+    await database.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('deleting a document removes its revisions, grading and generation data but keeps shared materials', async () => {
+  const database = await postgresFixture();
+  const temp = await realpath(tmpdir());
+  const folder = await realpath(await mkdtemp(join(temp, 'studio-document-removal-')));
+  assert.equal(dirname(folder), temp);
+  let store;
+  try {
+    store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
+    const sources = new SourcesService(
+      new PostgresSourceStorage(store),
+      new LocalSourceFiles((id) => store.file(id)),
+      new DemoIndex(),
+    );
+    const documents = new DocumentsService(store.documents, new DocumentChanges(store.documents), {}, sources);
+    const classId = randomUUID();
+    const studentId = randomUUID();
+    const document = await store.documents.create(initialSettings());
+    const otherDocument = await store.documents.create(initialSettings());
+    const sharedSource = randomUUID();
+    const referencedSource = randomUUID();
+    const ownedSource = randomUUID();
+    const externalSource = randomUUID();
+    const revisionId = randomUUID();
+    const jobId = randomUUID();
+    const linkedJobId = randomUUID();
+    const studentSubmissionId = randomUUID();
+    const timestamp = new Date().toISOString();
+    const draft = { title: 'Removal test', instructions: '', teacherNotes: '', evidence: [], warnings: [], sections: [] };
+
+    await store.run(
+      "INSERT INTO classrooms (id, title, subject, grade, language, updated) VALUES ($1, 'Geography', 'Geography', '5', 'en', $2)",
+      classId,
+      timestamp,
+    );
+    await store.run(
+      "INSERT INTO class_students (id, class_id, name) VALUES ($1, $2, 'Student')",
+      studentId,
+      classId,
+    );
+    for (const [id, name, originalId] of [
+      [sharedSource, 'Shared.txt', null],
+      [referencedSource, 'Referenced.txt', null],
+      [ownedSource, 'Owned.txt', null],
+      [externalSource, 'Copy.txt', referencedSource],
+    ]) {
+      await store.run(
+        "INSERT INTO sources (id, doc_id, name, type, file_ext, status, original_id) VALUES ($1, $2, $3, 'file', '.txt', 'ready', $4)",
+        id,
+        id === externalSource ? otherDocument.id : document.id,
+        name,
+        originalId,
+      );
+    }
+    await store.run('INSERT INTO class_materials (class_id, source_id) VALUES ($1, $2)', classId, sharedSource);
+    for (const id of [sharedSource, referencedSource, ownedSource]) {
+      await writeFile(store.file(id), id);
+      await store.run(
+        'INSERT INTO chunks (id, source_id, ordinal, text) VALUES ($1, $2, 0, $3)',
+        randomUUID(),
+        id,
+        id,
+      );
+    }
+    await store.run(
+      'INSERT INTO jobs (id, doc_id, request_key, input, base_edit, created, stage, audit) VALUES ($1, $2, $3, $4, 0, $5, $6, $7)',
+      jobId,
+      document.id,
+      randomUUID(),
+      '{}',
+      timestamp,
+      'succeeded',
+      '{}',
+    );
+    await store.run(
+      'INSERT INTO jobs (id, doc_id, request_key, input, base_edit, created, stage, audit) VALUES ($1, $2, $3, $4, 0, $5, $6, $7)',
+      linkedJobId,
+      otherDocument.id,
+      randomUUID(),
+      '{}',
+      timestamp,
+      'succeeded',
+      JSON.stringify({ adaptedDocumentId: document.id }),
+    );
+    await store.run(
+      "INSERT INTO revisions (id, doc_id, number, kind, created, draft, settings, job_id) VALUES ($1, $2, 1, 'Ready', $3, $4, $5, $6)",
+      revisionId,
+      document.id,
+      timestamp,
+      JSON.stringify(draft),
+      JSON.stringify(document.settings),
+      jobId,
+    );
+    await store.run('INSERT INTO grading_profiles (revision_id, scale) VALUES ($1, NULL)', revisionId);
+    await store.run(
+      `INSERT INTO grading_submissions
+       (id, revision_id, paper_code, create_key, create_digest, student_id, state, extracted_text, answers, review)
+       VALUES ($1, $2, 'P-1', $3, 'digest', $4, 'review', 'paper', '[]', '{}')`,
+      studentSubmissionId,
+      revisionId,
+      randomUUID(),
+      studentId,
+    );
+
+    await documents.remove(document.id, document.updated);
+
+    await assert.rejects(store.documents.document(document.id), /Document was not found/);
+    assert.deepEqual(await store.all('SELECT id FROM revisions WHERE doc_id = $1', document.id), []);
+    assert.deepEqual(await store.all('SELECT revision_id FROM grading_profiles WHERE revision_id = $1', revisionId), []);
+    assert.deepEqual(await store.all('SELECT id FROM grading_submissions WHERE id = $1', studentSubmissionId), []);
+    assert.deepEqual(await store.all('SELECT id FROM jobs WHERE id = $1', jobId), []);
+    assert.deepEqual(await store.one("SELECT audit->>'adaptedDocumentId' AS target FROM jobs WHERE id = $1", linkedJobId), {
+      target: null,
+    });
+    assert.deepEqual(await store.all('SELECT id FROM sources WHERE id = $1', ownedSource), []);
+    assert.deepEqual(await store.all('SELECT id FROM chunks WHERE source_id = $1', ownedSource), []);
+    assert.deepEqual(await store.one('SELECT doc_id FROM sources WHERE id = $1', sharedSource), { doc_id: null });
+    assert.deepEqual(await store.one('SELECT doc_id FROM sources WHERE id = $1', referencedSource), { doc_id: null });
+    assert.deepEqual(await store.one('SELECT source_id FROM class_materials WHERE source_id = $1', sharedSource), {
+      source_id: sharedSource,
+    });
+    assert.deepEqual(await store.one('SELECT id FROM class_students WHERE id = $1', studentId), { id: studentId });
+    await assert.rejects(access(store.file(ownedSource)), { code: 'ENOENT' });
+    assert.equal(await readFile(store.file(sharedSource), 'utf8'), sharedSource);
+    assert.equal(await readFile(store.file(referencedSource), 'utf8'), referencedSource);
+    assert.deepEqual(await store.all('SELECT source_id FROM chunks WHERE source_id = $1', sharedSource), [
+      { source_id: sharedSource },
+    ]);
+
+    const blockedDocument = await store.documents.create(initialSettings());
+    const blockedSource = randomUUID();
+    await store.run(
+      "INSERT INTO sources (id, doc_id, name, type, file_ext, status) VALUES ($1, $2, 'Blocked.txt', 'file', '.txt', 'ready')",
+      blockedSource,
+      blockedDocument.id,
+    );
+    await mkdir(store.file(blockedSource));
+    await writeFile(join(store.file(blockedSource), 'keep.txt'), 'Keep the document on failure.');
+    await assert.rejects(documents.remove(blockedDocument.id, blockedDocument.updated), {
+      message: 'Could not remove the source files. Check the local data directory and try again.',
+    });
+    assert.equal((await store.documents.document(blockedDocument.id)).id, blockedDocument.id);
+    assert.deepEqual(await store.all('SELECT id FROM sources WHERE id = $1', blockedSource), [{ id: blockedSource }]);
   } finally {
     await store?.close();
     await database.close();
@@ -336,7 +491,11 @@ test('removing an unreadable source tolerates a missing file and preserves the r
   let store;
   try {
     store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
-    const service = new SourcesService(new PostgresSourceStorage(store), new LocalSourceFiles((id) => store.file(id)));
+    const service = new SourcesService(
+      new PostgresSourceStorage(store),
+      new LocalSourceFiles((id) => store.file(id)),
+      new DemoIndex(),
+    );
     const doc = await store.documents.create(initialSettings());
     const id = randomUUID();
     const path = store.file(id);

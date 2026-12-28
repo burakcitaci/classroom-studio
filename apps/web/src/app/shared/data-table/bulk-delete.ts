@@ -1,4 +1,5 @@
 import { ApiError } from '../../core/studio-api';
+import { Notifications } from '../../core/notifications';
 import { ChangeDetectionStrategy, Component, inject, input, output, signal, DestroyRef } from '@angular/core';
 import { ui } from '../../core/i18n/ui-messages';
 import { HlmButton } from '../helm/hlm-button';
@@ -22,6 +23,7 @@ export class BulkDelete<Row extends TableRecord> {
   readonly removed = output<readonly Row[]>();
 
   private readonly destroy = inject(DestroyRef);
+  private readonly notifications = inject(Notifications);
   protected readonly ui = ui;
   protected readonly targets = signal<readonly Row[]>([]);
   protected readonly busy = signal(false);
@@ -56,6 +58,13 @@ export class BulkDelete<Row extends TableRecord> {
     this.errors.set(errors);
     this.busy.set(false);
     this.busyChange.emit(false);
+    if (failed.length) {
+      this.notifications.error(
+        $localize`:@@bulkDeleteToastError:Some selected records could not be deleted. See the dialog for details.`,
+      );
+    } else {
+      this.notifications.success($localize`:@@bulkDeleteToastSuccess:Selected records deleted.`);
+    }
     if (deleted.length) this.removed.emit(deleted);
   }
 }

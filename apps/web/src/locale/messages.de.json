@@ -1088,6 +1088,8 @@
     "paperBulkActions": "Aktionen für ausgewählte Abgaben",
     "bulkDeleteFailed": "Einige Einträge konnten nicht gelöscht werden. Die übrigen Einträge sind weiterhin ausgewählt.",
     "bulkDeleteCount": "Zu löschende Einträge · {$INTERPOLATION}",
+    "bulkDeleteToastError": "Einige ausgewählte Einträge konnten nicht gelöscht werden. Weitere Informationen finden Sie im Dialog.",
+    "bulkDeleteToastSuccess": "Ausgewählte Einträge wurden gelöscht.",
     "bulkDeleting": "Wird gelöscht…",
     "assessmentBulkActions": "Aktionen für ausgewählte Leistungsnachweise",
     "deleteGuard0": "Warten Sie, bis der Lauf beendet ist. Läufe mit verknüpften Versionen, Vorschlägen oder Kopien müssen beim Dokument bleiben.",
@@ -1099,7 +1101,7 @@
     "deleteGuard6": "Dieses Dokument enthält Quellenbelege. Entfernen Sie unlesbare Dateien oder behalten Sie das Dokument mit seinen Materialien.",
     "deleteGuard7": "Für dieses Dokument gibt es einen Generierungsverlauf. Prüfen Sie unter „KI-Aktivität“ die laufenden oder verknüpften Vorgänge.",
     "deleteGuard8": "Das Dokument wurde geändert. Aktualisieren Sie die Liste und wählen Sie es erneut aus.",
-    "deleteAssessmentsHelp": "Diese Leistungsnachweise und ihre Entwurfsfassungen dauerhaft aus den Dokumenten und der Klasse löschen? Freigegebene Versionen und Abgaben sind geschützt.",
+    "deleteAssessmentsHelp": "Diese Leistungsnachweise dauerhaft aus den Dokumenten und der Klasse löschen – einschließlich freigegebener Versionen, Schülerarbeiten und Bewertungen, dokumenteigener Quellen und des Generierungsverlaufs? Gemeinsam genutzte Klassenmaterialien bleiben erhalten.",
     "deleteAssessments": "Ausgewählte Leistungsnachweise löschen",
     "deleteRunsHelp": "Diese KI-Aktivitäten dauerhaft löschen? Laufende Vorgänge und Vorgänge mit verknüpften Versionen, Vorschlägen oder Kopien sind geschützt.",
     "deleteRuns": "Ausgewählte Läufe löschen",
@@ -1108,7 +1110,7 @@
     "deleteStudents": "Ausgewählte Lernende löschen",
     "deleteClassesHelp": "Diese leeren Klassen dauerhaft löschen? Klassen mit Unterrichtsstunden, Lernenden, Themen, Materialien oder Dokumenten müssen aufbewahrt oder archiviert werden.",
     "deleteClasses": "Ausgewählte Klassen löschen",
-    "deleteDocumentsHelp": "Diese Dokumente und ihre Entwurfsfassungen dauerhaft löschen? Freigegebene Prüfungen, Schülerarbeiten, Quellen und der Generierungsverlauf sind geschützt.",
+    "deleteDocumentsHelp": "Diese Dokumente dauerhaft löschen – einschließlich freigegebener Versionen, Schülerarbeiten und Bewertungen, dokumenteigener Quellen und des Generierungsverlaufs? Gemeinsam genutzte Klassenmaterialien bleiben erhalten.",
     "deleteDocuments": "Ausgewählte Dokumente löschen"
   }
 }
