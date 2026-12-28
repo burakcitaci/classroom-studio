@@ -186,6 +186,11 @@
             }}{{ data.classroom.schoolYear ? ' · ' + data.classroom.schoolYear : '' }}</p
           >
         </div>
+        @if (!data.classroom.archived) {
+          <div class="button-row">
+            <button hlmBtn type="button" (click)="createDocument(data.classroom)">{{ ui('Create document') }}</button>
+          </div>
+        }
       </section>
       @if (data.classroom.archived) {
         <div class="message progress"
@@ -329,6 +334,10 @@
       </button>
     </div>
   </studio-teacher-dialog>
+}
+
+@if (showCreate()) {
+  <studio-create-document [destination]="createDestination()" (closed)="closeCreateDocument()" />
 }
 
 @if (chat(); as reply) {

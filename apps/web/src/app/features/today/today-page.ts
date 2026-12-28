@@ -1,17 +1,16 @@
-import { ChangeDetectionStrategy, signal, Component, inject, resource } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, resource } from '@angular/core';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { PageHeader, Skeleton, StatusBadge } from '../../shared/studio-ui';
 import { ClassroomsApi } from '../classrooms/classrooms-api';
-import { CreateDocument } from '../documents/create-document';
 import { DocumentsApi } from '../documents/documents-api';
 import { WorkspaceStore } from '../workspace/workspace-store';
 
 @Component({
   selector: 'studio-today-page',
-  imports: [CreateDocument, PageHeader, HlmButton, HlmCard, Skeleton, StatusBadge],
+  imports: [PageHeader, HlmButton, HlmCard, Skeleton, StatusBadge],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './today-page.html',
   styleUrl: './today-page.css',
@@ -19,7 +18,6 @@ import { WorkspaceStore } from '../workspace/workspace-store';
 export class TodayPage {
   private readonly classes = inject(ClassroomsApi);
   private readonly documents = inject(DocumentsApi);
-  protected readonly showCreate = signal(false);
   protected readonly vm = inject(WorkspaceStore);
   protected readonly ui = ui;
   protected readonly parseDate = Date.parse;

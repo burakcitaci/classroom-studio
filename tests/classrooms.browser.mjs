@@ -95,6 +95,9 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create class', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await page.goto('/?view=today&lang=en');
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await page.goto('/');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   const navigation = page.getByRole('navigation', { name: 'Workspace', exact: true });
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
@@ -116,9 +119,22 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await expect(page.getByRole('heading', { name: 'Biology · Grade 5', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
+  const classId = new URL(page.url()).searchParams.get('class');
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Create document', exact: true }).click();
+  dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('File this document under Biology · Grade 5.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Biology', exact: true })).toBeVisible();
+  const classDocumentId = new URL(page.url()).searchParams.get('document');
+  expect(classDocumentId).toBeTruthy();
+  const classDocument = await (await page.request.get('/api/documents/' + classDocumentId)).json();
+  expect(classDocument.context).toMatchObject({ classId, lessonId: null });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Biology · Grade 5', exact: true }).click();
+
   await expect(page.getByRole('button', { name: 'Add lesson', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Lessons', exact: true })).toHaveCount(0);
-  const classId = new URL(page.url()).searchParams.get('class');
   const legacy = await page.request.post('/api/classes/' + classId + '/lessons', {
     data: {
       title: 'Cells and living things',
@@ -179,13 +195,13 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await page.getByRole('button', { name: 'Biology · Grade 5', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Class documents', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /Plant and animal cells.*0 documents/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Archive class' }).click();
   await expect(page.getByText(/This class is archived/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Reopen class' }).click();
-  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
 });
 
 test('class materials and duplicates can be reused from a filed document', async ({ page }) => {

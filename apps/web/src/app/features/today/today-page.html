@@ -1,6 +1,5 @@
 <studio-page-header title="Today" i18n-title="@@todayNav">
   <button hlmBtn variant="outline" (click)="vm.openClass(undefined, undefined, true)">{{ ui('Classes') }}</button>
-  <button hlmBtn (click)="showCreate.set(true)">{{ ui('Create document') }}</button>
 </studio-page-header>
 <div class="today-grid">
   <section hlmCard>
@@ -74,6 +73,3 @@
     }
   </section>
 </div>
-@if (showCreate()) {
-  <studio-create-document (closed)="showCreate.set(false)" />
-}

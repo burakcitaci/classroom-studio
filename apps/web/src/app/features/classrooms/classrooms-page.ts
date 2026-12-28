@@ -36,12 +36,14 @@ import {
   type ClassroomInput,
   type ClassChatReply,
   type ClassroomSummary,
+  type DocumentContextInput,
   type DocumentSummary,
   type Lesson,
   type LessonInput,
 } from '../../../../../../libs/contracts/src';
 import { Icon } from '../../shared/icon/icon';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
+import { CreateDocument } from '../documents/create-document';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { ClassroomsApi } from './classrooms-api';
 import { ClassDocuments } from './class-documents';
@@ -89,6 +91,7 @@ const example: ClassroomInput = {
     ClassLibraryPanel,
     ClassStudents,
     AssessmentsPage,
+    CreateDocument,
     Skeleton,
     DataTable,
   ],
@@ -147,6 +150,8 @@ export class ClassroomsPage {
   protected readonly archiveTargets = signal<readonly ClassroomSummary[]>([]);
   protected readonly archiveSelection = signal(true);
   protected readonly archiveError = signal('');
+  protected readonly showCreate = signal(false);
+  protected readonly createDestination = signal<{ context: DocumentContextInput; label: string } | undefined>(undefined);
   readonly locationChange = output<{ classTitle: string; lessonTitle?: string } | null>();
   protected readonly sortedLessons = computed(() =>
     [...(this.detail()?.lessons ?? [])].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')),
@@ -178,6 +183,19 @@ export class ClassroomsPage {
   protected readonly checking = signal(false);
   protected readonly chatError = signal('');
   protected readonly turns = signal<{ message: string; answer: string }[]>([]);
+
+  protected createDocument(classroom: Classroom) {
+    this.createDestination.set({
+      context: { classId: classroom.id, lessonId: null },
+      label: classroom.title,
+    });
+    this.showCreate.set(true);
+  }
+
+  protected closeCreateDocument() {
+    this.showCreate.set(false);
+    this.createDestination.set(undefined);
+  }
   private readonly chatMessages = viewChild<ElementRef<HTMLElement>>('chatMessages');
   private readonly injector = inject(Injector);
   protected readonly chatFields = [
