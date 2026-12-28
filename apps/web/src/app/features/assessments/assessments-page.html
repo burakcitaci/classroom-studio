@@ -1,0 +1,61 @@
+@if (classDocuments()) {
+  <h2 class="mb-4" i18n="@@assessmentsNav">Assessments</h2>
+} @else {
+  <studio-page-header title="Assessments" i18n-title="@@assessmentsNav"
+    description="Review the exam and approve each student's score against the version they took." i18n-description="@@assessmentHelp">
+    <button hlmBtn (click)="showCreate.set(true)" i18n="@@newAssessment">Create assessment</button>
+  </studio-page-header>
+}
+@if (exams.error()) {
+  <p role="alert" i18n="@@assessmentFailure">Could not load assessments.</p>
+  <button hlmBtn variant="outline" (click)="exams.reload()">{{ ui('Retry') }}</button>
+} @else if (exams.isLoading()) {
+  <studio-skeleton />
+} @else {
+  <studio-data-table [items]="filtered()" [columns]="columns" heading="Assessments" i18n-heading="@@assessmentsNav"
+    searchLabel="Search assessments or classes" i18n-searchLabel="@@assessmentSearch"
+    [(query)]="search" [defaultSort]="order" [rowActions]="actions" [cells]="cells" [filters]="filters" [empty]="empty"
+    rowActionsLabel="Assessment actions" i18n-rowActionsLabel="@@assessmentActions"
+    pagesLabel="Assessment pages" i18n-pagesLabel="@@assessmentPages" (rowOpen)="open($event)" />
+  <ng-template #filters>
+    @if (!classDocuments()) {
+      <select hlmNativeSelect aria-label="Filter by class" i18n-aria-label="@@ui_a5a9088b9155" #classFilter [value]="classId()"
+        (change)="classId.set(classFilter.value); table().resetPage()">
+        <option value="" i18n="@@ui_341576bd8bc9">All classes</option>
+        @for (entry of classes(); track entry[0]) { <option [value]="entry[0]">{{ entry[1] }}</option> }
+      </select>
+    }
+    <select hlmNativeSelect [attr.aria-label]="ui('Status')" #statusFilter [value]="status()"
+      (change)="status.set(statusFilter.value); table().resetPage()">
+      <option value="" i18n="@@allDocumentStatuses">All statuses</option>
+      @for (key of ['Planning', 'Draft', 'Ready']; track key) { <option [value]="key">{{ ui(key) }}</option> }
+    </select>
+    @if (search() || status() || classId()) {
+      <button hlmBtn variant="ghost" size="sm" (click)="clearFilters()">{{ ui('Clear filters') }}</button>
+    }
+  </ng-template>
+  <ng-template #cells let-item let-column="column">
+    @switch (column) {
+      @case ('type') { {{ item.documentType?.title ?? ui(item.kind) }} }
+      @case ('class') { {{ item.context?.classTitle ?? '—' }} }
+      @case ('status') { <studio-status-badge [status]="item.status" /> }
+      @case ('updated') { <time [attr.datetime]="item.updated">{{ date.format(parseDate(item.updated)) }}</time> }
+      @case ('progress') { <studio-assessment-progress [documentId]="item.id" /> }
+    }
+  </ng-template>
+  <ng-template #empty>
+    <div class="empty-library">
+      @if (exams.value()?.length) {
+        <p>{{ matchesLabel }}</p>
+        <button hlmBtn variant="outline" size="sm" (click)="clearFilters()">{{ ui('Clear filters') }}</button>
+      } @else if (classDocuments()) {
+        <p i18n="@@classExamsEmpty">File an exam or quiz in this class to review its papers here.</p>
+      } @else {
+        <p i18n="@@assessmentEmpty">Create an exam or quiz to start reviewing student work.</p>
+      }
+    </div>
+  </ng-template>
+}
+@if (showCreate()) {
+  <studio-create-document [preferExam]="true" (closed)="showCreate.set(false)" />
+}

@@ -34,6 +34,7 @@ import {
 import { ApiError } from '../../core/studio-api';
 import { workspaceTabs, type Tab } from './workspace-tabs';
 
+type LibrarySection = 'today' | 'classes' | 'types' | 'audit' | 'assessments';
 type Copy = 'student' | 'teacher';
 type ReviewMode = 'standard' | 'local' | 'gemini';
 
@@ -127,7 +128,7 @@ export class WorkspaceStore implements OnDestroy {
   ollamaModels: string[] = [];
   loadingModels = false;
   modelListError = '';
-  section: 'classes' | 'documents' | 'types' | 'audit' = 'classes';
+  section: LibrarySection | 'documents' = 'classes';
   classId?: string;
   lessonId?: string;
   tab: Tab = 'brief';
@@ -142,6 +143,16 @@ export class WorkspaceStore implements OnDestroy {
   uploading = false;
   dirty = false;
   savingPlan = false;
+  private saveFailure = '';
+
+  get saveFailed() {
+    return this.dirty && !!this.saveFailure;
+  }
+
+  get savingChanges() {
+    return this.savingPlan || this.autosave.saving;
+  }
+
   private planOriginal: Brief | null = null;
   get planEditing() {
     return this.planOriginal !== null;
@@ -386,10 +397,8 @@ export class WorkspaceStore implements OnDestroy {
     const query = new URLSearchParams(location.search);
     const id = query.get('document');
     const view = query.get('view');
-    if (view === 'types' && !id) {
-      await this.openTypes();
-    } else if (view === 'audit' && !id) {
-      await this.openAudit();
+    if (!id && (view === 'today' || view === 'assessments' || view === 'types' || view === 'audit')) {
+      await this.openLibrary(view);
     } else if (id || view === 'documents') {
       const tab = workspaceTabs.find((item) => item.id === view)?.id ?? 'brief';
       const auditJobId = query.get('run') ?? undefined;
@@ -407,54 +416,31 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
-  async openTypes(writeUrl = false) {
-    if (!this.canLeavePlan()) return;
-    if (this.dirty && !(await this.flush())) return;
-    ++this.navigation;
-    this.generation.reset();
-    this.section = 'types';
-    this.classId = undefined;
-    this.lessonId = undefined;
-    this.doc = undefined;
-    this.draft = null;
-    this.preview = undefined;
-    this.showExports = false;
-    this.error = '';
-    this.loading = false;
-    if (writeUrl) history.pushState(null, '', '?view=types&lang=' + interfaceLocale);
-    this.publish();
+  openTypes(writeUrl = false) {
+    return this.openLibrary('types', writeUrl);
   }
 
-  async openAudit(writeUrl = false) {
-    if (!this.canLeavePlan()) return;
-    if (this.dirty && !(await this.flush())) return;
-    ++this.navigation;
-    this.generation.reset();
-    this.section = 'audit';
-    this.classId = undefined;
-    this.lessonId = undefined;
-    this.doc = undefined;
-    this.draft = null;
-    this.preview = undefined;
-    this.showExports = false;
-    this.error = '';
-    this.loading = false;
-    if (writeUrl) history.pushState(null, '', '?view=audit&lang=' + interfaceLocale);
-    this.publish();
+  openAudit(writeUrl = false) {
+    return this.openLibrary('audit', writeUrl);
   }
 
-  async openClass(classId?: string, lessonId?: string, writeUrl = false) {
-    if (!this.canLeavePlan()) {
-      this.url(this.doc?.id, this.tab, true);
-      return;
-    }
-    if (this.dirty && !(await this.flush())) {
-      this.url(this.doc?.id, this.tab, true);
+  openClass(classId?: string, lessonId?: string, writeUrl = false) {
+    return this.openLibrary('classes', writeUrl, classId, lessonId);
+  }
+
+  async openLibrary(
+    section: LibrarySection,
+    writeUrl = false,
+    classId?: string,
+    lessonId?: string,
+  ) {
+    if (!this.canLeavePlan() || (this.dirty && !(await this.flush()))) {
+      if (!writeUrl) this.url(this.doc?.id, this.tab, true);
       return;
     }
     ++this.navigation;
     this.generation.reset();
-    this.section = 'classes';
+    this.section = section;
     this.classId = classId;
     this.lessonId = classId ? lessonId : undefined;
     this.doc = undefined;
@@ -466,6 +452,7 @@ export class WorkspaceStore implements OnDestroy {
     this.loading = false;
     if (writeUrl) {
       const query = new URLSearchParams({ lang: interfaceLocale });
+      if (section !== 'classes') query.set('view', section);
       if (this.classId) query.set('class', this.classId);
       if (this.lessonId) query.set('lesson', this.lessonId);
       history.pushState(null, '', query.size ? '?' + query.toString() : '/');
@@ -536,6 +523,7 @@ export class WorkspaceStore implements OnDestroy {
     this.settings = structuredClone(doc.settings);
     this.draft = structuredClone(doc.draft);
     this.dirty = false;
+    this.saveFailure = '';
     this.conflict = false;
   }
 
@@ -755,6 +743,7 @@ export class WorkspaceStore implements OnDestroy {
     if (this.dirty) this.change();
     else {
       this.conflict = false;
+      this.saveFailure = '';
       this.error = '';
       this.publish();
     }
@@ -825,7 +814,17 @@ export class WorkspaceStore implements OnDestroy {
       this.fail($localize`:@@planSaveBeforeLeaving:Save or cancel your plan changes before leaving.`);
       return false;
     }
-    return this.autosave.flush();
+    const pending = this.autosave.flush();
+    this.publish();
+    try {
+      return await pending;
+    } finally {
+      this.publish();
+    }
+  }
+
+  retrySave() {
+    return this.planEditing ? this.savePlan() : this.flush();
   }
 
   private async saveWorkingCopy(): Promise<boolean> {
@@ -838,6 +837,8 @@ export class WorkspaceStore implements OnDestroy {
       const { savedVersion, ...next } = await this.documents.save(id, payload, this.savingPlan);
       if (this.doc?.id !== id) return true;
       this.doc = next;
+      if (this.saveFailed && this.error === this.saveFailure) this.error = '';
+      this.saveFailure = '';
       if (savedVersion) {
         this.revisions = [savedVersion, ...this.revisions.filter((revision) => revision.id !== savedVersion.id)];
         if (!this.compareLeft) this.compareLeft = savedVersion.id;
@@ -845,7 +846,9 @@ export class WorkspaceStore implements OnDestroy {
       this.dirty = sent !== JSON.stringify({ edit: payload.edit, settings: this.settings, draft: this.draft });
       return true;
     } catch (error) {
+      if (this.doc?.id !== id) return false;
       this.conflict = error instanceof ApiError && error.status === 409;
+      this.saveFailure = error instanceof Error ? error.message : String(error);
       this.fail(error);
       return false;
     } finally {

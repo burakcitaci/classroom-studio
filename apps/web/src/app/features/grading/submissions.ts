@@ -1,3 +1,4 @@
+import { approvedVersions } from './review-summary';
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmCard } from '../../shared/helm/hlm-card';
@@ -23,7 +24,7 @@ export class Submissions {
     return this.workspace.view;
   }
   protected get approved() {
-    return this.vm.revisions.filter((r) => r.kind === 'Ready').sort((a, b) => b.number - a.number);
+    return approvedVersions(this.vm.revisions);
   }
   protected get selected() {
     const versions = this.approved;

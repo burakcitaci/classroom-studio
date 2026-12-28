@@ -1,4 +1,5 @@
 <studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')">
+  <button hlmBtn variant="outline" type="button" (click)="vm.openTypes(true)" i18n="@@documentTypes">Document types</button>
   <button hlmBtn variant="outline" type="button" [disabled]="vm.busy" (click)="sample()">
     <studio-icon name="book" />{{ vm.busy ? ui('Loading sample…') : ui('Try a sample exam') }}
   </button>
@@ -6,7 +7,7 @@
     ><studio-icon name="plus" />{{ ui('Create document') }}</button
   >
 </studio-page-header>
-<studio-data-table [items]="tableItems()" [columns]="columns" [heading]="tableHeading" [searchLabel]="searchLabel"
+<studio-data-table #table [items]="tableItems()" [columns]="columns" [heading]="tableHeading" [searchLabel]="searchLabel"
   [query]="search" (queryChange)="search = $event; filterChanged()" [rowSubtitle]="summaryLabel"
   [rowActionsLabel]="rowActionsLabel" [bulkActionsLabel]="bulkActionsLabel" [pagesLabel]="pagesLabel"
   [defaultSort]="defaultSort" [remote]="remotePage()" [pagingDisabled]="loading()" [cells]="cells" [filters]="filters" [status]="status"

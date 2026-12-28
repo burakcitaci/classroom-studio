@@ -1,3 +1,5 @@
+import { TodayPage } from './features/today/today-page';
+import { AssessmentsPage } from './features/assessments/assessments-page';
 import { HlmNativeSelect } from './shared/helm/hlm-field';
 import { HlmButton } from './shared/helm/hlm-button';
 import { StudioToaster } from './shared/toaster/studio-toaster';
@@ -20,6 +22,8 @@ import { NgTemplateOutlet } from '@angular/common';
   imports: [
     HlmNativeSelect,
     HlmButton,
+    TodayPage,
+    AssessmentsPage,
     ClassroomsPage,
     DocumentsPage,
     DocumentWorkspace,
@@ -50,12 +54,24 @@ export class App implements OnInit {
   protected readonly pendingLocale = signal<InterfaceLocale | null>(null);
   protected readonly classTrail = signal<{ classTitle: string; lessonTitle?: string } | null>(null);
 
-  protected navigate(section: 'classes' | 'documents' | 'types' | 'audit') {
+  protected readonly destinations = [
+    { id: 'today', label: $localize`:@@todayNav:Today`, icon: 'clock' },
+    { id: 'classes', label: ui('Classes'), icon: 'book' },
+    { id: 'documents', label: ui('Documents'), icon: 'docs' },
+    { id: 'assessments', label: $localize`:@@assessmentsNav:Assessments`, icon: 'check' },
+    { id: 'audit', label: $localize`:@@aiActivityNav:AI activity`, icon: 'audit' },
+  ] as const;
+
+  protected get currentDestination() {
+    if (this.vm.section === 'types') return 'documents';
+    if (this.vm.doc && this.vm.tab === 'submissions') return 'assessments';
+    return this.vm.section;
+  }
+
+  protected navigate(section: (typeof this.destinations)[number]['id']) {
     this.mobileMenu.set(false);
-    if (section === 'types') void this.vm.openTypes(true);
-    else if (section === 'audit') void this.vm.openAudit(true);
-    else if (section === 'classes') void this.vm.openClass(undefined, undefined, true);
-    else void this.vm.open(undefined, 'brief', true);
+    if (section === 'documents') void this.vm.open(undefined, 'brief', true);
+    else void this.vm.openLibrary(section, true);
   }
 
   protected async changeLanguage(value: string) {

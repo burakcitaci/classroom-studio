@@ -12,6 +12,8 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
+  initialSettings,
+  isExamPlan,
   sourceLimit,
   type ClassDocumentSelection,
   type ClassroomSummary,
@@ -40,7 +42,12 @@ export class CreateDocument {
   protected get vm() {
     return this.workspace.view;
   }
-  protected readonly kind = linkedSignal(() => this.vm.documentTypes.items()[0]?.id ?? '');
+  readonly preferExam = input(false);
+  protected readonly kind = linkedSignal(() => {
+    const types = this.vm.documentTypes.items();
+    const exam = this.preferExam() && types.find(documentType => isExamPlan({ ...initialSettings().brief, documentType }));
+    return (exam || types[0])?.id ?? '';
+  });
   protected readonly classId = signal('');
   protected lessonId = '';
   protected readonly classes = signal<ClassroomSummary[]>([]);

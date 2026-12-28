@@ -123,7 +123,7 @@ export class DataTable<Row extends TableRecord> {
       const order = typeof first === 'number' && typeof second === 'number'
         ? first - second
         : this.collator.compare(String(first), String(second));
-      return (direction === 'ascending' ? order : -order) || this.collator.compare(a.title, b.title);
+      return (direction === 'ascending' ? order : -order) || this.collator.compare(a.title, b.title) || a.id.localeCompare(b.id);
     });
   });
   protected readonly lastPage = computed(() => {
@@ -139,7 +139,9 @@ export class DataTable<Row extends TableRecord> {
     return this.localRows().slice(start, start + this.pageSize());
   });
   protected readonly pageSelectionCount = computed(() => this.rows().filter(({ id }) => this.selectionIds().has(id)).length);
-  protected readonly total = computed(() => this.allItems()?.length ?? this.remote()?.total);
+  protected readonly total = computed(() =>
+    this.allItems()?.length ?? (this.remote() ? this.remote()?.total : this.items().length),
+  );
   protected readonly showFooter = computed(() => !!(this.rows().length || this.total() || this.selectedRows().length));
 
   resetPage() {
@@ -177,6 +179,7 @@ export class DataTable<Row extends TableRecord> {
   }
 
   protected changeQuery(value: string) {
+    this.clearSelection();
     this.query.set(value);
     this.resetPage();
   }

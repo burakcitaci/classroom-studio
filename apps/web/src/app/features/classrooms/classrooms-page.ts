@@ -1,3 +1,4 @@
+import { AssessmentsPage } from '../assessments/assessments-page';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
 import { HlmButton } from '../../shared/helm/hlm-button';
@@ -85,6 +86,7 @@ const example: ClassroomInput = {
     ClassDocuments,
     ClassLibraryPanel,
     ClassStudents,
+    AssessmentsPage,
     Skeleton,
     DataTable,
   ],
@@ -115,6 +117,7 @@ export class ClassroomsPage {
     { id: 'subject', label: ui('Subject'), width: '9rem', value: (item) => item.subject },
     { id: 'grade', label: ui('Grade / year'), optional: true, width: '130px', value: (item) => item.grade },
     { id: 'schoolYear', label: ui('School year'), optional: true, width: '135px', value: (item) => item.schoolYear },
+    { id: 'lessons', label: $localize`:@@classLessonTab:Lessons`, alignEnd: true, width: '110px', optional: true, value: (item) => item.lessonCount },
     { id: 'documents', label: ui('Documents'), alignEnd: true, width: '118px', value: (item) => item.documentCount },
   ];
   protected readonly archiveTargets = signal<readonly ClassroomSummary[]>([]);
@@ -130,7 +133,7 @@ export class ClassroomsPage {
   readonly classId = input<string>();
   readonly lessonId = input<string>();
   protected readonly studentLabel = studentCopy.students;
-  protected readonly classSection = linkedSignal<string | undefined, 'overview' | 'students' | 'topics' | 'materials'>({
+  protected readonly classSection = linkedSignal<string | undefined, 'overview' | 'lessons' | 'assessments' | 'students' | 'topics' | 'materials'>({
     source: this.classId,
     computation: () => 'overview',
   });

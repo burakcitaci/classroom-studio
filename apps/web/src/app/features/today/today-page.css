@@ -1,0 +1,41 @@
+.today-grid {
+  display: grid;
+  gap: var(--space-6);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  align-items: start;
+}
+section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+h2 {
+  margin-bottom: var(--space-3);
+}
+h2:not(:first-child) {
+  margin-top: var(--space-6);
+}
+.today-row {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: center;
+  text-align: start;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.today-row:hover strong {
+  text-decoration: underline;
+}
+small {
+  display: block;
+  color: var(--muted-foreground);
+}
+.review {
+  color: var(--warning-ink);
+  background: var(--warning-soft);
+  border-radius: var(--radius-control);
+  padding: 4px 8px;
+  font-size: var(--text-caption);
+}
+

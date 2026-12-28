@@ -97,16 +97,19 @@ export class StatusBadge {
   selector: 'studio-save-indicator',
   imports: [Icon],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<span class="save-state" [class.unsaved]="dirty()" [class.saving]="saving()" role="status">
-    @if (saving()) {
-      <span class="spinner"></span>
+  template: `<span class="save-state" [class.unsaved]="dirty()" [class.failed]="failed() && !saving()" [class.saving]="saving()" role="status">
+    @if (failed() && !saving()) {
+      <studio-icon name="warning" /><span i18n="@@workspaceSaveFailed">Save failed</span>
+    } @else if (saving()) {
+      <span class="spinner"></span>{{ ui('Saving changes…') }}
     } @else {
       <studio-icon [name]="dirty() ? 'clock' : 'check'" />
+      {{ ui(dirty() ? 'Unsaved changes' : 'Saved locally') }}
     }
-    {{ ui(saving() ? 'Saving changes…' : dirty() ? 'Unsaved changes' : 'Saved locally') }}</span
-  >`,
+  </span>`,
 })
 export class SaveIndicator {
+  readonly failed = input(false);
   readonly dirty = input(false);
   readonly saving = input(false);
   protected readonly ui = ui;

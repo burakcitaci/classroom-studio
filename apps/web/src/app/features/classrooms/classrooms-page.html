@@ -79,6 +79,7 @@
           @case ('schoolYear') {
             <span class="data-table-truncate">{{ item.schoolYear }}</span>
           }
+          @case ('lessons') { {{ item.lessonCount }} }
           @case ('documents') {
             {{ item.documentCount }}
           }
@@ -198,6 +199,8 @@
           i18n="@@classOverview"
           >Overview</button
         >
+        <button type="button" [attr.aria-pressed]="classSection() === 'lessons'"
+          (click)="classSection.set('lessons')" i18n="@@classLessonTab">Lessons</button>
         <button type="button" [attr.aria-pressed]="classSection() === 'students'"
             (click)="classSection.set('students')">{{ studentLabel }}</button>
         <button
@@ -214,9 +217,11 @@
           i18n="@@classMaterialsTab"
           >Materials</button
         >
+        <button type="button" [attr.aria-pressed]="classSection() === 'assessments'"
+          (click)="classSection.set('assessments')" i18n="@@assessmentsNav">Assessments</button>
       </nav>
-      @if (classSection() === 'overview') {
-        <div [class.planning-grid]="data.lessons.length > 0">
+      @if (classSection() === 'overview' || classSection() === 'lessons') {
+        <div [class.planning-grid]="data.lessons.length > 0 && classSection() === 'overview'">
           @if (data.lessons.length) {
             <section hlmCard>
               <div class="section-head"
@@ -244,39 +249,45 @@
                 }
               </div>
             </section>
+          } @else if (classSection() === 'lessons') {
+            <p i18n="@@noClassLessons">No lessons yet. Add a lesson to plan this class.</p>
           }
-          <div class="stack">
-            <section hlmCard>
-              <h2 i18n="@@ui_c89b0a8476f9">Class documents</h2>
-              <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
-            </section>
-            <section hlmCard class="class-details">
-              <h2 i18n="@@ui_3e4b46e23c12">Class details</h2>
-              @if (data.classroom.description) {
-                <p class="long-text">{{ data.classroom.description }}</p>
-              }
-              <div class="class-details-footer">
-                <span hlmBadge
-                  >{{ data.classroom.language === 'de' ? ui('German') : ui('English') }}
-                  <ng-container i18n="@@ui_ec96667ac8c5">documents</ng-container></span
-                >
-                <div class="button-row">
-                  <button
-                    hlmBtn
-                    variant="link"
-                    type="button"
-                    (click)="editClass(data.classroom)"
-                    i18n="@@ui_1f0c0a219547"
-                    >Edit class</button
+          @if (classSection() === 'overview') {
+            <div class="stack">
+              <section hlmCard>
+                <h2 i18n="@@ui_c89b0a8476f9">Class documents</h2>
+                <studio-class-documents [documents]="documents()" (openDocument)="openDocument($event)" />
+              </section>
+              <section hlmCard class="class-details">
+                <h2 i18n="@@ui_3e4b46e23c12">Class details</h2>
+                @if (data.classroom.description) {
+                  <p class="long-text">{{ data.classroom.description }}</p>
+                }
+                <div class="class-details-footer">
+                  <span hlmBadge
+                    >{{ data.classroom.language === 'de' ? ui('German') : ui('English') }}
+                    <ng-container i18n="@@ui_ec96667ac8c5">documents</ng-container></span
                   >
-                  <button hlmBtn variant="link" type="button" [disabled]="saving()" (click)="archive(data.classroom)">
-                    {{ data.classroom.archived ? ui('Reopen class') : ui('Archive class') }}
-                  </button>
+                  <div class="button-row">
+                    <button
+                      hlmBtn
+                      variant="link"
+                      type="button"
+                      (click)="editClass(data.classroom)"
+                      i18n="@@ui_1f0c0a219547"
+                      >Edit class</button
+                    >
+                    <button hlmBtn variant="link" type="button" [disabled]="saving()" (click)="archive(data.classroom)">
+                      {{ data.classroom.archived ? ui('Reopen class') : ui('Archive class') }}
+                    </button>
+                  </div>
                 </div>
-              </div>
-            </section>
-          </div>
+              </section>
+            </div>
+          }
         </div>
+      } @else if (classSection() === 'assessments') {
+        <studio-assessments-page [classDocuments]="data.documents" />
       } @else if (classSection() === 'students') {
         <studio-class-students [classroom]="data.classroom" />
       } @else {

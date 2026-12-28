@@ -41,6 +41,14 @@ Open [Classroom Studio](http://127.0.0.1:4300) and choose **Classes → Try a sa
 | **Demo** | Built-in templates and a small sample question bank let you try planning, editing, and exporting without installing AI models, and word matching supports source search. | PostgreSQL |
 | **Ollama** | A local text model. Studio can look up relevant passages from your files to support its draft. | PostgreSQL, Ollama, and Qdrant for file search |
 
+## Find work in the workspace
+
+- **Today** shows dated lessons for active classes, the next scheduled teaching day, and six recently updated documents. A review count opens the corresponding submissions. Lesson dates use the local calendar. Select a lesson to open its documents and preparation tools.
+- **Classes** opens the class library. Within a class, **Lessons** opens the timeline and **Assessments** lists the exams and quizzes filed in that class.
+- **Documents** includes the **Document types** manager. The library and the class workspace open the same documents.
+- **Assessments** shows the latest approved version of each exam with its points and finalized paper count. The exam date appears when all its papers have the same date. Open **Submissions** to select another approved version. The points distribution includes only finalized papers for the selected version, across all search results and pages.
+- **AI activity** opens the generation audit across documents.
+
 ## Create a worksheet
 
 In **Classes**, choose **Create with AI** and describe the class. For example, “Create a Biology class for grade 5.” The assistant asks for any missing title, subject, or grade. Choose **Review class** to check or edit the fields and **Create class** to save. **Back to chat** keeps the conversation and your edits. Ollama uses the configured local text model. Demo mode supports simple examples and labeled fields such as “Title: Green Team, Subject: Biology, Grade: 5”.
@@ -49,7 +57,7 @@ For a Grade 5 geography worksheet on *Wetter und Klima*, use the steps below. En
 
 1. In **Classes** (**Klassen**), create a geography class and set its grade and default document language.
 2. Open **Topics** (**Themen**) and add *Wetter und Klima*. In **Materials** (**Materialien**), select your PDFs, give each file a title, and assign it to the topic. A file can belong to several topics. Studio also accepts DOCX and UTF-8 TXT files. Run OCR on image-only PDFs before uploading. The limit is 10 MB per file and 16 sources per document.
-3. Create a reusable type such as *Übungsblatt* under **Document types**. Give it guidance for the format, such as a short warm-up, two application tasks, and a separate answer key. Search by name or filter by output. Open the menu on a row to edit the type or remove it from the picker. Select multiple rows to export those templates to one JSON file or remove them together. Studio saves a copy of the guidance with each document.
+3. Create a reusable type such as *Übungsblatt* under **Documents → Document types**. Give it guidance for the format, such as a short warm-up, two application tasks, and a separate answer key. Search by name or filter by output. Open the menu on a row to edit the type or remove it from the picker. Select multiple rows to export those templates to one JSON file or remove them together. Studio saves a copy of the guidance with each document.
 4. Back in the class, choose **Create document** (**Dokument erstellen**). Pick the type, select one or more topics or **All topics in this class**, and check the content sources you want Studio to use. You can also pick a past exam as a **Format reference** to guide the layout and task style. Use **Documents** to find and reopen your saved work.
 5. In **Plan**, tell Studio what to create. For example, “Create a 25-minute worksheet for Grade 5. Ask students to distinguish weather from climate and explain two weather elements using the selected materials.” Use **Check materials** beside the generation button to jump to files that are still processing or need attention. Choose **Save plan** to apply your changes. Generate a draft separately when you are ready.
 6. In **Editor**, review the questions, answers, points, and cited excerpts. Edit the draft, open **Preview** to check the copy in the right-hand sheet, and mark it as ready when you’re satisfied. **Export** offers Word files and print views for students or teachers. The teacher copy includes answers and scoring guidance.
@@ -58,7 +66,7 @@ For a Grade 5 geography worksheet on *Wetter und Klima*, use the steps below. En
 
 Accepting a regenerated question saves a version in **History**. **Save version** and saving a changed plan with an existing draft also advance the minor version, for example from **3** to **3.1**. Generating a new draft advances the whole version. The first snapshot starts at **1**, and marking an unchanged saved draft ready keeps its version number. Open **Generation audit** from Plan, Editor, or History to review every generation attempt for the current document.
 
-The workspace **Audit** page shows generation attempts across documents. Search by document title or model, filter by stage, and use **Refresh runs** to check for updated results. Token totals show how many matching runs reported counts. Open a row to inspect the settings recorded for that attempt, reviewer usage, warnings, and outcome. **See document** opens that run in the document’s audit, where you can inspect its source evidence.
+The **AI activity** page shows generation attempts across documents. Search by document title or model, filter by stage, and use **Refresh runs** to check for updated results. Token totals show how many matching runs reported counts. Open a row to inspect the settings recorded for that attempt, reviewer usage, warnings, and outcome. **See document** opens that run in the document’s audit, where you can inspect its source evidence.
 
 To adapt a student worksheet, choose **Simpler wording → Generate simpler wording**. Compare the original and revised wording in the preview and check the answers and scoring. The preview shows how many instructions and questions changed. **Save as separate document** opens an editable copy with its source references preserved. A preview needs a wording change before it can be saved. If you edit the original after generating, create a new preview. Completed previews remain available when you reopen the panel. Ollama provides full text simplification. Demo mode demonstrates the workflow with a small set of wording substitutions.
 

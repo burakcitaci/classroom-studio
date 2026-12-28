@@ -93,7 +93,7 @@
                       [attr.aria-haspopup]="rowDialog() ? 'dialog' : null">
                       <span class="studio-table-record-icon"><studio-icon [name]="rowIcon()" /></span>
                       <span class="studio-table-record-label">
-                        <span [id]="'data-table-row-' + row.id">{{ row.title }}</span>
+                        <span [id]="'data-table-row-' + row.id" [attr.title]="row.title">{{ row.title }}</span>
                         @if (rowSubtitle(); as subtitle) {
                           <small>{{ subtitle(row) }}</small>
                         }
@@ -106,8 +106,7 @@
               }
               <td hlmTd class="data-table-actions-cell">
                 <button hlmBtn variant="ghost" size="icon" type="button" [cdkMenuTriggerFor]="rowMenu"
-                  (click)="$event.stopPropagation()" [attr.aria-label]="rowActionsLabel()"
-                  [attr.aria-describedby]="'data-table-row-' + row.id">
+                  (click)="$event.stopPropagation()" [attr.aria-label]="rowActionsLabel() + ' · ' + row.title">
                   <studio-icon name="more" />
                 </button>
                 <ng-template #rowMenu>
@@ -133,12 +132,16 @@
 
   @if (showFooter()) {
     <footer class="studio-table-footer">
-      @if (remote() && !selectedRows().length) {
-        <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
-      } @else if (bulkActions() && total() !== undefined) {
+      @if (bulkActions() && selectedRows().length && total() === undefined) {
+        <span aria-live="polite" i18n="@@typeBulkCount">{{ selectedRows().length }} selected</span>
+      } @else if (bulkActions() && total() !== undefined && (!remote() || selectedRows().length)) {
         <span aria-live="polite" i18n="@@typeSelectionCount">{{ selectedRows().length }} of {{ total() }} selected</span>
       } @else if (rows().length) {
-        <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
+        @if (lastPage() && total() !== undefined && !selectedOnly()) {
+          <span aria-live="polite" i18n="@@collectionTotal">{{ total() }} records</span>
+        } @else {
+          <span i18n="@@documentRowsOnPage">{{ rows().length }} on this page</span>
+        }
       }
       <div class="data-table-pagination">
         <label>

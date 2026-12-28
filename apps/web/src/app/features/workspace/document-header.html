@@ -5,6 +5,11 @@
     <div class="metadata">
       <studio-status-badge [status]="doc.ready ? 'Ready' : vm.draft ? 'Draft' : 'Planning'" />
       <span class="document-header-metadata">
+        @if (doc.context; as context) {
+          <strong>{{ context.classTitle }}</strong>
+          @if (context.lessonTitle) { · {{ context.lessonTitle }} }
+          ·
+        }
         {{ vm.typeTitle }} · {{ vm.settings.brief.language === 'de' ? ui('German') : ui('English') }}
         @if (vm.settings.brief.subject) {
           · {{ subject }}

@@ -12,7 +12,7 @@
     [cells]="cells" [filters]="filters" [viewActions]="viewActions()" [rowActions]="rowActions" [bulkActions]="bulkActions"
     [status]="status" [empty]="empty" (rowOpen)="edit($event)" />
   <ng-template #filters>
-    <select hlmNativeSelect [ngModel]="audience()" (ngModelChange)="audience.set($event); table.resetPage()"
+    <select hlmNativeSelect [ngModel]="audience()" (ngModelChange)="audience.set($event); table.clearSelection(); table.resetPage()"
       aria-label="Filter by output" i18n-aria-label="@@typeFilterOutput">
       <option value="all" i18n="@@typeAllOutputs">All outputs</option>
       <option value="student">{{ ui('Student copy') }}</option>

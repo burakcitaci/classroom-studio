@@ -5,7 +5,7 @@ import { HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { PageHeader, StatusBadge, designCopy } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
-import { ChangeDetectionStrategy, Component, computed, inject, signal, type OnDestroy, type OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild, type OnDestroy, type OnInit } from '@angular/core';
 import { CreateDocument } from './create-document';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
@@ -92,7 +92,10 @@ export class DocumentsPage implements OnInit, OnDestroy {
     clearTimeout(this.searchTimer);
   }
 
+  private readonly table = viewChild.required(DataTable);
+
   protected filterChanged() {
+    this.table().clearSelection();
     clearTimeout(this.searchTimer);
     this.searchToken++;
     this.loading.set(true);

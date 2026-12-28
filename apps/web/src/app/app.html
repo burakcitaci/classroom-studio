@@ -1,45 +1,14 @@
+<a href="#main-content" (click)="$event.preventDefault(); main.focus()" class="skip-link" i18n="@@skipMain">Skip to content</a>
 <ng-template #navigation let-mobile="mobile">
   <nav class="nav-group" aria-label="Workspace" i18n-aria-label="@@ui_4ca0a75c2b7f">
-    <div class="eyebrow nav-label" i18n="@@ui_4ca0a75c2b7f">Workspace</div>
-    <button
-      class="nav-item"
-      type="button"
-      [class.active]="vm.section === 'classes'"
-      [attr.aria-current]="vm.section === 'classes' ? 'page' : null"
-      [attr.aria-label]="ui('Classes')"
-      (click)="navigate('classes')"
-      ><studio-icon name="book" /><span>{{ ui('Classes') }}</span></button
-    >
-    <button
-      class="nav-item"
-      type="button"
-      [class.active]="vm.section === 'documents'"
-      [attr.aria-current]="vm.section === 'documents' ? 'page' : null"
-      [attr.aria-label]="ui('Documents')"
-      (click)="navigate('documents')"
-      ><studio-icon name="docs" /><span>{{ ui('Documents') }}</span></button
-    >
-    <div class="nav-divider"></div>
-    <button
-      class="nav-item"
-      type="button"
-      [class.active]="vm.section === 'audit'"
-      [attr.aria-current]="vm.section === 'audit' ? 'page' : null"
-      (click)="navigate('audit')"
-      aria-label="Audit"
-      i18n-aria-label="@@auditNav"
-      ><studio-icon name="audit" /><span i18n="@@auditNav">Audit</span></button
-    >
-    <button
-      class="nav-item"
-      type="button"
-      [class.active]="vm.section === 'types'"
-      [attr.aria-current]="vm.section === 'types' ? 'page' : null"
-      (click)="navigate('types')"
-      aria-label="Document types"
-      i18n-aria-label="@@documentTypes"
-      ><studio-icon name="grid" /><span i18n="@@documentTypes">Document types</span></button
-    >
+    @for (destination of destinations; track destination.id) {
+      <button class="nav-item" type="button"
+        [class.active]="currentDestination === destination.id"
+        [attr.aria-current]="currentDestination === destination.id ? 'page' : null"
+        (click)="navigate(destination.id)">
+        <studio-icon [name]="destination.icon" /><span>{{ destination.label }}</span>
+      </button>
+    }
   </nav>
   <div class="sidebar-foot">
     <span class="mode-pill"
@@ -61,12 +30,6 @@
         ><option value="de" lang="de">Deutsch</option></select
       >
     </label>
-    <div class="profile"
-      ><span class="avatar" i18n="@@ui_c2c53d669482">T</span
-      ><div
-        ><strong i18n="@@ui_da33ddcb584a">Teacher</strong><small i18n="@@ui_6caab273e6ad">Local workspace</small></div
-      ></div
-    >
   </div>
 </ng-template>
 
@@ -75,7 +38,7 @@
     ><button
       class="brand"
       type="button"
-      (click)="navigate('classes')"
+      (click)="navigate('today')"
       aria-label="Classroom Studio home"
       i18n-aria-label="@@ui_21048484d610"
       ><span class="logo"><studio-icon name="logo" /></span
@@ -100,11 +63,20 @@
       ><studio-icon name="menu"
     /></button>
     <nav class="breadcrumbs" aria-label="Document navigation" i18n-aria-label="@@documentNavigation">
-      @if (vm.section === 'types') {
+      @if (vm.section === 'today') {
+        <span class="crumb" aria-current="page" i18n="@@todayNav">Today</span>
+      } @else if (vm.section === 'assessments') {
+        <span class="crumb" aria-current="page" i18n="@@assessmentsNav">Assessments</span>
+      } @else if (vm.section === 'types') {
+        <button class="crumb" (click)="navigate('documents')">{{ ui('Documents') }}</button>
+        <studio-icon name="chevron" />
         <span class="crumb" aria-current="page" i18n="@@documentTypes">Document types</span>
       } @else if (vm.section === 'audit') {
-        <span class="crumb" aria-current="page" i18n="@@auditNav">Audit</span>
+        <span class="crumb" aria-current="page" i18n="@@aiActivityNav">AI activity</span>
       } @else if (vm.doc; as doc) {
+        @if (currentDestination === 'assessments') {
+          <button class="crumb" (click)="navigate('assessments')" i18n="@@assessmentsNav">Assessments</button>
+        } @else {
         <button
           class="crumb document-back"
           [disabled]="vm.savingPlan"
@@ -113,6 +85,7 @@
           (click)="navigate('documents')"
           >{{ ui('Documents') }}</button
         >
+        }
         @if (doc.context; as context) {
           <studio-icon name="chevron" /><button
             class="crumb"
@@ -146,12 +119,19 @@
       }
     </nav>
     @if (vm.doc) {
-      <studio-save-indicator [dirty]="vm.dirty" [saving]="vm.savingPlan" />
+      <studio-save-indicator [dirty]="vm.dirty" [saving]="vm.savingChanges" [failed]="vm.saveFailed" />
+      @if (vm.saveFailed && !vm.conflict) {
+        <button hlmBtn variant="outline" size="sm" [disabled]="vm.savingChanges" (click)="vm.retrySave()">{{ ui('Retry') }}</button>
+      }
     }
   </header>
-  <main class="main-content" id="main-content">
+  <main #main class="main-content" id="main-content" tabindex="-1">
     @if (vm.loading) {
       <studio-skeleton />
+    } @else if (vm.section === 'today') {
+      <studio-today-page />
+    } @else if (vm.section === 'assessments') {
+      <studio-assessments-page />
     } @else if (vm.section === 'types') {
       <studio-document-types-manager />
     } @else if (vm.section === 'audit') {

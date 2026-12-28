@@ -1,3 +1,4 @@
+import { finalizedScores } from './review-summary';
 import {
   computed,
   ElementRef,
@@ -98,6 +99,19 @@ export class GradingPanel {
   protected readonly rows = computed(() =>
     this.s.papers().map((p) => ({ ...p, title: p.linkedName || p.studentName || p.paperCode })),
   );
+  protected readonly results = computed(() => {
+    const scores = finalizedScores(this.s.papers());
+    const distribution = new Map<number, number>();
+    for (const score of scores) {
+      distribution.set(score.earned, (distribution.get(score.earned) ?? 0) + 1);
+    }
+    return {
+      approved: scores.length,
+      submitted: this.s.papers().length,
+      distribution: [...distribution].sort(([a], [b]) => a - b),
+    };
+  });
+
   protected readonly visiblePapers = computed(() => {
     const query = this.search().trim().toLowerCase();
     return this.rows().filter(

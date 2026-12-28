@@ -480,6 +480,7 @@ studio-document-workspace {
     margin-bottom: 20px;
   }
   .document-header h1 {
+    overflow-wrap: anywhere;
     font-size: var(--text-page);
     min-width: 0;
     max-width: 100%;
@@ -499,6 +500,7 @@ studio-document-workspace {
     gap: 10px;
   }
   .document-header-metadata {
+    overflow-wrap: anywhere;
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
@@ -555,7 +557,7 @@ studio-document-workspace {
 }
 studio-assessment-brief {
   .work-grid {
-    grid-template-columns: minmax(0, 1.6fr) minmax(270px, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(296px, 1fr);
     grid-template-areas: 'details options';
     align-items: start;
     gap: 24px;
@@ -913,6 +915,22 @@ studio-generation-audit .audit-card:has([data-slot='badge'][data-variant='destru
 }
 studio-document-workspace .tabs {
   background: transparent;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+studio-document-workspace .tabs button.selected {
+  color: var(--foreground);
+  font-weight: 600;
+  border-bottom-color: var(--foreground);
+}
+studio-document-workspace .review-count {
+  color: var(--warning-ink);
+  background: var(--warning-soft);
+  border-radius: var(--radius-control);
+  padding-inline: var(--space-1);
+}
+studio-document-workspace .document-header-details {
+  min-width: 0;
 }
 .source-include {
   display: inline-grid;

@@ -48,6 +48,24 @@
             (change)="fileSelected($event)" />
         }
         @if (s.papers().length) {
+          <section class="review-summary" aria-live="polite">
+            <h2 i18n="@@reviewSummary">Finalized grades · {{ results().approved }} of {{ results().submitted }} papers</h2>
+            @if (results().approved) {
+              <details>
+                <summary i18n="@@reviewDistribution">Points distribution for finalized papers</summary>
+                <table>
+                  <thead><tr><th scope="col" i18n="@@reviewPoints">Points earned</th><th scope="col" i18n="@@reviewCount">Papers</th></tr></thead>
+                  <tbody>
+                    @for (group of results().distribution; track group[0]) {
+                      <tr><th scope="row">{{ group[0] }} / {{ maximum }}</th><td>{{ group[1] }}</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </details>
+            } @else {
+              <p i18n="@@reviewNoScores">Finalize a paper to include its score in the distribution.</p>
+            }
+          </section>
           <studio-data-table
             class="block min-w-0"
             [items]="visiblePapers()"
@@ -204,7 +222,7 @@
                 }
                 <strong
                   >{{ p.finalScore ? t.finalized : t.teacher }} ·
-                  {{ s.dirty() ? currentScore : format(p.teacherScore) }}</strong
+                  {{ p.finalScore ? format(p.finalScore) : s.dirty() ? currentScore : format(p.teacherScore) }}</strong
                 >
                 @if (p.finalized) {
                   <p>{{ p.finalized }}</p>
@@ -258,7 +276,7 @@
               }
               @if (setup.questions[s.index]; as q) {
                 <h3 id="review-task" tabindex="-1">{{ q.number }}. {{ q.prompt }}</h3>
-                <div class="grid gap-4 md:grid-cols-2"
+                <div class="review-evidence"
                   ><section class="min-w-0 rounded-lg border bg-muted p-4">
                     <strong>{{ t.answer }}</strong
                     ><blockquote>
@@ -283,7 +301,10 @@
                     ><div class="stack"
                       ><strong>{{ c.text }} · {{ c.maxPoints }}</strong>
                       @if (s.suggestion(c.id); as a) {
-                        <p>{{ t.ai }} · {{ a.points ?? t.pending }} {{ a.source === 'blank' ? t.blank : a.reason }}</p>
+                        <p class="ai-proposal">{{ t.ai }} · {{ a.points ?? t.pending }} {{ a.source === 'blank' ? t.blank : a.reason }}</p>
+                        @if (!p.finalScore && !s.decisions[c.id]) {
+                          <small i18n="@@reviewNeedsScore">Review the suggestion and enter or accept a score.</small>
+                        }
                         @if (a.quote) {
                           <blockquote class="border-l-2 border-primary pl-3">“{{ a.quote }}”</blockquote>
                         }
@@ -341,7 +362,9 @@
                   ><button hlmBtn variant="outline" [disabled]="!s.dirty()" (click)="s.saveReview()">{{
                     t.saveReview
                   }}</button>
-                  <button hlmBtn [disabled]="s.remaining > 0" (click)="finalize()">{{ t.final }}</button></div
+                  <button hlmBtn [disabled]="s.remaining > 0 || s.busy()"
+                    [attr.aria-label]="t.final + ' · ' + (p.linkedName || p.studentName || p.paperCode)"
+                    (click)="finalize()">{{ t.final }}</button></div
                 >
               }
             </section>

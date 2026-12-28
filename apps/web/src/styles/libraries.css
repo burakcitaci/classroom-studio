@@ -356,7 +356,7 @@ studio-document-types-manager {
   margin-inline-start: auto;
 }
 .studio-table-viewport > .data-table {
-  min-width: 42rem;
+  min-width: 46rem;
   table-layout: fixed;
 }
 .data-table thead {
@@ -374,10 +374,10 @@ studio-document-types-manager {
   width: 52px;
 }
 .data-table .data-table-primary {
-  width: 12rem;
+  width: min(18rem, 32%);
 }
 .data-table .studio-table-record-label {
-  white-space: nowrap;
+  min-width: 0;
 }
 .type-output-cell [data-slot='badge'] {
   white-space: normal;
@@ -401,7 +401,27 @@ studio-document-types-manager {
   outline-offset: -2px;
 }
 .data-table .studio-table-record-label > span,
-.data-table .studio-table-record-label > small,
+.data-table .studio-table-record-label > small {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.data-table th {
+  font-size: var(--text-caption);
+  font-weight: 500;
+  height: 40px;
+  padding-block: 4px;
+}
+.data-table tbody td {
+  height: 48px;
+  padding-block: 6px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.data-table {
+  font-variant-numeric: tabular-nums;
+}
+
 .type-guidance-preview {
   display: block;
   overflow: hidden;

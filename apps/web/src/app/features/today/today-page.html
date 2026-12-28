@@ -1,0 +1,79 @@
+<studio-page-header title="Today" i18n-title="@@todayNav">
+  <button hlmBtn variant="outline" (click)="vm.openClass(undefined, undefined, true)">{{ ui('Classes') }}</button>
+  <button hlmBtn (click)="showCreate.set(true)">{{ ui('Create document') }}</button>
+</studio-page-header>
+<div class="today-grid">
+  <section hlmCard>
+    @if (schedule.error()) {
+      <p role="alert" i18n="@@todayScheduleFailed">Could not load lessons.</p>
+      <button hlmBtn variant="outline" (click)="schedule.reload()">{{ ui('Retry') }}</button>
+    } @else if (schedule.value(); as agenda) {
+      <h2>{{ date.format(agenda.now) }}</h2>
+      @if (agenda.incomplete) {
+        <div role="alert">
+          <span i18n="@@todayIncomplete">Some class schedules could not be loaded.</span>
+          <button hlmBtn variant="outline" size="sm" (click)="schedule.reload()">{{ ui('Retry') }}</button>
+        </div>
+      }
+      @for (entry of agenda.today; track entry.lesson.id) {
+        <button class="today-row" (click)="vm.openClass(entry.classroom.id, entry.lesson.id, true)">
+          <span><strong>{{ entry.lesson.title }}</strong>
+            <small>{{ entry.classroom.title }} · {{ entry.classroom.subject }}</small>
+          </span>
+          <span i18n="@@todayLessonDocs">{{ entry.lesson.documentCount }} documents</span>
+        </button>
+      } @empty {
+        @if (!agenda.incomplete) {
+          <p class="muted" i18n="@@todayEmpty">No lessons scheduled today.</p>
+        }
+      }
+      @if (agenda.next; as entry) {
+        <h2 i18n="@@todayUpcoming">Next teaching day</h2>
+        <button class="today-row" (click)="vm.openClass(entry.classroom.id, entry.lesson.id, true)">
+          <span><strong>{{ entry.lesson.title }}</strong><small>{{ entry.classroom.title }} · {{ entry.classroom.subject }}</small></span>
+          <time [attr.datetime]="entry.day">{{ date.format(parseDate(entry.day + 'T12:00:00')) }}</time>
+        </button>
+      }
+      @if (agenda.classes.length) {
+        <h2>{{ ui('Classes') }}</h2>
+        <div class="button-row">
+          @for (item of agenda.classes.slice(0, 5); track item.id) {
+            <button hlmBtn variant="outline" size="sm" (click)="vm.openClass(item.id, undefined, true)">
+              {{ item.title }} · {{ item.subject }}
+            </button>
+          }
+        </div>
+      }
+    } @else {
+      <studio-skeleton />
+    }
+  </section>
+  <section hlmCard>
+    <h2 i18n="@@todayRecent">Recent documents and reviews</h2>
+    @if (recent.error()) {
+      <p role="alert" i18n="@@todayRecentFailed">Could not load recent work.</p>
+      <button hlmBtn variant="outline" (click)="recent.reload()">{{ ui('Retry') }}</button>
+    } @else if (recent.value(); as records) {
+      @for (record of records; track record.item.id) {
+        <button class="today-row"
+          (click)="openRecent(record.item.id, record.item.status === 'Planning', record.version)">
+          <span><strong>{{ record.item.title }}</strong><small>{{ record.item.context?.classTitle ?? record.item.subject }}</small></span>
+          @if (record.waiting === null) {
+            <span class="muted" i18n="@@todayReviewMissing">Review status unavailable</span>
+          } @else if (record.waiting) {
+            <span class="review" i18n="@@todayWaiting">{{ record.waiting }} awaiting review</span>
+          } @else {
+            <studio-status-badge [status]="record.item.status" />
+          }
+        </button>
+      } @empty {
+        <p class="muted">{{ ui('No documents yet') }}</p>
+      }
+    } @else {
+      <studio-skeleton />
+    }
+  </section>
+</div>
+@if (showCreate()) {
+  <studio-create-document (closed)="showCreate.set(false)" />
+}

@@ -383,6 +383,9 @@ p {
 .save-state.unsaved {
   color: var(--status-planning-ink);
 }
+.save-state.failed {
+  color: var(--critical-ink);
+}
 .save-state.saving {
   color: var(--primary);
 }
