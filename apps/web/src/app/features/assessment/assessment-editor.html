@@ -120,20 +120,6 @@
           </label>
         </fieldset>
       }
-      @if (examPlan && activeTask; as task) {
-        <div class="button-row exam-task-toolbar">
-          <span id="exam-active-task-help" class="sr-only" i18n="@@examTaskActionScope">
-            These actions apply to task {{ taskNumber(task) }}. Choose another active task below.
-          </span>
-          @if (deliverable() !== 'student') {
-            <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
-              aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'rubric')">
-              <studio-icon name="refresh" />
-              <ng-container i18n="@@examRegenerateRubric">Regenerate rubric bullets</ng-container>
-            </button>
-          }
-        </div>
-      }
     </div>
 
     @if (deliverable() !== 'key') {
@@ -318,16 +304,37 @@
                     ><studio-icon name="trash"
                   /></button>
                 </div>
-                @if (deliverable() !== 'student') {
-                  <div class="button-row exam-citations">
-                    @for (source of evidenceFor(assessment, question); track source.id) {
-                      <button hlmBtn type="button" size="sm" variant="outline"
-                        (click)="openCitation(source.id, question.id)">
-                        <studio-icon name="paperclip" /> {{ citationLabel(source) }} · {{ source.ordinal + 1 }}
-                      </button>
+                <div class="task-source-row">
+                  @if (availableTaskSources.length) {
+                    <details class="task-source-picker">
+                      <summary [id]="'task-sources-' + question.id"><studio-icon name="paperclip" /> <ng-container i18n="@@taskSourcesLabel">Sources for this question</ng-container> ({{ selectedTaskSources(question).length }}/{{ availableTaskSources.length }})</summary>
+                      <div class="task-source-options" role="group" [attr.aria-labelledby]="'task-sources-' + question.id">
+                        @for (source of availableTaskSources; track source.id) {
+                          <label class="check-label">
+                            <input hlmCheckbox type="checkbox" [checked]="selectedTaskSources(question).includes(source.id)"
+                              (change)="toggleTaskSource(question, source.id, $any($event.target).checked)" />
+                            {{ source.name }}
+                          </label>
+                        }
+                      </div>
+                    </details>
+                  }
+                  <div class="button-row task-source-actions">
+                    <button hlmBtn variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+                      (click)="vm.generate(question, false, undefined, undefined, undefined, selectedTaskSources(question))"
+                      ><studio-icon name="spark" /> <ng-container i18n="@@ui_4151daffc225">Regenerate question</ng-container></button>
+                    @if (assessment.sections.length > 1) {
+                      <select #destination hlmInput class="small-select"
+                        [attr.aria-label]="ui('Move question ') + (index + 1) + ui(' to section')"
+                        (change)="moveTo(section, question, destination.value)">
+                        <option value="" i18n="@@ui_043a84d18579">Move to section…</option>
+                        @for (other of assessment.sections; track other.id) {
+                          @if (other.id !== section.id) { <option [value]="other.id">{{ other.title }}</option> }
+                        }
+                      </select>
                     }
                   </div>
-                }
+                </div>
                 @if (deliverable() !== 'key') {
                   <label hlmField
                   ><ng-container i18n="@@examPrepdda93f7107d8">Task stem for students (Aufgabenstellung)</ng-container
@@ -366,7 +373,14 @@
                 </div>
                 @if (deliverable() !== 'student') {
                   <div class="teacher-fields">
-                    <h4 i18n="@@examTeacherKeyHeading">Erwartungshorizont (Teacher key)</h4>
+                    <div class="teacher-key-heading">
+                      <h4 i18n="@@examTeacherKeyHeading">Erwartungshorizont (Teacher key)</h4>
+                      <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+                        (click)="vm.generate(question, false, 'rubric', undefined, undefined, selectedTaskSources(question))">
+                        <studio-icon name="spark" />
+                        <ng-container i18n="@@examGenerateAnswerScoring">Generate answer and scoring</ng-container>
+                      </button>
+                    </div>
                     <label hlmField
                       ><ng-container i18n="@@examPrep2acd294c79e0">Expected answers (Erwartungshorizont)</ng-container
                       ><textarea
@@ -387,93 +401,8 @@
                         [ngModel]="scoringGuidance(question)"
                         (ngModelChange)="question.rubric = $event; vm.change()"></textarea>
                     </label>
-                    @for (row of question.rubricRows ?? []; track row; let rowIndex = $index) {
-                      <div class="exam-rubric-row">
-                        <label hlmField>
-                          <ng-container i18n="@@examRubricPoints">Criterion points</ng-container>
-                          <input hlmInput type="number" min="0" max="500" [ngModel]="row.points"
-                            (ngModelChange)="row.points = $event ?? 0; vm.change()" />
-                        </label>
-                        <label hlmField>
-                          <ng-container i18n="@@examRubricCriterion">Expected answer criterion</ng-container>
-                          <textarea hlmTextarea rows="2" maxlength="600" [(ngModel)]="row.text" (ngModelChange)="vm.change()"></textarea>
-                        </label>
-                        <label hlmField>
-                          <ng-container i18n="@@examRubricTag">Criterion tag</ng-container>
-                          <select hlmNativeSelect [(ngModel)]="row.tag" (ngModelChange)="vm.change()">
-                            <option [ngValue]="undefined" i18n="@@examRubricNoTag">None</option>
-                            @for (tag of rubricTags; track tag) {
-                              <option [ngValue]="tag">
-                                @switch (tag) {
-                                  @case ('alternative') { <ng-container i18n="@@examRubricAlternative">Alternative answer</ng-container> }
-                                  @case ('misconception') { <ng-container i18n="@@examRubricMisconception">Common misconception</ng-container> }
-                                  @default { AFB {{ tag }} }
-                                }
-                              </option>
-                            }
-                          </select>
-                        </label>
-                        <label hlmField>
-                          <ng-container i18n="@@examRubricSource">Criterion source</ng-container>
-                          <select hlmNativeSelect [(ngModel)]="row.citation" (ngModelChange)="vm.change()">
-                            <option [ngValue]="undefined" i18n="@@examRubricNoSource">No passage</option>
-                            @for (source of assessment.evidence; track source.id) {
-                              @if (source.use !== 'format') {
-                                <option [ngValue]="source.id">{{ source.name }} · {{ source.ordinal + 1 }}</option>
-                              }
-                            }
-                          </select>
-                        </label>
-                        <button hlmBtn type="button" size="sm" variant="outline" (click)="removeRubricRow(question, rowIndex)"
-                          i18n="@@examRubricRemove">Remove criterion</button>
-                      </div>
-                    }
-                    <div class="button-row">
-                      <button hlmBtn type="button" variant="outline" size="sm" (click)="addRubricRow(question)"
-                        [disabled]="(question.rubricRows?.length ?? 0) >= 12" i18n="@@examRubricAdd">Add rubric criterion</button>
-                      @if (question.rubricRows?.length) {
-                        <span [class.danger]="rubricPoints(question) !== question.points" i18n="@@examRubricSum">
-                          Criteria assign {{ rubricPoints(question) }} of {{ question.points }} points
-                        </span>
-                      }
-                    </div>
-                    @for (source of evidenceFor(assessment, question); track source.id) {
-                      <details class="evidence" [id]="'evidence-' + question.id + '-' + source.id"
-                        ><summary
-                          ><studio-icon name="paperclip" /> {{ source.name }}
-                          <ng-container i18n="@@ui_4b10aa3e6014">· passage</ng-container>
-                          {{ source.ordinal + 1 }}</summary
-                        ><blockquote>{{ source.text }}</blockquote></details
-                      >
-                    }
                   </div>
                 }
-                <div class="button-row mt-3">
-                  <button
-                    hlmBtn
-                    variant="outline"
-                    size="sm"
-                    [disabled]="vm.busy || !!vm.active"
-                    (click)="vm.generate(question)"
-                    ><studio-icon name="spark" />
-                    <ng-container i18n="@@ui_4151daffc225">Regenerate question</ng-container></button
-                  >
-                  @if (assessment.sections.length > 1) {
-                    <select
-                      #destination
-                      hlmInput
-                      class="small-select"
-                      [attr.aria-label]="ui('Move question ') + (index + 1) + ui(' to section')"
-                      (change)="moveTo(section, question, destination.value)">
-                      <option value="" i18n="@@ui_043a84d18579">Move to section…</option>
-                      @for (other of assessment.sections; track other.id) {
-                        @if (other.id !== section.id) {
-                          <option [value]="other.id">{{ other.title }}</option>
-                        }
-                      }
-                    </select>
-                  }
-                </div>
               </article>
             }
           </div>
@@ -561,7 +490,7 @@
                   <div class="button-row">
                     @for (task of passage.questions; track task.id) {
                       <button hlmBtn type="button" variant="link" size="sm"
-                        (click)="openCitation(passage.evidence.id, task.id)">→ Q{{ taskNumber(task) }}</button>
+                        (click)="focusQuestion(task.id)">→ Q{{ taskNumber(task) }}</button>
                     }
                   </div>
                 </div>

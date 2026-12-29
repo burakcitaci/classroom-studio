@@ -433,6 +433,25 @@ test('validation repair requests preserve the required AFB and point corrections
   assert.throws(() => generationSchema.parse({ ...settings, questionId: randomUUID() }));
 });
 
+test('task scoring generation requests an answer and exact criterion points', () => {
+  const ctx = context();
+  const existing = {
+    prompt: 'Explain why basaltic magma flows readily.', answer: 'Old answer.', rubric: 'Old scoring.',
+    points: 7, lines: 4, citations: [],
+  };
+  ctx.existing = existing;
+  ctx.settings.taskEdit = 'rubric';
+  ctx.settings.questionId = randomUUID();
+  const { request } = assessmentDraftRequest(ctx);
+  assert.equal(request.replace.points, 7);
+  assert.match(request.task, /complete expected answer/);
+  assert.match(request.task, /exactly the assigned task points/);
+  const output = { title: 'Scoring draft', instructions: '', sections: [{ title: 'AFB I', instructions: '', questions: [{
+    ...existing, answer: '', rubricRows: [{ points: 7, text: 'Explains viscosity.' }],
+  }] }] };
+  assert.match(draftIssue(output, ctx), /answer and scoring guidance/);
+});
+
 test('AFB prefixes are normalized once even when the model repeats them', () => {
   const title = 'AFB III: AFB III: Transfer und Bewertung – Bewertung von Vulkanlandschaften';
   assert.equal(normalizeSectionHeading(title), 'AFB III: Transfer und Bewertung – Bewertung von Vulkanlandschaften');

@@ -1114,16 +1114,67 @@ studio-assessment-editor > .review-warnings {
 
 studio-assessment-editor .teacher-fields h4 {
   font-weight: 700;
-  margin-bottom: 8px;
+  margin: 0;
 }
 
-.exam-citations {
+studio-assessment-editor .teacher-key-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
 }
 
-.exam-citations [data-slot='button'] {
+studio-assessment-editor .teacher-key-heading [data-slot='button'] {
+  margin-left: auto;
+}
+
+.task-source-row {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.task-source-picker {
   max-width: 100%;
-  white-space: normal;
+}
+
+.task-source-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.task-source-picker summary {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+
+.task-source-picker summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.task-source-options {
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--card);
+}
+
+.task-source-options .check-label {
   overflow-wrap: anywhere;
 }
 
@@ -1163,28 +1214,6 @@ studio-assessment-editor .teacher-fields h4 {
 
 .exam-check-row > span:first-child {
   flex: 1 1 28rem;
-}
-
-.exam-rubric-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  align-items: start;
-  gap: 8px;
-  margin-block: 12px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--card);
-}
-
-.exam-rubric-row label:has(textarea) {
-  grid-column: span 2;
-}
-
-@media (max-width: 560px) {
-  .exam-rubric-row label:has(textarea) {
-    grid-column: 1 / -1;
-  }
 }
 
 .exam-settings-divider {

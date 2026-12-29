@@ -25,6 +25,7 @@ export function applyQuestionPreview(draft: Assessment, job: Job) {
   if (job.settings.taskEdit === 'rubric') {
     updated = {
       ...previous,
+      answer: updated.answer,
       rubric: updated.rubric,
       rubricRows: updated.rubricRows,
       citations: [...new Set([...previous.citations, ...updated.citations])].slice(0, assessmentLimits.citations),

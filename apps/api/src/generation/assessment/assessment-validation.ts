@@ -136,7 +136,7 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
   }
   const requireKey = context.settings.inclusions?.teacher !== false && context.settings.taskEdit !== 'wording';
   const incomplete = requireKey ? questions.flatMap((question, i) =>
-    (!question.answer.trim() && context.settings.taskEdit !== 'rubric') || (question.points > 0 && !question.rubric.trim() && !question.rubricRows?.length) ? [i + 1] : [],
+    !question.answer.trim() || (question.points > 0 && !question.rubric.trim() && !question.rubricRows?.length) ? [i + 1] : [],
   ) : [];
   if (incomplete.length) {
     issues.push(

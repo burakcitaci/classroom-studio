@@ -24,7 +24,6 @@ import {
   type Job,
   type JobSummary,
   type Question,
-  type RubricRow,
   type ReadinessIssue,
 } from '../../../../../../libs/contracts/src';
 import { evidenceFor } from './assessment-evidence';
@@ -102,6 +101,32 @@ export class AssessmentEditor {
   protected readonly copy = designCopy;
   protected readonly showRail = signal(false);
   protected readonly selectedView = signal<'combined' | 'student' | 'key'>('combined');
+  protected readonly taskSources = signal<Record<string, string[]>>({});
+
+  protected get availableTaskSources() {
+    return (this.vm.doc?.sources ?? []).filter((source) =>
+      source.status === 'ready' &&
+      this.vm.settings.sources.some((selection) =>
+        selection.id === source.id && (selection.role === 'content' || selection.role === 'both' || selection.role === 'stimulus')),
+    );
+  }
+
+  protected selectedTaskSources(question: Question) {
+    const available = this.availableTaskSources;
+    const chosen = this.taskSources()[question.id];
+    if (chosen) return chosen.filter((id) => available.some((source) => source.id === id));
+    const cited = new Set(evidenceFor(this.vm.draft, question).map((source) => source.sourceId));
+    const matching = available.filter((source) => cited.has(source.id)).map((source) => source.id);
+    return matching.length ? matching : available.map((source) => source.id);
+  }
+
+  protected toggleTaskSource(question: Question, id: string, checked: boolean) {
+    const selected = this.selectedTaskSources(question);
+    this.taskSources.update((choices) => ({
+      ...choices,
+      [question.id]: checked ? [...selected, id] : selected.filter((item) => item !== id),
+    }));
+  }
 
   protected get multipleOutputs() {
     return this.vm.settings.inclusions?.student !== false && this.vm.settings.inclusions?.teacher !== false;
@@ -151,11 +176,6 @@ export class AssessmentEditor {
     this.vm.change();
   }
 
-  protected citationLabel(evidence: Evidence) {
-    const index = this.vm.settings.sources.filter((source) => source.role === 'stimulus').findIndex(({ id }) => id === evidence.sourceId);
-    return index >= 0 ? 'M' + (index + 1) : evidence.name;
-  }
-
   protected get sourceGroups() {
     const groups = new Map<string, {
       name: string;
@@ -176,11 +196,9 @@ export class AssessmentEditor {
     }));
   }
 
-  protected openCitation(evidenceId: string, questionId: string) {
+  protected focusQuestion(questionId: string) {
     this.activeTaskId.set(questionId);
-    const passage = document.getElementById('evidence-' + questionId + '-' + evidenceId);
-    if (passage instanceof HTMLDetailsElement) passage.open = true;
-    const target = passage?.querySelector('summary') ?? document.getElementById('task-' + questionId);
+    const target = document.getElementById('task-' + questionId);
     target?.scrollIntoView({ block: 'center' });
     if (target instanceof HTMLElement) target.focus({ preventScroll: true });
   }
@@ -249,7 +267,7 @@ export class AssessmentEditor {
 
   protected locateWarning(warning: string) {
     const question = this.warningTask(warning);
-    if (question) this.openCitation('', question.id);
+    if (question) this.focusQuestion(question.id);
   }
 
   protected revealReviewNotes() {
@@ -375,23 +393,6 @@ export class AssessmentEditor {
     } catch (error) {
       this.notifications.error(error instanceof Error ? error.message : String(error));
     }
-  }
-
-  protected rubricTags: NonNullable<RubricRow['tag']>[] = ['I', 'II', 'III', 'alternative', 'misconception'];
-  protected addRubricRow(question: Question) {
-    question.rubricRows ??= [];
-    if (question.rubricRows.length >= assessmentLimits.rubricRows) return;
-    question.rubricRows.push({ points: 0, text: '' });
-    this.vm.change();
-  }
-
-  protected removeRubricRow(question: Question, index: number) {
-    question.rubricRows?.splice(index, 1);
-    this.vm.change();
-  }
-
-  protected rubricPoints(question: Question) {
-    return question.rubricRows?.reduce((total, row) => total + row.points, 0) ?? 0;
   }
 
   protected fixWarning(warning: string) {

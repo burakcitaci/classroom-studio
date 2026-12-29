@@ -94,6 +94,7 @@ export class WorkspaceStore implements OnDestroy {
     retry: () => this.retryGeneration(),
   });
   private readonly viewRevision = signal(0);
+  private readonly taskSourceChoices = new Map<string, string[]>();
 
   provider: 'demo' | 'ollama' | undefined;
   geminiReview = false;
@@ -1097,6 +1098,7 @@ export class WorkspaceStore implements OnDestroy {
     taskEdit?: Generation['taskEdit'],
     taskFinding?: string,
     repairFinding?: string,
+    taskSourceIds?: string[],
   ) {
     if (!this.doc || this.planEditing || this.active || this.busy || !this.provider) return;
     if (!question && !adaptation && this.reviewBlocked) return;
@@ -1114,6 +1116,7 @@ export class WorkspaceStore implements OnDestroy {
     }
     this.error = '';
     this.notice = '';
+    if (question && taskSourceIds) this.taskSourceChoices.set(question.id, taskSourceIds);
     this.busy = true;
     try {
       const id = this.doc.id;
@@ -1121,6 +1124,7 @@ export class WorkspaceStore implements OnDestroy {
       const { generationModel, ...saved } = structuredClone(this.settings);
       const settings: Generation = {
         ...saved,
+        ...(question && taskSourceIds ? { sources: saved.sources.filter((source) => taskSourceIds.includes(source.id)) } : {}),
         ...(this.provider === 'ollama' ? { generationModel } : {}),
         ...(question ? { questionId: question.id } : {}),
         ...(taskEdit ? { taskEdit } : {}),
@@ -1171,7 +1175,8 @@ export class WorkspaceStore implements OnDestroy {
       return;
     }
     if (!question) this.chooseReview('standard');
-    void this.generate(question);
+    void this.generate(question, false, undefined, undefined, undefined,
+      question ? this.taskSourceChoices.get(question.id) : undefined);
   }
 
   async renameVersion(version: Revision, name: string): Promise<boolean> {

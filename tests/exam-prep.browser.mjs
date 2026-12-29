@@ -71,6 +71,47 @@ test('Plan source choice persists in English and German', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });
 
+test('individual question regeneration uses the sources chosen in its editor dropdown', async ({ page }) => {
+  const { url } = await seed(page, { draft: false });
+  await page.getByLabel('Upload source files').setInputFiles([
+    { name: 'Weather.txt', mimeType: 'text/plain', buffer: Buffer.from('Weather describes current atmospheric conditions in a place.') },
+    { name: 'Trade.txt', mimeType: 'text/plain', buffer: Buffer.from('Global trade connects producers and consumers across countries.') },
+  ]);
+  await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
+  const document = await (await page.request.get(url)).json();
+  const question = {
+    id: crypto.randomUUID(), prompt: 'Explain weather.', points: 6, lines: 3,
+    answer: 'Current atmospheric conditions.', rubric: 'Six points for an explanation.', citations: [],
+  };
+  const draft = { title: 'Source exam', instructions: '', teacherNotes: '', warnings: [], evidence: [],
+    sections: [{ id: crypto.randomUUID(), title: 'AFB I', instructions: '', questions: [question] }] };
+  expect((await page.request.patch(url, { data: { edit: document.edit, settings: document.settings, draft } })).ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?document=' + document.id + '&view=editor&lang=de');
+  await expect(page.locator('.task-source-picker summary')).toContainText('Quellen für diese Aufgabe');
+  await expect(page.getByRole('button', { name: 'Antwort und Bewertung erstellen' })).toBeVisible();
+  await expect(page.locator('.task-source-picker')).toContainText('Weather.txt');
+  await expect(page.locator('.task-source-picker')).toContainText('Trade.txt');
+  await page.goto('/?document=' + document.id + '&view=editor&lang=en');
+  await expect(page.locator('.question .evidence')).toHaveCount(0);
+  await page.locator('.task-source-picker summary').click();
+  const picker = page.locator('.task-source-picker');
+  await expect(picker.locator('input[type="checkbox"]')).toHaveCount(2);
+  await picker.getByLabel('Trade.txt').uncheck();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await page.locator('.question').first().evaluate((card) => {
+    const source = card.querySelector('.task-source-picker summary').getBoundingClientRect();
+    const actions = card.querySelector('.task-source-actions').getBoundingClientRect();
+    return Math.abs(source.top - actions.top) <= 2 &&
+      Math.abs(actions.right - card.getBoundingClientRect().right) <= 22;
+  })).toBe(true);
+  await page.getByRole('button', { name: 'Regenerate question' }).click();
+  await expect.poll(async () => (await (await page.request.get(url + '/jobs')).json())[0]?.settings.sources.map((source) => source.id))
+    .toEqual([document.sources.find((source) => source.name === 'Weather.txt').id]);
+  expect((await (await page.request.get(url)).json()).settings.sources).toHaveLength(2);
+});
+
 test('task-scoped suggestions preview and apply only the requested fields', async ({ page }) => {
   const { url, question, working } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
   await page.getByRole('button', { name: 'Fix with AI' }).click();
@@ -81,7 +122,7 @@ test('task-scoped suggestions preview and apply only the requested fields', asyn
   await expect(page.getByRole('button', { name: 'Preview rubric fix' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Combined Prep' }).check();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
-  await expect(page.getByLabel('Expected answer criterion')).not.toHaveValue('');
+  await expect(page.getByLabel('Point breakdown and scoring guidance').first()).not.toHaveValue('');
   await expect.poll(async () => {
     const draft = (await (await page.request.get(url)).json()).draft;
     return draft.sections[0].questions[0].rubricRows?.length;
@@ -111,25 +152,29 @@ test('legacy point scales follow the editor and teacher export', async ({ page }
   expect(await (await page.request.get(url + '/export?copy=teacher&format=print')).text()).toContain('7 Punkte: richtig.');
 });
 
-test('rubric criteria persist and only appear in the teacher export', async ({ page }) => {
-  const { url } = await seed(page);
+test('AI creates point-matched answer and scoring without criterion controls', async ({ page }) => {
+  const { url, question } = await seed(page);
   const first = page.locator('.question').first();
-  await first.getByRole('button', { name: 'Add rubric criterion' }).click();
-  await first.getByLabel('Criterion points').fill('6');
-  await first.getByLabel('Expected answer criterion').fill('MAP_DIRECTION_CRITERION');
-  await first.getByLabel('Criterion tag').selectOption({ label: 'AFB I' });
-  await expect(first.getByText('Criteria assign 6 of 6 points')).toBeVisible();
-  await page.getByRole('button', { name: 'Save version' }).click();
+  await first.getByLabel('Points', { exact: true }).fill('7');
+  await expect(first.getByRole('button', { name: 'Add rubric criterion' })).toHaveCount(0);
+  const heading = first.locator('.teacher-key-heading');
+  const generate = heading.getByRole('button', { name: 'Generate answer and scoring' });
+  await expect(generate).toBeVisible();
+  expect(await heading.evaluate((row) => row.querySelector('button').getBoundingClientRect().right <= row.getBoundingClientRect().right)).toBe(true);
+  await generate.click();
+  await page.getByRole('button', { name: 'Preview rubric fix' }).click();
+  await expect(page.locator('.note-form')).toContainText('7');
+  await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect.poll(async () => {
     const doc = await (await page.request.get(url)).json();
     return doc.draft.sections[0].questions[0].rubricRows;
-  }).toEqual([{ points: 6, text: 'MAP_DIRECTION_CRITERION', tag: 'I' }]);
-  await page.reload();
-  await expect(page.getByLabel('Expected answer criterion')).toHaveValue('MAP_DIRECTION_CRITERION');
+  }).toEqual([expect.objectContaining({ points: 7 })]);
+  await expect(first.getByLabel('Expected answers (Erwartungshorizont)')).not.toHaveValue('');
+  await expect(first.getByLabel('Point breakdown and scoring guidance')).not.toHaveValue('');
   const teacher = await page.request.get(url + '/export?copy=teacher&format=print');
   const student = await page.request.get(url + '/export?copy=student&format=print');
-  expect(await teacher.text()).toContain('MAP_DIRECTION_CRITERION');
-  expect(await student.text()).not.toContain('MAP_DIRECTION_CRITERION');
+  expect(await teacher.text()).toContain('7');
+  expect(await student.text()).not.toContain(question.answer);
 });
 
 test('generation honors the selected deliverables and citation setting', async ({ page }) => {
@@ -236,19 +281,16 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
     const intro = rect('.editor-intro');
     const versions = rect('.editor-snapshot-actions');
     const views = rect('.exam-segments');
-    const taskActions = rect('.exam-task-toolbar');
     const instructions = rect('.editor-instructions textarea');
     return {
       versionsBesideTitle: versions.left >= intro.right && Math.abs(versions.top - intro.top) <= 1,
-      actionsBesideViews: taskActions.left >= views.right &&
-        Math.abs((taskActions.top + taskActions.bottom) - (views.top + views.bottom)) <= 2,
       instructionsFullWidth: Math.abs(instructions.left - views.left) <= 1 &&
         Math.abs(instructions.right - versions.right) <= 1 &&
-        instructions.top > Math.max(views.bottom, taskActions.bottom),
+        instructions.top > views.bottom,
     };
-  })).toEqual({ versionsBesideTitle: true, actionsBesideViews: true, instructionsFullWidth: true });
-  const editorActions = editorCard.locator('.editor-snapshot-actions button, .exam-task-toolbar button');
-  await expect(editorActions).toHaveCount(3);
+  })).toEqual({ versionsBesideTitle: true, instructionsFullWidth: true });
+  const editorActions = editorCard.locator('.editor-snapshot-actions button');
+  await expect(editorActions).toHaveCount(2);
   expect(await editorActions.evaluateAll((buttons) => buttons.every((button) =>
     button.getAttribute('data-size') === 'sm' && button.querySelector('studio-icon') && button.textContent.trim(),
   ))).toBe(true);
@@ -341,6 +383,7 @@ test('document header stays mounted without a document refetch across keyboard a
   expect(iconLabels).toEqual(['Erstellungsprotokoll', 'Dokumentationen', 'Exportieren'].map((label) => ({
     label, tooltip: label, text: '', icons: 1,
   })));
+  await page.evaluate(() => document.fonts.ready);
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     expect(await header.evaluate((element) => {

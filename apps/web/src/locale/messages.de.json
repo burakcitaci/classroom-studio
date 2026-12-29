@@ -918,6 +918,8 @@
     "examRubricSum": "Die Kriterien vergeben {$INTERPOLATION} von {$INTERPOLATION_1} Punkten",
     "examSimplifyTask": "Aufgabenstellung vereinfachen",
     "examRegenerateRubric": "Bewertungskriterien neu erstellen",
+    "taskSourcesLabel": "Quellen für diese Aufgabe",
+    "examGenerateAnswerScoring": "Antwort und Bewertung erstellen",
     "examRubricPointsMismatch": "Bei Aufgabe {$question} muss die Summe der Kriterienpunkte der Aufgabenpunktzahl entsprechen.",
     "examTaskEvidenceLimit": "Die Textstellen konnten nicht übernommen werden. Entferne ungenutzte Belege oder versuche es mit weniger Quellen.",
     "examPreviewWording": "Vorschau der Aufgabenformulierung",

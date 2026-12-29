@@ -918,6 +918,8 @@
     "examRubricSum": "Criteria assign {$INTERPOLATION} of {$INTERPOLATION_1} points",
     "examSimplifyTask": "Simplify task wording",
     "examRegenerateRubric": "Regenerate rubric bullets",
+    "taskSourcesLabel": "Sources for this question",
+    "examGenerateAnswerScoring": "Generate answer and scoring",
     "examRubricPointsMismatch": "Question {$question} rubric points must match its task points.",
     "examTaskEvidenceLimit": "This task edit could not add its source passages. Remove unused evidence or retry with fewer sources.",
     "examPreviewWording": "Preview task wording",
