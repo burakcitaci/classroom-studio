@@ -209,18 +209,20 @@ test('class materials and duplicates can be reused from a filed document', async
   const context = { classId: createdClass.id, lessonId: null };
   const doc = await (await page.request.post('/api/documents', { data: { kind: 'Worksheet', context } })).json();
   const other = await (await page.request.post('/api/documents', { data: { kind: 'Worksheet', context } })).json();
-  await page.request.post('/api/documents/' + doc.id + '/notes', {
+  const note = await (await page.request.post('/api/documents/' + doc.id + '/notes', {
     data: { name: 'Reusable map notes', text: 'Map scales show distance.' },
-  });
+  })).json();
+  expect((await page.request.post('/api/documents/' + doc.id + '/sources/' + note.id + '/share')).ok()).toBe(true);
 
   await page.goto('/?document=' + doc.id + '&view=brief&lang=en');
-  await page.getByLabel('Source actions').click();
-  await page.getByRole('button', { name: 'Save to class materials' }).click();
+  await expect(page.getByLabel('Source actions')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Save to class materials' })).toHaveCount(0);
   await page.getByText('More ways to add materials', { exact: true }).click();
   await page.getByText('Class materials', { exact: true }).click();
   await expect(page.getByRole('button', { name: 'Added', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Archive source' }).click();
-  await expect(page.getByRole('button', { name: 'Archive source' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Remove from document Reusable map notes' }).click();
+  await expect(page.getByRole('button', { name: 'Remove from document Reusable map notes' })).toHaveCount(0);
+  expect((await (await page.request.get('/api/documents/' + doc.id)).json()).sources[0].archived).toBe(true);
 
   await page.goto('/?document=' + other.id + '&view=brief&lang=en');
   await page.getByText('More ways to add materials', { exact: true }).click();
@@ -323,7 +325,7 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   await allTopics.check();
   await expect(unassigned).toBeChecked();
   await dialog.getByRole('button', { name: 'Create document', exact: true }).click();
-  await expect(page.getByText('3 staged', { exact: true })).toBeVisible();
+  await expect(page.getByText('3 selected', { exact: true })).toBeVisible();
   const wholeClassId = new URL(page.url()).searchParams.get('document');
   const wholeClass = await (await page.request.get('/api/documents/' + wholeClassId)).json();
   expect(wholeClass.sources).toHaveLength(3);

@@ -44,11 +44,10 @@ test('complete assessment workflow survives reload and keeps teacher content out
   ]);
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
   await expect(page.getByText('No selectable text found.', { exact: false })).toBeVisible();
-  await page.getByRole('checkbox', { name: 'Use Scanned handout.pdf' }).uncheck();
-  await page.getByLabel('Role for Format example.docx').selectOption('format');
-  await expect(page.getByLabel('Role for Format example.docx')).toHaveValue('format');
-  await page.getByLabel('Role for Teaching materials.txt').selectOption('stimulus');
-  await expect(page.locator('.source-card').filter({ hasText: 'Teaching materials.txt' }).getByText('M1', { exact: true })).toBeVisible();
+  await page.getByLabel('Source use Scanned handout.pdf').selectOption({ label: 'Ignore' });
+  await expect(page.getByLabel('Source use Scanned handout.pdf')).toHaveValue('');
+  await expect(page.getByLabel('Source use Format example.docx').locator('option')).toHaveCount(2);
+  await expect(page.getByLabel('Source use Teaching materials.txt')).toHaveValue('content');
   await page.locator('.source-card').filter({ hasText: 'Teaching materials.txt' }).getByRole('button', { name: 'Preview extracted text' }).click();
   await expect(page.getByText('arrows show the direction of energy transfer', { exact: false }).first()).toBeVisible();
   await page.getByText('More ways to add materials', { exact: true }).click();
@@ -64,6 +63,20 @@ test('complete assessment workflow survives reload and keeps teacher content out
   );
   await page.getByRole('button', { name: 'Add notes' }).click();
   await expect(page.getByText('Pasted notes', { exact: true })).toBeVisible();
+  const documentId = new URL(page.url()).searchParams.get('document');
+  const documentUrl = '/api/documents/' + documentId;
+  await expect.poll(async () => (await (await page.request.get(documentUrl)).json()).settings.sources.length).toBe(3);
+  const current = await (await page.request.get(documentUrl)).json();
+  const sources = current.settings.sources.map((source) => ({
+    ...source,
+    role: current.sources.find((item) => item.id === source.id)?.name === 'Teaching materials.txt'
+      ? 'stimulus'
+      : current.sources.find((item) => item.id === source.id)?.name === 'Format example.docx'
+        ? 'format'
+        : source.role,
+  }));
+  expect((await page.request.patch(documentUrl, { data: { edit: current.edit, settings: { ...current.settings, sources }, draft: current.draft } })).ok()).toBe(true);
+  await page.reload();
   await page.getByText('Advanced settings', { exact: true }).click();
   await page.getByRole('radio', { name: /Graph/ }).check();
   await page.getByRole('button', { name: 'Generate exam draft' }).click();
@@ -205,7 +218,8 @@ test('mobile library and example workspace fit the viewport and automatically se
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
   await page.getByText('Advanced settings', { exact: true }).click();
   await expect(page.getByRole('radio', { name: /Basic/ })).toBeChecked();
-  await expect(page.getByLabel('Role for Sample exam.txt')).toHaveValue('format');
+  await expect(page.getByLabel('Source use Sample exam.txt')).toHaveValue('content');
+  await expect(page.locator('.source-card').filter({ hasText: 'Sample exam.txt' }).getByText('Match this format')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.screenshot({ path: info.outputPath('desktop-brief.png'), fullPage: true });

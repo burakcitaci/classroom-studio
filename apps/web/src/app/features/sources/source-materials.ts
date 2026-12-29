@@ -1,17 +1,17 @@
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmCheckbox } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { ui } from '../../core/i18n/ui-messages';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
-import { roleLabels, type ClassMaterial, type Source, type SourceRole } from '../../../../../../libs/contracts/src';
+import { roleLabels, type ClassMaterial, type Source } from '../../../../../../libs/contracts/src';
 
 @Component({
   selector: 'studio-source-materials',
-  imports: [HlmCard, HlmCheckbox, HlmButton, HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmBadge, FormsModule, Icon],
+  imports: [HlmCard, HlmButton, HlmField, HlmInput, HlmNativeSelect, HlmTextarea, HlmBadge, FormsModule, Icon],
   templateUrl: './source-materials.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -22,25 +22,14 @@ export class SourceMaterials {
   protected get vm() {
     return this.workspace.view;
   }
-  protected sourceRoles(selected?: SourceRole): SourceRole[] {
-    const choices: SourceRole[] = ['stimulus', 'answerKey', 'format', 'teacherReference'];
-    if (selected === 'content' || selected === 'both') choices.push(selected);
-    return choices;
-  }
-
   protected readonly roleLabels = roleLabels;
-  protected chooseRole(source: Source, role: SourceRole | '') {
+  protected chooseRole(source: Source, role: 'content' | '') {
     if (!role) {
       this.vm.selectSource(source, false);
       return;
     }
-    if (!this.vm.role(source.id)) this.vm.selectSource(source, true);
-    this.vm.changeRole(source.id, role);
-  }
-
-  protected stimulusLabel(id: string) {
-    return this.materialLabel(id) ??
-      'M' + (this.vm.settings.sources.filter((source) => source.role === 'stimulus').length + 1);
+    if (this.vm.role(source.id)) this.vm.changeRole(source.id, 'content');
+    else this.vm.selectSource(source, true);
   }
 
   protected materialLabel(id: string) {
@@ -59,16 +48,20 @@ export class SourceMaterials {
     await this.updateMaterials(async () => this.materials.set(await this.vm.loadMaterials()));
   }
 
-  protected async share(source: Source) {
-    await this.updateMaterials(async () => this.materials.set(await this.vm.shareMaterial(source)));
-  }
-
   protected async attach(material: ClassMaterial) {
     await this.updateMaterials(() => this.vm.attachMaterial(material.id));
   }
 
   protected attached(material: ClassMaterial) {
     return this.vm.activeSources.some((source) => source.id === material.id || source.materialId === material.id);
+  }
+
+  protected remove(source: Source) {
+    if (source.type === 'file' && source.status === 'error' && !source.retryable) {
+      void this.vm.removeSource(source);
+    } else {
+      void this.vm.archiveSource(source);
+    }
   }
 
   private async updateMaterials(work: () => Promise<void>) {

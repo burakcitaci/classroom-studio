@@ -34,6 +34,43 @@ async function seed(page, { draft = true, warnings = [], targetPoints = 12 } = {
   return { url, question, working };
 }
 
+test('Plan source choice persists in English and German', async ({ page }) => {
+  const { url } = await seed(page, { draft: false });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Upload source files').setInputFiles({
+    name: 'Climate notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Climate describes long-term weather patterns.'),
+  });
+  await expect(page.getByText('Indexed', { exact: true })).toBeVisible();
+  const english = page.getByLabel('Source use Climate notes.txt');
+  await expect(english.locator('option')).toHaveText(['Use this content', 'Ignore']);
+  await english.selectOption({ label: 'Ignore' });
+  await expect.poll(async () => (await (await page.request.get(url)).json()).settings.sources).toEqual([]);
+  await page.reload();
+  await expect(page.getByLabel('Source use Climate notes.txt')).toHaveValue('');
+
+  const documentId = new URL(page.url()).searchParams.get('document');
+  await page.goto('/?document=' + documentId + '&view=brief&lang=de');
+  const german = page.getByLabel('Verwendung der Quelle Climate notes.txt');
+  await expect(german.locator('option')).toHaveText(['Diesen Inhalt nutzen', 'Ignorieren']);
+  const remove = page.getByRole('button', { name: 'Aus Dokument entfernen Climate notes.txt' });
+  await expect(remove.locator('studio-icon[name="trash"]')).toBeVisible();
+  expect(await remove.evaluate((button) => {
+    const select = button.parentElement.querySelector('select').getBoundingClientRect();
+    const icon = button.getBoundingClientRect();
+    return icon.left >= select.right && Math.abs(icon.top - select.top) < 2;
+  })).toBe(true);
+  await german.selectOption({ label: 'Diesen Inhalt nutzen' });
+  await expect.poll(async () => (await (await page.request.get(url)).json()).settings.sources.map((item) => item.role)).toEqual(['content']);
+  await remove.click();
+  await expect.poll(async () => {
+    const document = await (await page.request.get(url)).json();
+    return [document.sources[0].archived, document.settings.sources.length];
+  }).toEqual([true, 0]);
+  await page.reload();
+  await expect(page.getByLabel('Verwendung der Quelle Climate notes.txt')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
 test('task-scoped suggestions preview and apply only the requested fields', async ({ page }) => {
   const { url, question, working } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
   await page.getByRole('button', { name: 'Fix with AI' }).click();
@@ -143,9 +180,19 @@ test('student package keeps the original illustrated stimulus byte for byte', as
     { name: 'Private key.txt', mimeType: 'text/plain', buffer: Buffer.from('PRIVATE_SOURCE') },
   ]);
   await expect(page.getByText('Indexed', { exact: true })).toHaveCount(2);
-  await page.getByLabel('Role for Map.docx').selectOption('stimulus');
-  await page.getByLabel('Role for Scanned map.pdf').selectOption('stimulus');
-  await page.getByLabel('Role for Private key.txt').selectOption('answerKey');
+  await expect.poll(async () => (await (await page.request.get(url)).json()).settings.sources.length).toBe(3);
+  const uploaded = await (await page.request.get(url)).json();
+  const legacyRoles = new Map([
+    ['Map.docx', 'stimulus'],
+    ['Scanned map.pdf', 'stimulus'],
+    ['Private key.txt', 'answerKey'],
+  ]);
+  const sources = uploaded.settings.sources.map((source) => ({
+    ...source,
+    role: legacyRoles.get(uploaded.sources.find((item) => item.id === source.id)?.name) ?? source.role,
+  }));
+  expect((await page.request.patch(url, { data: { edit: uploaded.edit, settings: { ...uploaded.settings, sources }, draft: uploaded.draft } })).ok()).toBe(true);
+  await page.reload();
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.locator('.exam-export-menu > summary').click();
@@ -259,9 +306,9 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
     name: 'Berlin map.txt', mimeType: 'text/plain', buffer: Buffer.from('Berlin-Neukoelln is in the southeast of central Berlin.'),
   });
   await expect(plan.getByText('Indexed', { exact: true })).toBeVisible();
-  await plan.getByRole('checkbox', { name: 'Use Berlin map.txt' }).uncheck();
-  await expect(plan.getByLabel('Role for Berlin map.txt')).toBeVisible();
-  await plan.getByLabel('Role for Berlin map.txt').selectOption({ label: 'Student stimulus (M1)' });
+  await plan.getByLabel('Source use Berlin map.txt').selectOption({ label: 'Ignore' });
+  await expect(plan.getByLabel('Source use Berlin map.txt')).toHaveValue('');
+  await plan.getByLabel('Source use Berlin map.txt').selectOption({ label: 'Use this content' });
   await expect(plan.getByRole('button', { name: 'Generate exam draft' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Open exam editor →' })).toHaveCount(0);
 });

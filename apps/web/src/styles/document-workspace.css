@@ -265,14 +265,23 @@ studio-source-materials {
     height: 28px;
     border-radius: 6px;
   }
+  .source-controls {
+    display: flex;
+    align-items: center;
+    justify-self: end;
+    gap: 8px;
+    width: min(100%, 300px);
+  }
+  .source-role {
+    flex: 1;
+    min-width: 0;
+  }
   .source-role select {
     padding: 6px 7px;
     font-size: 12px;
   }
-  .source-actions {
-    grid-column: -2 / -1;
-    justify-self: end;
-    grid-row: 2;
+  .source-controls button {
+    flex: none;
   }
   .source-error {
     grid-column: 1 / -1;
@@ -288,6 +297,10 @@ studio-source-materials {
   @media (max-width: 460px) {
     .source-card {
       grid-template-columns: 1fr;
+    }
+    .source-controls {
+      grid-column: 1;
+      justify-self: stretch;
     }
   }
 }
@@ -931,17 +944,6 @@ studio-document-workspace .review-count {
 }
 studio-document-workspace .document-header-details {
   min-width: 0;
-}
-.source-include {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-}
-@media (max-width: 767px) {
-  .source-include {
-    min-height: 44px;
-    min-width: 44px;
-  }
 }
 .version-custom-name {
   display: block;

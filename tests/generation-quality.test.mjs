@@ -18,6 +18,7 @@ import {
   validateAssessment,
 } from '../dist/api/apps/api/src/generation/assessment/assessment-validation.js';
 import { generationParameters } from '../dist/api/apps/api/src/generation/generation-defaults.js';
+import { prepareGenerationSources } from '../dist/api/apps/api/src/generation/generation-sources.js';
 import { abiturTaskSlots } from '../dist/api/apps/api/src/generation/assessment/assessment-task-plan.js';
 import { OllamaGenerator } from '../dist/api/apps/api/src/providers/ollama-generator.js';
 import { simplifyWording } from '../dist/api/apps/api/src/generation/assessment/simpler-wording.js';
@@ -95,6 +96,32 @@ function context() {
     ],
   };
 }
+
+test('generation sends only sources selected for content to the model', async () => {
+  const selected = { id: randomUUID(), name: 'Selected notes.txt', type: 'note', status: 'ready', chunks: 1 };
+  const ignored = { id: randomUUID(), name: 'Ignored notes.txt', type: 'note', status: 'ready', chunks: 1 };
+  const chunks = new Map([
+    [selected.id, [{ id: randomUUID(), ordinal: 0, text: 'Selected fact about climate.' }]],
+    [ignored.id, [{ id: randomUUID(), ordinal: 0, text: 'Ignored fact about climate.' }]],
+  ]);
+  const read = [];
+  const store = {
+    sources: async () => [selected, ignored],
+    chunks: async (id) => { read.push(id); return chunks.get(id); },
+  };
+  const index = { prepare: async () => {}, search: async () => [] };
+  const ctx = context();
+  ctx.settings.rag = 'Off';
+  ctx.settings.sources = [{ id: selected.id, role: 'content' }];
+  const { evidence } = await prepareGenerationSources(
+    store, index,
+    { documentId: randomUUID(), settings: ctx.settings, extractExamFacts: false },
+    { warnings: [], evidence: [] },
+  );
+  assert.deepEqual(read, [selected.id]);
+  assert.deepEqual(evidence.map((item) => item.text), ['Selected fact about climate.']);
+  assert.deepEqual(assessmentDraftRequest({ ...ctx, evidence }).request.evidence.map((item) => item.title), [selected.name]);
+});
 
 function completeDraft() {
   const question = (prompt) => ({
