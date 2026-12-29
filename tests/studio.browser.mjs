@@ -168,7 +168,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
 
   await page.getByRole('button', { name: 'Generation audit', exact: true }).click();
   await page.getByRole('button', { name: /Draft generation.*Graph.*succeeded/ }).click();
-  await expect(page.getByText('assessment-v9')).toBeVisible();
+  await expect(page.getByText('assessment-v10')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Open resulting version 1' })).toBeVisible();
   await page
     .locator('.audit-detail .evidence summary')

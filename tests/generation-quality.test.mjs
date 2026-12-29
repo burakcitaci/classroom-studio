@@ -213,6 +213,41 @@ test('respects explicit smaller scope and keeps ordinary quizzes and teacher gui
   assert.match(draftIssue(unsupported, context()), /Ground AFB II/);
 });
 
+test('a PDF citation must match the topic of its student task when two PDFs are selected', () => {
+  const ctx = context();
+  const weather = randomUUID();
+  const globalization = randomUUID();
+  ctx.settings.sources = [{ id: weather, role: 'content' }, { id: globalization, role: 'content' }];
+  ctx.evidence = [
+    { id: randomUUID(), sourceId: weather, name: 'Wetter_und_Klima.pdf', ordinal: 1, text: 'Wetter beschreibt kurzfristige atmosphärische Zustände.', use: 'content' },
+    { id: randomUUID(), sourceId: globalization, name: 'Globalisierung.pdf', ordinal: 63, text: 'Globalisierung verbindet internationale Lieferketten.', use: 'content' },
+  ];
+  const draft = completeDraft();
+  const questions = draft.sections.flatMap((section) => section.questions);
+  const prompts = [
+    'Beschreiben Sie das Wetter.',
+    'Nennen Sie ein Merkmal der Globalisierung.',
+    'Analysieren Sie die Unterschiede zwischen zwei Wetterlagen.',
+    'Vergleichen Sie zwei Klimatypen.',
+    'Beurteilen Sie die Folgen der Globalisierung für Lieferketten.',
+    'Bewerten Sie die Folgen des Klimawandels.',
+  ];
+  questions.forEach((question, index) => {
+    question.prompt = prompts[index];
+    question.citations = [index === 1 || index === 2 || index === 4 ? 2 : 1];
+  });
+  assert.deepEqual(assessmentDraftRequest(ctx).request.sourceCoverage, [
+    { source: 'Wetter_und_Klima.pdf', citations: [1] },
+    { source: 'Globalisierung.pdf', citations: [2] },
+  ]);
+  assert.match(draftIssue(draft, ctx), /Task 3 cites "Globalisierung.pdf" without addressing its topic/);
+  questions[2].prompt = 'Analysieren Sie die Globalisierung internationaler Lieferketten.';
+  assert.equal(draftIssue(draft, ctx), undefined);
+  ctx.settings.inclusions = { ...ctx.settings.inclusions, citations: false };
+  questions.forEach((question) => { question.citations = []; });
+  assert.equal(draftIssue(draft, ctx), undefined);
+});
+
 test('rejects a chemistry exam title for a geography plan and accepts geography tasks that mention chemistry', () => {
   const ctx = context();
   ctx.settings.brief.subject = 'Geografie';
@@ -445,6 +480,34 @@ for (const rag of ['Basic', 'Advanced', 'Graph']) {
       evidence.map((item) => item.text),
       [texts[3]],
     );
+  });
+}
+
+for (const rag of ['Basic', 'Advanced', 'Graph']) {
+  test(rag + ' reserves a topic passage from each selected PDF', async () => {
+    const ctx = context();
+    ctx.settings.rag = rag;
+    ctx.settings.topK = 3;
+    ctx.settings.brief.subject = 'Geography';
+    ctx.settings.brief.topics = 'Weather';
+    const weather = { id: randomUUID(), name: 'Weather_and_Climate.pdf', type: 'file', role: 'content' };
+    const globalization = { id: randomUUID(), name: 'Globalisierung.pdf', type: 'file', role: 'content' };
+    const passages = new Map([
+      [weather.id, ['Weather describes daily atmospheric changes.', 'Climate describes long-term weather patterns.', 'Weather fronts bring rain.']],
+      [globalization.id, ['Trade grows across borders.', 'Globalisierung verbindet internationale Lieferketten.']],
+    ]);
+    const chunks = new Map([...passages].map(([sourceId, texts]) => [sourceId, texts.map((text, ordinal) => ({
+      id: randomUUID(), sourceId, ordinal, text,
+    }))]));
+    const rankedWeather = chunks.get(weather.id).map((chunk, index) => ({ id: chunk.id, score: 1 - index / 10 }));
+    const index = { prepare: async () => {}, search: async () => rankedWeather };
+    const evidence = await retrieve(index, randomUUID(), ctx.settings, [weather, globalization], (id) => chunks.get(id));
+    assert.equal(evidence.length, 3);
+    assert.deepEqual(new Set(evidence.map((item) => item.sourceId)), new Set([weather.id, globalization.id]));
+    assert.ok(evidence.some((item) => item.text.includes('Globalisierung verbindet')));
+    ctx.settings.topK = 5;
+    const expanded = await retrieve(index, randomUUID(), ctx.settings, [weather, globalization], (id) => chunks.get(id));
+    assert.equal(expanded.filter((item) => item.sourceId === globalization.id).length, 2);
   });
 }
 

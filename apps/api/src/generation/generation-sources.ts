@@ -76,6 +76,19 @@ export async function prepareGenerationSources(
   }
   const evidence = await retrieve(index, documentId, retrievalSettings, usable, chunksForSource, existing?.prompt);
   audit.evidence = evidence;
+  if (retrievalSettings.rag !== 'Off') {
+    const missing = selected.find((source) =>
+      (source.role === 'content' || source.role === 'both') &&
+      source.type === 'file' && source.status === 'ready' && source.chunks > 0 &&
+      !examPassages.some((item) => item.sourceId === source.id) &&
+      !evidence.some((item) => item.sourceId === source.id && item.use === 'content'),
+    );
+    if (missing) {
+      throw new ProviderError(
+        'No useful excerpts were found in “' + missing.name + '”. Check its indexed text or set it to Ignore.',
+      );
+    }
+  }
   if (retrievalSettings.rag !== 'Off' && !evidence.some((item) => item.use === 'content') && !examPassages.length) {
     throw new ProviderError(
       'No useful content excerpts were found. Try different materials, choose another mode, or switch to Off.',

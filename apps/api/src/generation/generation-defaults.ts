@@ -1,7 +1,7 @@
 import type { Generation } from '../../../../libs/contracts/src/index';
 import { assessmentRequirements } from './assessment/assessment-requirements';
 
-export const PROMPT_VERSION = 'assessment-v9';
+export const PROMPT_VERSION = 'assessment-v10';
 export const generationPromptVersion = (settings: Generation) =>
   settings.taskEdit ? 'task-edit-v1' : settings.questionId ? 'replacement-v1' : PROMPT_VERSION;
 export const defaultSampling = { temperature: 0.2, seed: 42, numPredict: 5500 };

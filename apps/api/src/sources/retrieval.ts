@@ -123,7 +123,7 @@ export async function retrieve(
   const evidence: Evidence[] = [];
   const corpus: Evidence[] = [];
   const eligible: Passage[] = [];
-  const indexed: { sourceId: string; chunks: Passage[] }[] = [];
+  const indexed: { sourceId: string; name: string; chunks: Passage[] }[] = [];
   for (const source of selected) {
     const chunks = getChunks(source.id);
     const map = (chunk: Passage, use: Evidence['use']): Evidence => ({
@@ -146,7 +146,7 @@ export async function retrieve(
     if (source.type === 'note') {
       evidence.push(...chunks.slice(0, 2).map((chunk) => map(chunk, 'notes')));
     } else if (settings.rag !== 'Off' && chunks.length) {
-      indexed.push({ sourceId: source.id, chunks });
+      indexed.push({ sourceId: source.id, name: source.name, chunks });
       const substantive = chunks.filter(
         (chunk) =>
           !isReferenceBoilerplate(chunk.text) &&
@@ -191,10 +191,36 @@ export async function retrieve(
   const tokenLists = new Map(corpus.map((item) => [item.id, terms(item.text)]));
   const vocabularies = new Map([...tokenLists].map(([id, words]) => [id, new Set(words)]));
   const safeVector = vector.filter((hit) => byId.has(hit.id));
+  // Global ranking can fill the whole excerpt budget from one PDF. Reserve
+  // topic-bearing passages from each selected file before adding ranked hits.
+  const excerptLimit = Math.max(settings.topK, indexed.length);
+  const sourceAnchors = (scores: Map<string, number>) =>
+    indexed.length < 2
+      ? []
+      : indexed.flatMap(({ sourceId, name }) => {
+          const titleWords = new Set(
+            terms(name.replace(/[_-]/g, ' ')).filter(
+              (word) => !/^(?:pdf|docx|klasse|class|geographie|geography|material|source|scan|notes?|bpb)$/.test(word),
+            ),
+          );
+          const candidates = corpus.filter((item) => item.sourceId === sourceId);
+          candidates.sort(
+            (a, b) =>
+              shared(titleWords, vocabularies.get(b.id)!).length -
+                shared(titleWords, vocabularies.get(a.id)!).length ||
+              (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0) ||
+              a.ordinal - b.ordinal,
+          );
+          return candidates.slice(0, Math.min(2, Math.floor(excerptLimit / indexed.length)));
+        });
   if (settings.rag === 'Basic') {
+    const anchors = sourceAnchors(new Map(safeVector.map((hit) => [hit.id, hit.score])));
+    const ranked = [...anchors, ...safeVector.map((hit) => ({ ...byId.get(hit.id)!, score: hit.score }))];
     return [
       ...evidence,
-      ...safeVector.slice(0, settings.topK).map((hit) => ({ ...byId.get(hit.id)!, score: hit.score })),
+      ...ranked
+        .filter((item, index) => ranked.findIndex((other) => other.id === item.id) === index)
+        .slice(0, excerptLimit),
     ];
   }
 
@@ -204,11 +230,11 @@ export async function retrieve(
   }
   const ordered = [...scores].sort((a, b) => b[1] - a[1]);
   const ranked: Evidence[] = [];
-  const add = (item: Evidence) => {
+  const add = (item: Evidence, guaranteed = false) => {
     if (
-      ranked.length >= settings.topK ||
+      ranked.length >= excerptLimit ||
       ranked.some(
-        (row) => row.id === item.id || closeText(vocabularies.get(row.id)!, vocabularies.get(item.id)!) >= 0.75,
+        (row) => row.id === item.id || (!guaranteed && closeText(vocabularies.get(row.id)!, vocabularies.get(item.id)!) >= 0.75),
       )
     )
       return false;
@@ -216,7 +242,9 @@ export async function retrieve(
     return true;
   };
 
-  if (settings.rag === 'Graph' && settings.topK > 1) {
+  for (const item of sourceAnchors(scores)) add(item, true);
+
+  if (settings.rag === 'Graph' && excerptLimit > 1) {
     const anchors = Math.max(1, Math.floor(settings.topK / 2));
     for (const [id, score] of ordered) {
       if (ranked.length >= anchors) break;
@@ -225,7 +253,7 @@ export async function retrieve(
     let frontier = ranked.map((item) => ({ item, path: [title(item)] }));
     const visited = new Set(ranked.map((item) => item.id));
     const budget = 40;
-    for (let depth = 0; depth < settings.hops && ranked.length < settings.topK && visited.size < budget; depth++) {
+    for (let depth = 0; depth < settings.hops && ranked.length < excerptLimit && visited.size < budget; depth++) {
       const next: typeof frontier = [];
       for (const anchor of frontier) {
         const words = vocabularies.get(anchor.item.id)!;
@@ -240,7 +268,7 @@ export async function retrieve(
           .sort((a, b) => Number(b.adjacent) - Number(a.adjacent) || b.topics.length - a.topics.length)
           .slice(0, 5);
         for (const neighbor of neighbors) {
-          if (visited.has(neighbor.item.id) || visited.size >= budget || ranked.length >= settings.topK) continue;
+          if (visited.has(neighbor.item.id) || visited.size >= budget || ranked.length >= excerptLimit) continue;
           visited.add(neighbor.item.id);
           const relation = neighbor.adjacent
             ? 'Nearby passage'

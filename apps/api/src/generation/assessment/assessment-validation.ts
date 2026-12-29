@@ -4,6 +4,7 @@ import type { GenerationContext } from '../generation-provider';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
 import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
 import { applyPointBudget } from './assessment-task-plan';
+import { sourceCoverageIssues } from './assessment-source-coverage';
 import { comparable, examQuestionCheck } from './exam-reference';
 
 export class InvalidAssessmentError extends Error {}
@@ -123,6 +124,7 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
       }
     }
   }
+  issues.push(...sourceCoverageIssues(output, context));
   if (context.existing && questions[0].points !== context.existing.points)
     issues.push('Keep the original point value for the replacement question.');
   if (context.settings.inclusions?.citations !== false &&
