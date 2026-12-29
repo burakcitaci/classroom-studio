@@ -32,7 +32,6 @@ import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop 
 import { designCopy } from '../../shared/studio-ui';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
-import { SimplerWording } from './simpler-wording';
 
 type Section = Assessment['sections'][number];
 
@@ -54,7 +53,6 @@ type Section = Assessment['sections'][number];
     CdkDragHandle,
     CdkDropList,
     HlmSheet,
-    SimplerWording,
   ],
   templateUrl: './assessment-editor.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -120,7 +118,6 @@ export class AssessmentEditor {
   }
 
   protected readonly activeTaskId = signal('');
-  protected showWorksheetWording = false;
 
   protected get savedTaskSequence() {
     const sequence = this.vm.doc?.settings.brief.brief;

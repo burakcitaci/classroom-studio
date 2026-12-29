@@ -90,15 +90,7 @@ test('task-scoped suggestions preview and apply only the requested fields', asyn
   expect(edited).toMatchObject({ id: question.id, prompt: question.prompt, answer: question.answer, points: 6, lines: 2 });
   expect(untouched).toEqual(working.sections[0].questions[1]);
 
-  await page.getByRole('button', { name: 'Simplify task wording' }).click();
-  await page.getByRole('button', { name: 'Preview task wording' }).click();
-  await page.getByRole('button', { name: 'Apply task edit' }).click();
-  await expect.poll(async () => {
-    const draft = (await (await page.request.get(url)).json()).draft;
-    return draft.sections[0].questions[0].prompt;
-  }).toBe('Name one feature of a map.');
-  const current = (await (await page.request.get(url)).json()).draft.sections[0].questions[0];
-  expect(current).toEqual({ ...edited, prompt: 'Name one feature of a map.' });
+  await expect(page.getByRole('button', { name: 'Simplify task wording' })).toHaveCount(0);
 });
 
 test('legacy point scales follow the editor and teacher export', async ({ page }) => {
@@ -256,7 +248,7 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
     };
   })).toEqual({ versionsBesideTitle: true, actionsBesideViews: true, instructionsFullWidth: true });
   const editorActions = editorCard.locator('.editor-snapshot-actions button, .exam-task-toolbar button');
-  await expect(editorActions).toHaveCount(4);
+  await expect(editorActions).toHaveCount(3);
   expect(await editorActions.evaluateAll((buttons) => buttons.every((button) =>
     button.getAttribute('data-size') === 'sm' && button.querySelector('studio-icon') && button.textContent.trim(),
   ))).toBe(true);

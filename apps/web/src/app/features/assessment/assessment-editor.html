@@ -125,13 +125,6 @@
           <span id="exam-active-task-help" class="sr-only" i18n="@@examTaskActionScope">
             These actions apply to task {{ taskNumber(task) }}. Choose another active task below.
           </span>
-          @if (deliverable() !== 'key') {
-            <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
-              aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'wording')">
-              <studio-icon name="spark" />
-              <ng-container i18n="@@examSimplifyTask">Simplify task wording</ng-container>
-            </button>
-          }
           @if (deliverable() !== 'student') {
             <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
               aria-describedby="exam-active-task-help" (click)="vm.generate(task, false, 'rubric')">
@@ -140,12 +133,6 @@
             </button>
           }
         </div>
-      } @else if (!examPlan && vm.settings.brief.documentType?.audience !== 'teacher') {
-        <button hlmBtn type="button" variant="outline" size="sm" aria-haspopup="dialog"
-          [disabled]="vm.busy || vm.planEditing" (click)="showWorksheetWording = true">
-          <studio-icon name="spark" />
-          <ng-container i18n="@@simplerWordingTitle">Simpler wording</ng-container>
-        </button>
       }
     </div>
 
@@ -602,8 +589,4 @@
       sandbox="allow-scripts allow-modals"
       [srcdoc]="preview"></iframe>
   </hlm-sheet>
-                }
-
-@if (showWorksheetWording) {
-  <studio-simpler-wording (closed)="showWorksheetWording = false" />
                 }

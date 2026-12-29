@@ -72,7 +72,6 @@ Accepting a regenerated question saves a version in **History**. **Save version*
 
 The **AI activity** page shows generation attempts across documents. Search by document title or model, filter by stage, and use **Refresh runs** to check for updated results. Token totals show how many matching runs reported counts. Open a row to inspect the settings recorded for that attempt, reviewer usage, warnings, and outcome. **See document** opens that run in the document’s audit, where you can inspect its source evidence.
 
-To adapt a student worksheet, choose **Simpler wording → Generate simpler wording**. Compare the original and revised wording in the preview and check the answers and scoring. The preview shows how many instructions and questions changed. **Save as separate document** opens an editable copy with its source references preserved. A preview needs a wording change before it can be saved. If you edit the original after generating, create a new preview. Completed previews remain available when you reopen the panel. Ollama provides full text simplification. Demo mode demonstrates the workflow with a small set of wording substitutions.
 
 Select rows in **Classes**, **Students**, **Documents**, **Document types**, **Assessments**, **Submissions** or **AI activity** to see bulk actions. Review the full list, including selections hidden by filters, before confirming deletion. Successful rows leave the selection. If a record is protected, the dialog explains why and keeps it selected. Cancel to review the remaining rows or retry them after resolving the conflict.
 
@@ -188,7 +187,6 @@ Studio combines fixed instructions with your plan, settings, and selected eviden
 | [Teacher guide](apps/api/src/generation/assessment/assessment-draft-request.ts#L106) | Regenerate a teacher-facing reference task | Improve the solution and rubric while keeping the original question. |
 | [Task wording](apps/api/src/generation/assessment/assessment-draft-request.ts#L98) | Simplify one task | Preserve the facts, requirements, command, and difficulty while simplifying the wording. |
 | [Rubric repair](apps/api/src/generation/assessment/assessment-draft-request.ts#L100) | Improve one rubric | Address the relevant finding while preserving the task and answer. |
-| [Simpler wording](apps/api/src/generation/assessment/simpler-wording.ts#L19) | Simplify a whole student draft | Rewrite instructions and questions while preserving their order, meaning, and difficulty. |
 | [Generation retry](apps/api/src/providers/ollama-generator.ts#L152) | The first response fails a [draft check](apps/api/src/generation/assessment/assessment-validation.ts#L61) or schema check | Correct the reported issue in one more attempt. |
 | [Local source review](apps/api/src/providers/ollama-generator.ts#L29) | Local review is enabled and excerpts are available | Compare claims, answers, and citations with the excerpts and flag specific problems. |
 | [Gemini review](apps/api/src/providers/gemini-client.ts#L48) | You confirm cloud review | Check the draft against the plan for clarity, answerability, and scoring issues. |
