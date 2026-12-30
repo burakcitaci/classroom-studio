@@ -173,6 +173,23 @@ test('question title and section instructions save and discard independently', a
   await expect(section.getByLabel('Instructions:')).toHaveValue('Describe the weather terms.');
 });
 
+test('question card task and key respond to available width', async ({ page }) => {
+  await seed(page);
+  const card = page.locator('studio-question-card').first();
+  for (const [width, horizontal] of [[1440, true], [1024, false], [768, false], [390, false]]) {
+    await page.setViewportSize({ width, height: 900 });
+    const positions = await card.evaluate((element) => {
+      const task = element.querySelector('.question-card-task').getBoundingClientRect();
+      const key = element.querySelector('.question-card-key').getBoundingClientRect();
+      const prompt = element.querySelector('.question-card-task textarea').getBoundingClientRect();
+      return { taskTop: task.top, keyTop: key.top, promptBottom: prompt.bottom, keyBottom: key.bottom };
+    });
+    expect(Math.abs(positions.taskTop - positions.keyTop) < 2, `layout at ${width}`).toBe(horizontal);
+    if (horizontal) expect(Math.abs(positions.promptBottom - positions.keyBottom), `textarea height at ${width}`).toBeLessThan(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), `overflow at ${width}`).toBeLessThanOrEqual(width);
+  }
+});
+
 test('rejecting a proposal removes it, while accepting regeneration updates the question and key', async ({ page }) => {
   const { url, question } = await seed(page);
   const regenerate = page.locator('.question').first().getByRole('button', { name: 'Regenerate question' });
