@@ -88,8 +88,13 @@ test('individual question regeneration uses the sources chosen in its editor dro
   expect((await page.request.patch(url, { data: { edit: document.edit, settings: document.settings, draft } })).ok()).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?document=' + document.id + '&view=editor&lang=de');
-  await expect(page.locator('.task-source-picker summary')).toContainText('Quellen für diese Aufgabe');
-  await expect(page.getByRole('button', { name: 'Antwort und Bewertung erstellen' })).toBeVisible();
+  await expect(page.locator('.task-source-picker summary')).toContainText('+ Quelle verknüpfen');
+  await expect(page.getByRole('button', { name: 'Antwort & Bewertung generieren' })).toBeVisible();
+  await expect(page.locator('.teacher-fields h4')).toHaveText('Erwartungshorizont');
+  await expect(page.locator('.teacher-only')).toHaveText('Nur für Lehrkraft');
+  await expect(page.locator('.question-answer-line')).toHaveCount(1);
+  await expect(page.locator('.teacher-fields')).toContainText('Erwartete Antworten');
+  await expect(page.locator('.teacher-fields')).toContainText('Bewertungshinweis');
   await expect(page.locator('.task-source-picker')).toContainText('Weather.txt');
   await expect(page.locator('.task-source-picker')).toContainText('Trade.txt');
   await page.goto('/?document=' + document.id + '&view=editor&lang=en');
@@ -102,14 +107,57 @@ test('individual question regeneration uses the sources chosen in its editor dro
   await page.setViewportSize({ width: 1440, height: 900 });
   expect(await page.locator('.question').first().evaluate((card) => {
     const source = card.querySelector('.task-source-picker summary').getBoundingClientRect();
-    const actions = card.querySelector('.task-source-actions').getBoundingClientRect();
-    return Math.abs(source.top - actions.top) <= 2 &&
-      Math.abs(actions.right - card.getBoundingClientRect().right) <= 22;
+    const settings = card.querySelector('.question-card-settings').getBoundingClientRect();
+    return Math.abs(source.top - settings.top) <= 2 &&
+      Math.abs(settings.right - card.getBoundingClientRect().right) <= 22;
   })).toBe(true);
   await page.getByRole('button', { name: 'Regenerate question' }).click();
   await expect.poll(async () => (await (await page.request.get(url + '/jobs')).json())[0]?.settings.sources.map((source) => source.id))
     .toEqual([document.sources.find((source) => source.name === 'Weather.txt').id]);
   expect((await (await page.request.get(url)).json()).settings.sources).toHaveLength(2);
+});
+
+test('shared question cards derive AFB and preserve question identity across sections', async ({ page }) => {
+  const { url } = await seed(page);
+  const document = await (await page.request.get(url)).json();
+  const draft = structuredClone(document.draft);
+  draft.sections[0].questions[0].prompt = 'Beschreiben Sie das Wetter.';
+  draft.sections[0].questions[0].rubricRows = [
+    { points: 3, text: 'Describes the atmosphere.' },
+    { points: 3, text: 'Names current conditions.' },
+  ];
+  draft.sections[0].questions[1].prompt = 'Analysieren Sie das Klima.';
+  draft.sections.push({ id: crypto.randomUUID(), title: 'AFB III: Bewertung', instructions: '', questions: [{
+    id: crypto.randomUUID(), prompt: 'Bewerten Sie den Vorschlag.', points: 6, lines: 4,
+    answer: 'A supported judgment.', rubric: 'Six points for justification.', citations: [],
+  }] });
+  expect((await page.request.patch(url, { data: { edit: document.edit, settings: document.settings, draft } })).ok()).toBe(true);
+  await page.reload();
+  const cards = page.locator('studio-question-card');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0).locator('.derived-afb')).toContainText('AFB I');
+  await expect(cards.nth(0).locator('.question-answer-line')).toHaveCount(2);
+  await expect(cards.nth(1).locator('.derived-afb')).toContainText('AFB II');
+  await expect(cards.nth(2).locator('.derived-afb')).toContainText('AFB III');
+  await cards.nth(0).getByLabel('Question title').fill('Weather and atmosphere');
+  await cards.nth(0).getByRole('button', { name: 'Move question down' }).click();
+  await expect(cards.nth(1).getByLabel('Question title')).toHaveValue('Weather and atmosphere');
+  await cards.nth(1).locator('.question-move-menu summary').click();
+  await cards.nth(1).locator('.question-move-menu button', { hasText: 'AFB III: Bewertung' }).click();
+  await expect(cards.nth(2).getByLabel('Question title')).toHaveValue('Weather and atmosphere');
+  await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[1].questions.at(-1).id)
+    .toBe(draft.sections[0].questions[0].id);
+});
+
+test('regenerating a task stem preserves its answer, scoring and points', async ({ page }) => {
+  const { url, question } = await seed(page);
+  await page.locator('.question').first().getByRole('button', { name: 'Regenerate question' }).click();
+  await page.getByRole('button', { name: 'Preview regenerated question' }).click();
+  await page.getByRole('button', { name: 'Apply task edit' }).click();
+  await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].questions[0].prompt)
+    .not.toBe(question.prompt);
+  const current = (await (await page.request.get(url)).json()).draft.sections[0].questions[0];
+  expect(current).toMatchObject({ id: question.id, answer: question.answer, rubric: question.rubric, points: question.points });
 });
 
 test('task-scoped suggestions preview and apply only the requested fields', async ({ page }) => {
@@ -122,7 +170,7 @@ test('task-scoped suggestions preview and apply only the requested fields', asyn
   await expect(page.getByRole('button', { name: 'Preview rubric fix' })).toHaveCount(0);
   await page.getByRole('radio', { name: 'Combined Prep' }).check();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
-  await expect(page.getByLabel('Point breakdown and scoring guidance').first()).not.toHaveValue('');
+  await expect(page.getByLabel('Scoring note').first()).not.toHaveValue('');
   await expect.poll(async () => {
     const draft = (await (await page.request.get(url)).json()).draft;
     return draft.sections[0].questions[0].rubricRows?.length;
@@ -141,7 +189,7 @@ test('legacy point scales follow the editor and teacher export', async ({ page }
   expect((await page.request.patch(url, { data: { edit: doc.edit, settings: doc.settings, draft: working } })).ok()).toBe(true);
   await page.reload();
   const first = page.locator('.question').first();
-  const guidance = first.getByLabel('Point breakdown and scoring guidance');
+  const guidance = first.getByLabel('Scoring note');
   await expect(guidance).toHaveValue('5 Punkte: richtig. 0 Punkte: falsch.');
   await first.getByLabel('Points', { exact: true }).fill('7');
   await expect(guidance).toHaveValue('7 Punkte: richtig. 0 Punkte: falsch.');
@@ -158,7 +206,7 @@ test('AI creates point-matched answer and scoring without criterion controls', a
   await first.getByLabel('Points', { exact: true }).fill('7');
   await expect(first.getByRole('button', { name: 'Add rubric criterion' })).toHaveCount(0);
   const heading = first.locator('.teacher-key-heading');
-  const generate = heading.getByRole('button', { name: 'Generate answer and scoring' });
+  const generate = heading.getByRole('button', { name: 'Generate answer & scoring' });
   await expect(generate).toBeVisible();
   expect(await heading.evaluate((row) => row.querySelector('button').getBoundingClientRect().right <= row.getBoundingClientRect().right)).toBe(true);
   await generate.click();
@@ -169,8 +217,8 @@ test('AI creates point-matched answer and scoring without criterion controls', a
     const doc = await (await page.request.get(url)).json();
     return doc.draft.sections[0].questions[0].rubricRows;
   }).toEqual([expect.objectContaining({ points: 7 })]);
-  await expect(first.getByLabel('Expected answers (Erwartungshorizont)')).not.toHaveValue('');
-  await expect(first.getByLabel('Point breakdown and scoring guidance')).not.toHaveValue('');
+  await expect(first.locator('.question-answer-line')).toHaveCount(1);
+  await expect(first.getByLabel('Scoring note')).not.toHaveValue('');
   const teacher = await page.request.get(url + '/export?copy=teacher&format=print');
   const student = await page.request.get(url + '/export?copy=student&format=print');
   expect(await teacher.text()).toContain('7');
@@ -276,6 +324,11 @@ test('exam plan and editor replace legacy grading copy and keep the compact work
   )).toBe(true);
 
   const editorCard = page.locator('.editor-head');
+  expect(await page.locator('#editor-summary').evaluate((rail) => {
+    const header = document.querySelector('.editor-head').getBoundingClientRect();
+    const sidebar = rail.getBoundingClientRect();
+    return sidebar.left > header.right && Math.abs(sidebar.top - header.top) <= 2;
+  })).toBe(true);
   expect(await editorCard.evaluate((card) => {
     const rect = (selector) => card.querySelector(selector).getBoundingClientRect();
     const intro = rect('.editor-intro');
@@ -533,7 +586,9 @@ test('header menus close on switching, escape and outside click', async ({ page 
   await seed(page);
   const actions = page.locator('.document-header summary').first();
   await expect(page.locator('.exam-segments input[data-slot=radio]')).toHaveCount(3);
-  await expect(page.locator('.editor-document-fields select[data-slot=native-select]')).toBeVisible();
+  await expect(page.getByLabel('Document title')).toHaveCount(0);
+  await expect(page.getByLabel('Active task')).toHaveCount(0);
+  await expect(page.getByText('Saved task sequence', { exact: true })).toHaveCount(0);
   const combined = page.getByRole('radio', { name: 'Combined Prep' });
   await combined.focus();
   await page.keyboard.press('ArrowRight');

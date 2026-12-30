@@ -43,7 +43,7 @@ export type Settings = z.infer<typeof settingsSchema>;
 export const generationSchema = settingsSchema
   .extend({
     questionId: uuid.optional(),
-    taskEdit: z.enum(['wording', 'rubric']).optional(),
+    taskEdit: z.enum(['wording', 'rubric', 'stem']).optional(),
     taskFinding: text(500).optional(),
     repairFinding: text(4096).optional(),
     adaptation: z.literal('simpler-wording').optional(),
@@ -89,6 +89,7 @@ export const assessmentLimits = {
 } as const;
 
 export const questionBodySchema = z.strictObject({
+  title: text(140).optional(),
   prompt: text(2200),
   points: z.number().int().min(0).max(500),
   lines: z.number().int().min(0).max(12),

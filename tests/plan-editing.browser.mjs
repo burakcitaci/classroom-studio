@@ -179,12 +179,10 @@ test('saving an edited plan updates Editor metadata and the saved task sequence 
   await page.getByRole('tab', { name: 'Editor', exact: true }).click();
   await expect(page.locator('.document-header .metadata')).toContainText('45 min · 25 points');
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toHaveValue('Explain how to read a map scale.');
-  const sequence = page.locator('details').filter({ has: page.getByText('Saved task sequence', { exact: true }) });
-  await expect(sequence.locator('p')).toBeVisible();
-  expect(await sequence.locator('p').textContent()).toBe(updatedSequence);
-  await expect(page.getByLabel('Point breakdown and scoring guidance')).toHaveValue('Explain both units.');
+  await expect(page.getByText('Saved task sequence', { exact: true })).toHaveCount(0);
+  expect((await (await page.request.get(url)).json()).settings.brief.brief).toBe(updatedSequence);
+  await expect(page.getByLabel('Scoring note')).toHaveValue('Explain both units.');
   await page.getByRole('radio', { name: 'Schülerblatt (Exam)' }).check();
-  await expect(sequence).toHaveCount(0);
   const saved = await (await page.request.get(url)).json();
   expect(saved.draft).toEqual(draft);
   await page.getByRole('tab', { name: 'History', exact: true }).click();

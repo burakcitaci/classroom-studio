@@ -31,6 +31,7 @@ const icons = {
   trash: ['M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5'],
   warning: ['M12 4 2 21h20L12 4Z M12 10v4 M12 17v.5'],
   paperclip: ['m8 13 6-6a3 3 0 0 1 4 4l-8 8a5 5 0 0 1-7-7l8-8 M7 14l5-5'],
+  lock: ['M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3'],
   filter: ['M4 7h16 M7 12h10 M10 17h4'],
   sort: ['m8 8 4-4 4 4m-8 8 4 4 4-4'],
   chevrons: ['m5 18 6-6-6-6m7 12 6-6-6-6'],

@@ -85,14 +85,16 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await expect(page.locator('[data-sonner-toast]').getByText('Progress is saved.', { exact: false })).toBeVisible();
   await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Open editor' }).click();
   await expect(page.getByRole('heading', { name: 'Prüfungsentwurf & Erwartungshorizont' })).toBeVisible();
-  await expect(page.locator('.teacher-fields .evidence').first()).toBeVisible();
-  await page.locator('.teacher-fields .evidence summary').first().click();
-  await expect(page.locator('.teacher-fields blockquote').first()).toBeVisible();
+  await expect(page.locator('.teacher-fields .evidence')).toHaveCount(0);
+  await expect(page.locator('.rail-evidence')).toBeVisible();
 
   await page.getByLabel('General student instructions (Bearbeitungshinweise)').fill('Answer every question in your own words.');
   await page.getByLabel('Task stem for students (Aufgabenstellung)').first().fill('Write an example of a food chain and name its producer.');
-  await page.getByLabel('Expected answers (Erwartungshorizont)', { exact: true }).first().fill('PRIVATE_ANSWER_BROWSER');
-  await page.getByLabel('Point breakdown and scoring guidance').first().fill('PRIVATE_RUBRIC_BROWSER');
+  if (!await page.getByLabel('Expected answers', { exact: true }).count()) {
+    await page.getByRole('button', { name: 'Edit answer' }).first().click();
+  }
+  await page.getByLabel('Expected answers', { exact: true }).first().fill('PRIVATE_ANSWER_BROWSER');
+  await page.getByLabel('Scoring note').first().fill('PRIVATE_RUBRIC_BROWSER');
   await page.getByLabel('Private teacher notes').fill('PRIVATE_NOTES_BROWSER');
   await page.getByRole('button', { name: 'Move question down' }).first().click();
   await expect(page.getByText('Saved locally', { exact: false })).toBeVisible();

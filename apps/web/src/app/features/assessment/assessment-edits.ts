@@ -19,7 +19,7 @@ export function applyQuestionPreview(draft: Assessment, job: Job) {
     }
   }
   let updated = structuredClone(job.preview);
-  if (job.settings.taskEdit === 'wording') {
+  if (job.settings.taskEdit === 'wording' || job.settings.taskEdit === 'stem') {
     updated = { ...previous, prompt: updated.prompt };
   }
   if (job.settings.taskEdit === 'rubric') {

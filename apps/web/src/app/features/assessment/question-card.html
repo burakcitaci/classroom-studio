@@ -1,0 +1,145 @@
+<article class="question question-card" cdkDrag [id]="'task-' + question().id" tabindex="-1">
+  <div class="question-header question-card-header">
+    <div class="question-card-identity">
+      <button hlmBtn type="button" variant="ghost" size="icon" class="drag-handle" cdkDragHandle
+        [attr.aria-label]="dragLabel()"><studio-icon name="grip" /></button>
+      <span class="question-number">Q{{ number() }}</span>
+      <input hlmInput class="question-title" aria-label="Question title" i18n-aria-label="@@questionCardTitleLabel"
+        maxlength="140" [ngModel]="title" (ngModelChange)="changeTitle($event)" />
+    </div>
+    <div class="question-card-header-actions">
+      <span hlmBadge variant="success" class="derived-afb" [title]="badgeDescription">
+        @if (classification.level; as level) { AFB {{ level }} · }
+        {{ question().points }} {{ ui('pts') }} <studio-icon name="lock" />
+      </span>
+      <button hlmBtn variant="ghost" size="icon" [disabled]="index() === 0"
+        i18n-aria-label="@@ui_3a0cbeabac44" aria-label="Move question up"
+        (click)="reordered.emit(-1)"><studio-icon name="up" /></button>
+      <button hlmBtn variant="ghost" size="icon" [disabled]="index() + 1 === section().questions.length"
+        i18n-aria-label="@@ui_9261fd8e95ab" aria-label="Move question down"
+        (click)="reordered.emit(1)"><studio-icon name="bottom" /></button>
+      <button hlmBtn variant="ghost" size="icon" i18n-aria-label="@@ui_d1ca96e407f1"
+        aria-label="Remove question" (click)="removed.emit()"><studio-icon name="trash" /></button>
+    </div>
+  </div>
+
+  <div class="question-card-meta">
+    <div class="question-card-sources">
+      @for (source of citations; track source.id) {
+        <span class="citation-chip"><studio-icon name="paperclip" /> {{ sourceLabel(source) }} · <ng-container i18n="@@questionCardPassageAbbr">Pass.</ng-container> {{ source.ordinal + 1 }}</span>
+      }
+      <details class="task-source-picker">
+        <summary [id]="'task-sources-' + question().id" i18n="@@questionCardLinkSource">+ Link source</summary>
+        <div class="task-source-options" role="group" [attr.aria-labelledby]="'task-sources-' + question().id">
+          <strong i18n="@@questionCardGenerationSources">Files for regeneration</strong>
+          @for (source of availableSources; track source.id) {
+            <label class="check-label">
+              <input hlmCheckbox type="checkbox" [checked]="sourceIds.includes(source.id)"
+                (change)="toggleSource(source.id, $any($event.target).checked)" /> {{ source.name }}
+            </label>
+          } @empty { <span i18n="@@questionCardNoSources">Select materials in Plan first.</span> }
+          @if (passages.length) {
+            <strong i18n="@@questionCardCitedPassages">Cited passages</strong>
+            @for (passage of passages; track passage.id) {
+              <label class="check-label">
+                <input hlmCheckbox type="checkbox" [checked]="question().citations.includes(passage.id)"
+                  (change)="toggleCitation(passage.id, $any($event.target).checked)" />
+                {{ sourceName(passage.sourceId) }} · {{ passage.ordinal + 1 }}
+              </label>
+            }
+          }
+        </div>
+      </details>
+    </div>
+    <div class="question-card-settings">
+      <label class="question-inline-field"><span i18n="@@ui_4b2a6a314956">Points</span>
+        <input hlmInput type="number" min="1" max="500" [ngModel]="question().points"
+          (focus)="originalScale = question().rubric" (ngModelChange)="changePoints($event)" /></label>
+      @if (deliverable() !== 'key') {
+        <label class="question-inline-field"><span i18n="@@ui_aad176c3bace">Answer lines</span>
+          <input hlmInput type="number" min="0" max="12" [(ngModel)]="question().lines" (ngModelChange)="change()" /></label>
+      }
+      @if (sections().length > 1) {
+        <details class="question-move-menu">
+          <summary i18n="@@ui_043a84d18579">Move to section…</summary>
+          <div class="question-move-options">
+            @for (target of sections(); track target.id) {
+              <button hlmBtn type="button" variant="ghost" size="sm" [disabled]="target.id === section().id"
+                (click)="moved.emit(target.id)">{{ target.title }} @if (target.id === section().id) { ✓ }</button>
+            }
+          </div>
+        </details>
+      }
+    </div>
+  </div>
+
+  @if (deliverable() !== 'key') {
+    <div class="question-card-task">
+      <div class="question-card-label-row">
+        <div><label [for]="'prompt-' + question().id" i18n="@@examPrepdda93f7107d8">Task stem for students (Aufgabenstellung)</label>
+          @if (classification.operator; as operator) {
+            <span class="operator-hint" i18n="@@questionCardOperatorHint">Operator: {{ operator }} → AFB {{ classification.level }}</span>
+          }
+        </div>
+        <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+          (click)="regenerate(true)"><studio-icon name="spark" />
+          <ng-container i18n="@@ui_4151daffc225">Regenerate question</ng-container></button>
+      </div>
+      <textarea hlmTextarea [id]="'prompt-' + question().id" rows="3" maxlength="2200"
+        [(ngModel)]="question().prompt" (ngModelChange)="change()"></textarea>
+    </div>
+  }
+
+  @if (deliverable() !== 'student') {
+    <div class="teacher-fields question-card-key">
+      <div class="teacher-key-heading">
+        <div><h4 i18n="@@questionCardKeyHeading">Erwartungshorizont</h4>
+          <span class="teacher-only" i18n="@@questionCardTeacherOnly">Teacher only</span></div>
+        <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+          (click)="generateKey()"><studio-icon name="spark" />
+          <ng-container i18n="@@questionCardGenerateKey">Generate answer & scoring</ng-container></button>
+      </div>
+      <div class="question-card-answer">
+        <div class="question-card-label-row">
+          @if (answerEditing() || !question().answer.trim()) {
+            <label [for]="'missingAnswer-' + question().id" i18n="@@questionCardExpectedAnswers">Expected answers</label>
+          } @else {
+            <span i18n="@@questionCardExpectedAnswers">Expected answers</span>
+          }
+          @if (question().answer.trim()) {
+            <button hlmBtn type="button" variant="link" size="sm" (click)="answerEditing.set(!answerEditing())"
+              i18n="@@questionCardEditAnswer">Edit answer</button>
+          }
+        </div>
+        @if (answerRows.length) {
+          <div class="question-answer-lines">
+            @for (row of answerRows; track $index) {
+              <div class="question-answer-line"><strong>{{ row.points }} {{ ui('pts') }}</strong><span>{{ row.text }}</span>
+                @if (row.citation; as citation) {
+                  @for (source of assessment().evidence; track source.id) {
+                  @if (source.id === citation) { <small>{{ sourceLabel(source) }} · <ng-container i18n="@@questionCardPassageAbbr">Pass.</ng-container> {{ source.ordinal + 1 }}</small> }
+                  }
+                }
+              </div>
+            }
+          </div>
+        } @else if (question().answer.trim()) {
+          <div class="question-answer-lines">
+            <div class="question-answer-line"><strong>{{ question().points }} {{ ui('pts') }}</strong>
+              <span>{{ question().answer }}</span>
+              @if (citations[0]; as source) { <small>{{ sourceLabel(source) }} · <ng-container i18n="@@questionCardPassageAbbr">Pass.</ng-container> {{ source.ordinal + 1 }}</small> }
+            </div>
+          </div>
+        }
+        @if (answerEditing() || !question().answer.trim()) {
+          <textarea hlmTextarea [id]="'missingAnswer-' + question().id" rows="2" maxlength="3500"
+            [(ngModel)]="question().answer" (ngModelChange)="change()"></textarea>
+        }
+      </div>
+      <label hlmField><ng-container i18n="@@questionCardScoringNote">Scoring note</ng-container>
+        <textarea hlmTextarea [id]="'missingScoring-' + question().id" rows="2" maxlength="3500"
+          [ngModel]="score(question())" (ngModelChange)="question().rubric = $event; change()"></textarea>
+      </label>
+    </div>
+  }
+</article>

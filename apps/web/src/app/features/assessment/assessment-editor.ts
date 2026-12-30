@@ -1,7 +1,7 @@
 import { applyQuestionPreview } from './assessment-edits';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
-import { HlmField, HlmInput, HlmNativeSelect, HlmRadio, HlmTextarea, HlmCheckbox } from '../../shared/helm/hlm-field';
+import { HlmField, HlmInput, HlmRadio, HlmTextarea } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
 import { Notifications } from '../../core/notifications';
 import { ui } from '../../core/i18n/ui-messages';
@@ -13,10 +13,8 @@ import {
   afbTargets,
   examQualityCheck,
   examStudentInstructions,
-  isLegacyGradingPrompt,
   assessmentLimits,
   renumberTaskWarning,
-  scoringGuidance,
   warningTaskNumber,
   totalPoints,
   type Assessment,
@@ -27,7 +25,9 @@ import {
   type ReadinessIssue,
 } from '../../../../../../libs/contracts/src';
 import { evidenceFor } from './assessment-evidence';
-import { CdkDrag, CdkDragHandle, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
+import { QuestionCard } from './question-card';
+import { questionOperator } from './question-operator';
 import { designCopy } from '../../shared/studio-ui';
 import { DomSanitizer, type SafeHtml } from '@angular/platform-browser';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
@@ -38,20 +38,17 @@ type Section = Assessment['sections'][number];
   selector: 'studio-assessment-editor',
   imports: [
     HlmCard,
-    HlmCheckbox,
     HlmButton,
     HlmField,
     HlmInput,
-    HlmNativeSelect,
     HlmRadio,
     HlmTextarea,
     HlmBadge,
     FormsModule,
     Icon,
-    CdkDrag,
-    CdkDragHandle,
     CdkDropList,
     HlmSheet,
+    QuestionCard,
   ],
   templateUrl: './assessment-editor.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -83,50 +80,9 @@ export class AssessmentEditor {
     return this.workspace.view;
   }
   protected readonly points = totalPoints;
-  protected readonly scoringGuidance = scoringGuidance;
-  private originalScale?: { id: string; rubric: string };
-
-  protected startPointsEdit(question: Question) {
-    this.originalScale = { id: question.id, rubric: question.rubric };
-  }
-
-  protected changePoints(question: Question, points: number | null) {
-    // Scale from the original values even when a multi-digit edit goes through 1 or 0.
-    const rubric = this.originalScale?.id === question.id ? this.originalScale.rubric : question.rubric;
-    question.points = points ?? 0;
-    question.rubric = scoringGuidance({ ...question, rubric });
-    this.vm.change();
-  }
-  protected readonly evidenceFor = evidenceFor;
   protected readonly copy = designCopy;
   protected readonly showRail = signal(false);
   protected readonly selectedView = signal<'combined' | 'student' | 'key'>('combined');
-  protected readonly taskSources = signal<Record<string, string[]>>({});
-
-  protected get availableTaskSources() {
-    return (this.vm.doc?.sources ?? []).filter((source) =>
-      source.status === 'ready' &&
-      this.vm.settings.sources.some((selection) =>
-        selection.id === source.id && (selection.role === 'content' || selection.role === 'both' || selection.role === 'stimulus')),
-    );
-  }
-
-  protected selectedTaskSources(question: Question) {
-    const available = this.availableTaskSources;
-    const chosen = this.taskSources()[question.id];
-    if (chosen) return chosen.filter((id) => available.some((source) => source.id === id));
-    const cited = new Set(evidenceFor(this.vm.draft, question).map((source) => source.sourceId));
-    const matching = available.filter((source) => cited.has(source.id)).map((source) => source.id);
-    return matching.length ? matching : available.map((source) => source.id);
-  }
-
-  protected toggleTaskSource(question: Question, id: string, checked: boolean) {
-    const selected = this.selectedTaskSources(question);
-    this.taskSources.update((choices) => ({
-      ...choices,
-      [question.id]: checked ? [...selected, id] : selected.filter((item) => item !== id),
-    }));
-  }
 
   protected get multipleOutputs() {
     return this.vm.settings.inclusions?.student !== false && this.vm.settings.inclusions?.teacher !== false;
@@ -142,19 +98,8 @@ export class AssessmentEditor {
     return this.vm.draft?.sections.flatMap((section) => section.questions) ?? [];
   }
 
-  protected readonly activeTaskId = signal('');
-
-  protected get savedTaskSequence() {
-    const sequence = this.vm.doc?.settings.brief.brief;
-    return sequence && !isLegacyGradingPrompt(sequence) ? sequence : undefined;
-  }
-
   protected get examPlan() {
     return this.vm.examPlan;
-  }
-
-  protected get activeTask() {
-    return this.questions.find((question) => question.id === this.activeTaskId()) ?? this.questions[0];
   }
 
   protected taskNumber(question: Question) {
@@ -197,14 +142,9 @@ export class AssessmentEditor {
   }
 
   protected focusQuestion(questionId: string) {
-    this.activeTaskId.set(questionId);
     const target = document.getElementById('task-' + questionId);
     target?.scrollIntoView({ block: 'center' });
     if (target instanceof HTMLElement) target.focus({ preventScroll: true });
-  }
-
-  protected sectionAfb(section: Section) {
-    return section.title.match(/\bAFB\s*(III|II|I)\b/i)?.[1].toUpperCase();
   }
 
   protected get afbOverview() {
@@ -214,9 +154,9 @@ export class AssessmentEditor {
     const total = totalPoints(this.vm.draft);
     const areas = target.areas.map((area) => ({
       ...area,
-      assigned: sections
-        .filter((section) => this.sectionAfb(section) === area.level)
-        .reduce((sum, section) => sum + this.sectionPoints(section), 0),
+      assigned: sections.reduce((sum, section) => sum + section.questions
+        .filter((question) => questionOperator(question.prompt, section.title).level === area.level)
+        .reduce((points, question) => points + question.points, 0), 0),
     }));
     return {
       areas,

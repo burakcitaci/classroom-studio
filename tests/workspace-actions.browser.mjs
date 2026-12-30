@@ -65,7 +65,7 @@ test('direct preview saves the latest draft and toast actions resolve a save con
     }
     return route.continue();
   });
-  await page.getByLabel('Document title').fill('My retained geography draft');
+  await page.getByLabel('Question title').fill('My retained geography draft');
   const errorToast = page.locator('[data-sonner-toast][data-type="error"]');
   await expect(errorToast).toContainText('A newer draft exists.');
   await expect(errorToast.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
@@ -75,7 +75,7 @@ test('direct preview saves the latest draft and toast actions resolve a save con
   await expect(page.getByText('Saved locally', { exact: true })).toBeVisible();
   await expect(errorToast).toHaveCount(0);
   const latest = await (await page.request.get('/api/documents/' + created.id)).json();
-  expect(latest.draft.title).toBe('My retained geography draft');
+  expect(latest.draft.sections[0].questions[0].title).toBe('My retained geography draft');
 });
 
 test('navigation waits for the latest edit while autosave is in flight', async ({ page }) => {
@@ -97,7 +97,7 @@ test('navigation waits for the latest edit while autosave is in flight', async (
   const saves = [];
   await page.route('**' + path, async (route) => {
     if (route.request().method() !== 'PATCH') return route.continue();
-    saves.push(route.request().postDataJSON().draft.title);
+    saves.push(route.request().postDataJSON().draft.instructions);
     if (saves.length === 1) {
       firstSave.resolve();
       await releaseFirstSave.promise;
@@ -105,10 +105,10 @@ test('navigation waits for the latest edit while autosave is in flight', async (
     return route.continue();
   });
   try {
-    const title = page.getByLabel('Document title');
-    await title.fill('First edit');
+    const instructions = page.getByLabel('General student instructions (Bearbeitungshinweise)');
+    await instructions.fill('First edit');
     await firstSave.promise;
-    await title.fill('Latest edit');
+    await instructions.fill('Latest edit');
     await page.getByRole('button', { name: 'Classes', exact: true }).first().click();
   } finally {
     releaseFirstSave.resolve();
@@ -116,7 +116,7 @@ test('navigation waits for the latest edit while autosave is in flight', async (
 
   await expect(page.getByRole('heading', { name: 'Classes', exact: true })).toBeVisible();
   expect(saves).toEqual(['First edit', 'Latest edit']);
-  expect((await (await page.request.get(path)).json()).draft.title).toBe('Latest edit');
+  expect((await (await page.request.get(path)).json()).draft.instructions).toBe('Latest edit');
 });
 
 test('readiness links to the missing field and undo restore recovers unsnapshotted edits', async ({ page }) => {
@@ -155,7 +155,7 @@ test('readiness links to the missing field and undo restore recovers unsnapshott
   await expect(page.getByRole('heading', { name: 'Document editor' })).toBeVisible();
   await page.getByRole('button', { name: 'Approve document' }).click();
   await page.getByRole('button', { name: 'Question 1 needs an answer.' }).click();
-  await expect(page.getByLabel('Expected answers (Erwartungshorizont)', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Expected answers', { exact: true })).toBeFocused();
   await page.getByLabel('General student instructions (Bearbeitungshinweise)').fill('Later edits');
   await page.getByRole('tab', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Restore as working draft' }).click();
@@ -206,13 +206,13 @@ test('review notes stay visible, draft saving is allowed and readiness points to
   await expect(page.getByRole('button', { name: 'Approve exam', exact: true })).toBeDisabled();
   await page.getByRole('radio', { name: 'Schülerblatt (Exam)' }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toBeVisible();
-  await expect(page.getByLabel('Expected answers (Erwartungshorizont)')).toHaveCount(0);
+  await expect(page.getByLabel('Expected answers')).toHaveCount(0);
   await page.getByRole('radio', { name: 'Erwartungshorizont (Key)', exact: true }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toHaveCount(0);
-  await expect(page.getByLabel('Expected answers (Erwartungshorizont)')).toBeVisible();
+  await expect(page.getByLabel('Expected answers')).toBeVisible();
   await page.getByRole('radio', { name: 'Combined Prep' }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toBeVisible();
-  await expect(page.getByLabel('Expected answers (Erwartungshorizont)')).toBeVisible();
+  await expect(page.getByLabel('Expected answers')).toBeVisible();
   expect(await (await page.request.get('/api/documents/' + created.id + '/versions')).json()).toEqual([]);
   await page.getByRole('button', { name: 'Save version', exact: true }).click();
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();

@@ -134,7 +134,8 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
       ? 'The model cited material outside the supplied excerpts. Use only the supplied excerpt numbers.'
       : 'The model cited material outside the supplied excerpts. Return empty citation arrays and omit rubric citations because no excerpts were provided.');
   }
-  const requireKey = context.settings.inclusions?.teacher !== false && context.settings.taskEdit !== 'wording';
+  const requireKey = context.settings.inclusions?.teacher !== false &&
+    context.settings.taskEdit !== 'wording' && context.settings.taskEdit !== 'stem';
   const incomplete = requireKey ? questions.flatMap((question, i) =>
     !question.answer.trim() || (question.points > 0 && !question.rubric.trim() && !question.rubricRows?.length) ? [i + 1] : [],
   ) : [];
