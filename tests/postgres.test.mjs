@@ -151,6 +151,9 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       { name: '008-exam-grading.sql' },
       { name: '009-class-students.sql' },
       { name: '010-teacher-auth.sql' },
+      { name: '011-teacher-runtime-role.sql' },
+      { name: '012-teacher-session-read.sql' },
+      { name: '013-separate-legacy-workspace.sql' },
     ]);
     const saved = await Promise.allSettled(
       [1, 2].map((number) =>

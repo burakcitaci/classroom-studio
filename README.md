@@ -38,7 +38,7 @@ Open [Classroom Studio](http://127.0.0.1:4300). On first use, register a teacher
 
 Registration offers European countries. In Germany, choose a federal state and school; Berlin has a curated Gymnasium list, and other states accept a school name. The **Profile** page shows the saved teacher details and lets you sign out. Password recovery currently requires an administrator; the application does not send reset email.
 
-Each teacher sees only their own classes, documents, sources, and submissions. The first registered teacher claims data from an existing unauthenticated installation. Background grading and generation continue to process work for all teachers without exposing their results across accounts.
+Each teacher sees only their own classes, documents, sources, and submissions. Data from an unauthenticated installation remains in a reserved legacy workspace and is not shown to newly registered teachers. Teacher queries use a restricted PostgreSQL role so row security applies even when the database login owns the tables. The migration creates that role and requires a database login allowed to create roles. Background grading and generation continue to process work for all teachers without exposing their results across accounts.
 
 | Mode | What writes the draft | Services |
 | --- | --- | --- |

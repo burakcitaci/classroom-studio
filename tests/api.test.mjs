@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import { apiClient, pdf, readZip, until, word } from './fixtures.mjs';
 import { postgresFixture } from './postgres-fixture.mjs';
 
@@ -53,6 +54,40 @@ before(async () => {
   folder = await mkdtemp(join(tmpdir(), 'classroom-api-'));
   await start();
   await client.authenticate();
+});
+test('teacher accounts cannot see or open each other’s workspace resources', async () => {
+  const databaseClient = new Client({
+    connectionString: database.env.DATABASE_URL,
+    options: '-c search_path=' + database.env.STUDIO_DATABASE_SCHEMA,
+  });
+  await databaseClient.connect();
+  const legacyClassId = randomUUID();
+  try {
+    await databaseClient.query(
+      `INSERT INTO classrooms (id, title, subject, grade, language, updated, owner_id)
+       VALUES ($1, 'Pre-login classroom', 'History', '10', 'en', now(), $2)`,
+      [legacyClassId, '00000000-0000-0000-0000-000000000001'],
+    );
+  } finally {
+    await databaseClient.end();
+  }
+  const other = apiClient('http://127.0.0.1:' + port);
+  const ownClass = await client.json('/classes', {
+    method: 'POST', body: { title: 'Private first teacher', subject: 'History', grade: '10' },
+  });
+  const ownDocument = await client.create();
+  await other.authenticate();
+  assert.ok((await other.json('/auth/me')).email);
+  const otherClass = await other.json('/classes', {
+    method: 'POST', body: { title: 'Private second teacher', subject: 'Ethics', grade: '11' },
+  });
+  const classes = await other.json('/classes');
+  assert.equal(classes.some((item) => item.id === ownClass.id), false);
+  assert.equal(classes.some((item) => item.id === legacyClassId), false);
+  assert.equal(classes.some((item) => item.id === otherClass.id), true);
+  assert.equal((await client.json('/classes')).some((item) => item.id === legacyClassId), false);
+  assert.equal((await other.send('/documents/' + ownDocument.id)).status, 404);
+  assert.equal((await client.send('/classes/' + otherClass.id)).status, 404);
 });
 test('deletion checks the document timestamp while class and roster protections remain', async () => {
   const remove = (path, body) => client.send(path, { method: 'DELETE', body });

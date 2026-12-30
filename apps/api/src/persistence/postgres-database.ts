@@ -7,6 +7,7 @@ import { createLogger } from '../telemetry/logger';
 const logger = createLogger('classroom-studio.postgres');
 const migrationDirectory = resolve('apps/api/migrations');
 const systemActor = '00000000-0000-0000-0000-000000000000';
+const teacherRole = 'studio_teacher_runtime';
 
 export function migrationFiles() {
   return readdirSync(migrationDirectory).filter((file) => file.endsWith('.sql')).sort();
@@ -84,6 +85,9 @@ export class PostgresDatabase {
     try {
       await client.query('BEGIN');
       await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore() ?? systemActor]);
+      if (this.actor.getStore() && this.actor.getStore() !== systemActor) {
+        await client.query('SET LOCAL ROLE ' + teacherRole);
+      }
       const result = await client.query(sql, values);
       await client.query('COMMIT');
       return result;
@@ -114,6 +118,9 @@ export class PostgresDatabase {
     try {
       await client.query('BEGIN');
       await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore() ?? systemActor]);
+      if (this.actor.getStore() && this.actor.getStore() !== systemActor) {
+        await client.query('SET LOCAL ROLE ' + teacherRole);
+      }
       return await this.connection.run(client, async () => {
         const result = await work();
         await client.query('COMMIT');

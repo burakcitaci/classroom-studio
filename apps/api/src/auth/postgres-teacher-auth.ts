@@ -51,10 +51,7 @@ export class PostgresTeacherAuth {
     const passwordHash = await this.hashPassword(input.password);
     try {
       return await this.store.transaction(async () => {
-        const legacy = await this.store.one<{ id: string }>(
-          "SELECT id FROM users WHERE id = '00000000-0000-0000-0000-000000000001' AND email = 'legacy@invalid.local' FOR UPDATE",
-        );
-        const id = legacy?.id ?? randomUUID();
+        const id = randomUUID();
         let schoolId: string | null = null;
         if (input.federalStateCode && input.schoolName) {
           const school = await this.store.one<{ id: string }>(
@@ -64,21 +61,12 @@ export class PostgresTeacherAuth {
           );
           schoolId = school!.id;
         }
-        if (legacy) {
-          await this.store.run(
-            `UPDATE users SET email=$2, password_hash=$3, full_name=$4, subject=$5, country_code=$6,
-              federal_state_code=$7, school_id=$8, school_name=$9 WHERE id=$1`,
-            id, input.email, passwordHash, input.fullName, input.subject || null,
-            input.countryCode, input.federalStateCode, schoolId, input.schoolName,
-          );
-        } else {
-          await this.store.run(
-            `INSERT INTO users (id, email, password_hash, full_name, subject, country_code, federal_state_code, school_id, school_name)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-            id, input.email, passwordHash, input.fullName, input.subject || null,
-            input.countryCode, input.federalStateCode, schoolId, input.schoolName,
-          );
-        }
+        await this.store.run(
+          `INSERT INTO users (id, email, password_hash, full_name, subject, country_code, federal_state_code, school_id, school_name)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          id, input.email, passwordHash, input.fullName, input.subject || null,
+          input.countryCode, input.federalStateCode, schoolId, input.schoolName,
+        );
         return this.session(id, false);
       });
     } catch (error) {
