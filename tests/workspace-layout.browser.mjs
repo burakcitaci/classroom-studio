@@ -3,12 +3,12 @@ import { seedExam } from './exam-fixture.mjs';
 
 const labels = {
   en: {
-    navigation: ['Today', 'Classes', 'Documents', 'Assessments', 'AI activity'],
+    navigation: ['Today', 'Classes', 'Documents', 'Document types', 'Assessments', 'AI activity'],
     types: 'Document types',
     submissions: 'Submissions'
   },
   de: {
-    navigation: ['Heute', 'Klassen', 'Dokumente', 'Leistungsnachweise', 'KI-Aktivität'],
+    navigation: ['Heute', 'Klassen', 'Dokumente', 'Dokumenttypen', 'Leistungsnachweise', 'KI-Aktivität'],
     types: 'Dokumenttypen',
     submissions: 'Abgaben'
   }
@@ -23,7 +23,7 @@ for (const lang of ['en', 'de']) {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         const copy = labels[lang];
-        const [today, classes, documents, assessments, activity] = copy.navigation;
+        const [today, classes, documents, types, assessments, activity] = copy.navigation;
         const main = page.getByRole('main');
         const trigger = page.locator('.mobile-menu-trigger');
         const menu = page.getByRole('dialog');
@@ -104,8 +104,16 @@ for (const lang of ['en', 'de']) {
         await expect(main.getByRole('heading', { name: copy.submissions, exact: true })).toBeVisible();
         await snapshot('submissions');
         await navigate(documents);
-        await main.getByRole('button', { name: copy.types, exact: true }).click();
+        await navigate(types);
         await expect(main.getByRole('heading', { name: copy.types, exact: true })).toBeVisible();
+        await expect(page).toHaveURL(/view=types/);
+        if (width < 1024) await trigger.click();
+        await expect(nav.getByRole('button', { name: types, exact: true })).toHaveAttribute('aria-current', 'page');
+        await expect(nav.getByRole('button', { name: documents, exact: true })).not.toHaveAttribute('aria-current', 'page');
+        if (width < 1024) {
+          await page.keyboard.press('Escape');
+          await expect(menu).toHaveCount(0);
+        }
         await navigate(activity);
         await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
         await snapshot('activity');

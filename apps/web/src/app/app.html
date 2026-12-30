@@ -68,8 +68,6 @@
       } @else if (vm.section === 'assessments') {
         <span class="crumb" aria-current="page" i18n="@@assessmentsNav">Assessments</span>
       } @else if (vm.section === 'types') {
-        <button class="crumb" (click)="navigate('documents')">{{ ui('Documents') }}</button>
-        <studio-icon name="chevron" />
         <span class="crumb" aria-current="page" i18n="@@documentTypes">Document types</span>
       } @else if (vm.section === 'audit') {
         <span class="crumb" aria-current="page" i18n="@@aiActivityNav">AI activity</span>

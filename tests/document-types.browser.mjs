@@ -68,7 +68,7 @@ test('type table opens an editable sheet and deletion removes dropdown choices w
     .getByRole('navigation', { name: 'Workspace', exact: true })
     .getByRole('button', { name: 'Documents', exact: true })
     .click();
-  await page.getByRole('main').getByRole('button', { name: 'Document types', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'Document types', exact: true }).click();
   await expect(page.getByRole('table')).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const row = page.getByRole('row').filter({ has: page.getByRole('button', { name: title, exact: true }) });
@@ -132,7 +132,7 @@ test('saving a reusable type does not create a document; creation selects it fro
     if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/documents') documentPosts++;
   });
   await page.goto('/?view=documents&lang=en');
-  await page.getByRole('button', { name: 'Document types', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('button', { name: 'Document types', exact: true }).click();
   await page.getByRole('button', { name: 'Create type', exact: true }).click();
   await page.getByLabel('Type name', { exact: true }).fill('Abitur practice');
   await page.getByLabel('Reusable guidance', { exact: true }).fill('Create exam practice with clear tasks and points.');

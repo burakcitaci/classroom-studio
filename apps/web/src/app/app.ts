@@ -58,12 +58,12 @@ export class App implements OnInit {
     { id: 'today', label: $localize`:@@todayNav:Today`, icon: 'clock' },
     { id: 'classes', label: ui('Classes'), icon: 'book' },
     { id: 'documents', label: ui('Documents'), icon: 'docs' },
+    { id: 'types', label: $localize`:@@documentTypes:Document types`, icon: 'grid' },
     { id: 'assessments', label: $localize`:@@assessmentsNav:Assessments`, icon: 'check' },
     { id: 'audit', label: $localize`:@@aiActivityNav:AI activity`, icon: 'audit' },
   ] as const;
 
   protected get currentDestination() {
-    if (this.vm.section === 'types') return 'documents';
     if (this.vm.doc && this.vm.tab === 'submissions') return 'assessments';
     return this.vm.section;
   }

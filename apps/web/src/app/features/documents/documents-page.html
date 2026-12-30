@@ -1,5 +1,4 @@
 <studio-page-header [title]="ui('Documents')" [description]="ui('Find documents across your classes.')">
-  <button hlmBtn variant="outline" type="button" (click)="vm.openTypes(true)" i18n="@@documentTypes">Document types</button>
   <button hlmBtn variant="outline" type="button" [disabled]="vm.busy" (click)="sample()">
     <studio-icon name="book" />{{ vm.busy ? ui('Loading sample…') : ui('Try a sample exam') }}
   </button>
