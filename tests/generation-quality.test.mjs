@@ -494,7 +494,10 @@ for (const rag of ['Basic', 'Advanced', 'Graph']) {
         return chunks.map((chunk, i) => ({ id: chunk.id, score: 1 - i / 10 }));
       },
     };
-    const evidence = await retrieve(index, randomUUID(), ctx.settings, [source], () => chunks);
+    let recordedQuery;
+    const evidence = await retrieve(index, randomUUID(), ctx.settings, [source], () => chunks, '',
+      (query) => { recordedQuery = query; });
+    assert.match(recordedQuery, /^Vulkanismus/);
     assert.deepEqual(
       evidence.map((item) => item.text),
       [texts[3]],

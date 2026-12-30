@@ -101,8 +101,10 @@ test('Ollama regenerates one question with a smaller budget and retries a duplic
   const existing = { id: randomUUID(), ...transportOutput.sections[0].questions[0], citations: [] };
   const settings = { ...initialSettings(), questionId: existing.id };
   const requests = [];
+  const recorded = [];
   t.mock.method(globalThis, 'fetch', async (_url, options) => {
     const body = JSON.parse(options.body);
+    assert.deepEqual(recorded.at(-1)?.body, body);
     requests.push(body);
     const { points, id, ...question } = existing;
     const output = {
@@ -116,8 +118,10 @@ test('Ollama regenerates one question with a smaller budget and retries a duplic
     existing,
     evidence: [],
     format: [],
-  });
+  }, async (request) => { recorded.push(request); });
   assert.equal(requests.length, 2);
+  assert.equal(recorded.length, 2);
+  assert.match(recorded[0].body.messages[0].content, /Return one question object/);
   assert.equal(requests[0].options.num_predict, 3000);
   assert.ok(requests[0].format.properties.prompt);
   assert.equal(requests[0].format.properties.sections, undefined);

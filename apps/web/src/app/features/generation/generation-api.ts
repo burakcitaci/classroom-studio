@@ -29,6 +29,10 @@ export class GenerationApi {
     return this.api.request<Job>('/documents/' + id + '/jobs/' + jobId);
   }
 
+  discardPreview(id: string, jobId: string) {
+    return this.api.request<void>('/documents/' + id + '/jobs/' + jobId + '/preview', { method: 'DELETE' });
+  }
+
   async submit(id: string, settings: Generation, edit: number) {
     // A lost response can follow a committed job. Retry only the same submitted edit.
     const payload = { settings, edit };

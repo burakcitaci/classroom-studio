@@ -3,6 +3,7 @@ import type {
   Evidence,
   Generation,
   Job,
+  ModelRequest,
   Question,
   ReviewFinding,
 } from '../../../../libs/contracts/src/index';
@@ -15,8 +16,9 @@ export interface Generator {
   extractFacts?(
     settings: Generation,
     passages: FactPassage[],
+    onRequest?: (request: ModelRequest) => Promise<void>,
   ): Promise<{ evidence: Evidence[]; usage?: Job['usage']; warnings?: string[] }>;
-  generate(context: GenerationContext): Promise<{ output: unknown; usage?: Job['usage']; warnings?: string[] }>;
+  generate(context: GenerationContext, onRequest?: (request: ModelRequest) => Promise<void>): Promise<{ output: unknown; usage?: Job['usage']; warnings?: string[] }>;
   reviewSources?(
     model: string,
     context: GenerationContext,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defaultSampling } from '../generation/generation-defaults';
+import type { ModelRequest } from '../../../../libs/contracts/src/index';
 import { localRequest, ProviderError, ProviderHttpError } from './provider-request';
 
 const installedModels = z.object({ models: z.array(z.object({ name: z.string().min(1).max(240) })) });
@@ -19,6 +20,7 @@ interface ChatRequest {
   name: string;
   outputLimit: number;
   limitMessage?: string;
+  onRequest?: (request: ModelRequest) => Promise<void>;
 }
 
 function isRepetitionAbort(error: unknown) {
@@ -52,7 +54,7 @@ export class OllamaClient {
     return details.success && !details.data.remote_host && details.data.capabilities.includes('completion');
   }
 
-  async complete({ model, instructions, input, schema, name, outputLimit, limitMessage }: ChatRequest) {
+  async complete({ model, instructions, input, schema, name, outputLimit, limitMessage, onRequest }: ChatRequest) {
     const body = {
       model,
       stream: false,
@@ -69,8 +71,11 @@ export class OllamaClient {
       num_predict: outputLimit,
       num_ctx: 16384,
     };
-    const send = (sampling: typeof options & { repeat_penalty?: number }) =>
-      localRequest(this.url, '/api/chat', { name, timeout: 240_000, body: { ...body, options: sampling } });
+    const send = async (sampling: typeof options & { repeat_penalty?: number }) => {
+      const request = { ...body, options: sampling };
+      await onRequest?.({ name, body: request });
+      return localRequest(this.url, '/api/chat', { name, timeout: 240_000, body: request });
+    };
     const warnings: string[] = [];
     let reply: unknown;
     try {

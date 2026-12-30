@@ -146,6 +146,28 @@
                 {{ job.settings.brief.mix || '—' }}</p
               ></details
             >
+            <h3 i18n="@@auditRetrievalQuery">Retrieval query</h3>
+            @if (job.retrievalQuery) {
+              <pre class="audit-request-text">{{ job.retrievalQuery }}</pre>
+            } @else {
+              <p class="muted" i18n="@@auditNoRetrievalQuery">No vector search query was used or recorded for this attempt.</p>
+            }
+            <h3 i18n="@@auditModelInput">What the model received</h3>
+            @for (request of job.modelRequests ?? []; track $index; let attempt = $index) {
+              <details class="more audit-model-request">
+                <summary>{{ attempt + 1 }} · {{ request.name }} · {{ request.body.model }}</summary>
+                @for (message of request.body.messages; track $index) {
+                  <h4>{{ message.role }}</h4>
+                  <pre class="audit-request-text">{{ message.content }}</pre>
+                }
+                <details class="more">
+                  <summary i18n="@@auditRequestOptions">Output schema and model options</summary>
+                  <pre class="audit-request-text">{{ requestDetails(request.body) }}</pre>
+                </details>
+              </details>
+            } @empty {
+              <p class="muted" i18n="@@auditNoModelInput">Model input was not recorded for this attempt.</p>
+            }
             <h3 i18n="@@ui_6d3a3f9c5f8b">Selected sources</h3>
             <ul class="audit-sources">
               @for (source of job.sources; track source.id) {
@@ -156,7 +178,7 @@
                 <li i18n="@@ui_c459b49a2a7e">Brief only</li>
               }
             </ul>
-            <h3 i18n="@@ui_e4d96f9d83a7">Facts and source evidence</h3>
+            <h3 i18n="@@auditSelectedChunks">Selected source chunks</h3>
             @for (source of job.evidence; track source.id) {
               <details class="evidence"
                 ><summary

@@ -36,6 +36,7 @@ export interface GenerationJobs extends GenerationSourceReader {
   classroomSubject(id: string): Promise<string | undefined>;
   list(id: string): Promise<Job[]>;
   detail(id: string, jobId: string): Promise<Job>;
+  discardPreview(id: string, jobId: string): Promise<boolean>;
   findRequest(id: string, key: string): Promise<GenerationJob | undefined>;
   insert(id: string, key: string, edit: number, input: GenerationInput, audit: Job): Promise<void>;
   active(): Promise<GenerationJob[]>;

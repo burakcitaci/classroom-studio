@@ -67,6 +67,9 @@ export class GenerationAudit {
   protected number(value: number) {
     return new Intl.NumberFormat(interfaceLocale, { maximumFractionDigits: 2 }).format(value);
   }
+  protected requestDetails(body: NonNullable<Job['modelRequests']>[number]['body']) {
+    return JSON.stringify({ options: body.options, format: body.format }, null, 2);
+  }
   protected revisionFor(job: Job) {
     return this.vm.revisions.find((item) => item.id === job.versionId);
   }

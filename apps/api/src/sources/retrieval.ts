@@ -119,6 +119,7 @@ export async function retrieve(
   selected: RetrievalSource[],
   getChunks: (id: string) => Passage[],
   extraQuery = '',
+  onQuery?: (query: string) => void,
 ): Promise<Evidence[]> {
   const evidence: Evidence[] = [];
   const corpus: Evidence[] = [];
@@ -180,6 +181,7 @@ export async function retrieve(
   }
   for (const entry of indexed) await index.prepare(docId, entry.sourceId, entry.chunks);
   const query = [focused, settings.brief.brief].filter(Boolean).join(' ').slice(0, 4200);
+  onQuery?.(query);
   const vector = await index.search(
     docId,
     indexed.map((item) => item.sourceId),

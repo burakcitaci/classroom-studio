@@ -149,15 +149,27 @@ test('shared question cards derive AFB and preserve question identity across sec
     .toBe(draft.sections[0].questions[0].id);
 });
 
-test('regenerating a task stem preserves its answer, scoring and points', async ({ page }) => {
+test('rejecting a proposal removes it, while accepting regeneration updates the question and key', async ({ page }) => {
   const { url, question } = await seed(page);
-  await page.locator('.question').first().getByRole('button', { name: 'Regenerate question' }).click();
+  const regenerate = page.locator('.question').first().getByRole('button', { name: 'Regenerate question' });
+  await regenerate.click();
   await page.getByRole('button', { name: 'Preview regenerated question' }).click();
-  await page.getByRole('button', { name: 'Apply task edit' }).click();
+  const rejectedId = (await (await page.request.get(url + '/jobs')).json())[0].id;
+  await page.getByRole('button', { name: 'Reject', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Preview regenerated question' })).toHaveCount(0);
+  expect((await (await page.request.get(url + '/jobs/' + rejectedId)).json()).preview).toBeUndefined();
+  expect((await (await page.request.get(url)).json()).draft.sections[0].questions[0]).toEqual(question);
+
+  await regenerate.click();
+  await page.getByRole('button', { name: 'Preview regenerated question' }).click();
+  const acceptedId = (await (await page.request.get(url + '/jobs')).json())[0].id;
+  const proposal = (await (await page.request.get(url + '/jobs/' + acceptedId)).json()).preview;
+  await page.getByRole('button', { name: 'Replace question' }).click();
   await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].questions[0].prompt)
     .not.toBe(question.prompt);
   const current = (await (await page.request.get(url)).json()).draft.sections[0].questions[0];
-  expect(current).toMatchObject({ id: question.id, answer: question.answer, rubric: question.rubric, points: question.points });
+  expect(current).toMatchObject({ id: question.id, prompt: proposal.prompt, answer: proposal.answer, rubric: proposal.rubric, points: question.points });
+  await expect.poll(async () => (await (await page.request.get(url + '/jobs/' + acceptedId)).json()).preview).toBeUndefined();
 });
 
 test('task-scoped suggestions preview and apply only the requested fields', async ({ page }) => {
@@ -658,6 +670,7 @@ test('a stale wording preview preserves intervening edits and does not save a ve
   const activity = await (await page.request.get(url + '/activity')).json();
   await page.route('**' + url + '/activity', (route) => route.fulfill({ json: { ...activity, jobs: [job] } }));
   await page.route('**' + url + '/jobs/' + job.id, (route) => route.fulfill({ json: job }));
+  await page.route('**' + url + '/jobs/' + job.id + '/preview', (route) => route.fulfill({ status: 204, body: '' }));
   await page.reload();
   await page.getByRole('button', { name: 'Preview task wording' }).click();
   await expect(page.locator('.note-form')).toContainText(job.preview.prompt);

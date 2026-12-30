@@ -32,15 +32,26 @@ export class QuestionCard {
   readonly moved = output<string>();
   readonly removed = output<void>();
 
-  protected readonly vm = inject(WorkspaceStore).view;
+  private readonly workspace = inject(WorkspaceStore);
+  protected get vm() {
+    return this.workspace.view;
+  }
   protected readonly selectedSources = signal<string[] | null>(null);
   protected readonly answerEditing = signal(false);
   protected readonly score = scoringGuidance;
   protected readonly ui = ui;
   protected originalScale?: string;
 
+  protected get edited() {
+    return this.vm.questionForEdit(this.question());
+  }
+
+  protected get isDirty() {
+    return this.vm.isQuestionDirty(this.question().id);
+  }
+
   protected get classification() {
-    return questionOperator(this.question().prompt, this.section().title);
+    return questionOperator(this.edited.prompt, this.section().title);
   }
 
   protected get availableSources() {
@@ -53,13 +64,13 @@ export class QuestionCard {
     const available = this.availableSources;
     const chosen = this.selectedSources();
     if (chosen) return chosen.filter((id) => available.some((source) => source.id === id));
-    const cited = new Set(evidenceFor(this.assessment(), this.question()).map((item) => item.sourceId));
+    const cited = new Set(evidenceFor(this.assessment(), this.edited).map((item) => item.sourceId));
     const matching = available.filter((source) => cited.has(source.id)).map((source) => source.id);
     return matching.length ? matching : available.map((source) => source.id);
   }
 
   protected get citations() {
-    return evidenceFor(this.assessment(), this.question());
+    return evidenceFor(this.assessment(), this.edited);
   }
 
   protected get passages() {
@@ -68,7 +79,7 @@ export class QuestionCard {
   }
 
   protected get title() {
-    return this.question().title ?? $localize`:@@questionCardDefaultTitle:Question ${this.number()}:number:`;
+    return this.edited.title ?? $localize`:@@questionCardDefaultTitle:Question ${this.number()}:number:`;
   }
 
   protected get badgeDescription() {
@@ -79,7 +90,7 @@ export class QuestionCard {
   }
 
   protected get answerRows() {
-    return this.question().rubricRows?.filter((row) => row.points > 0) ?? [];
+    return this.edited.rubricRows?.filter((row) => row.points > 0) ?? [];
   }
 
   protected sourceName(id: string) {
@@ -97,33 +108,62 @@ export class QuestionCard {
   }
 
   protected toggleCitation(id: string, checked: boolean) {
-    const citations = this.question().citations;
-    this.question().citations = checked ? [...new Set([...citations, id])] : citations.filter((item) => item !== id);
-    this.vm.change();
+    this.vm.stageQuestion(this.question(), (copy) => {
+      copy.citations = checked ? [...new Set([...copy.citations, id])] : copy.citations.filter((item) => item !== id);
+    });
   }
 
   protected changeTitle(title: string) {
-    this.question().title = title.trim() || undefined;
-    this.vm.change();
+    this.vm.stageQuestion(this.question(), (copy) => { copy.title = title.trim() || undefined; });
   }
 
   protected changePoints(value: number | null) {
     const points = Math.max(1, Math.min(500, Math.trunc(value ?? 1)));
-    const question = this.question();
-    question.points = points;
-    question.rubric = scoringGuidance({ ...question, rubric: this.originalScale ?? question.rubric });
-    this.vm.change();
+    this.vm.stageQuestion(this.question(), (copy) => {
+      copy.points = points;
+      copy.rubric = scoringGuidance({ ...copy, rubric: this.originalScale ?? copy.rubric });
+    });
   }
 
-  protected regenerate(stemOnly: boolean) {
-    void this.vm.generate(this.question(), false, stemOnly ? 'stem' : undefined, undefined, undefined, this.sourceIds);
+  protected regenerate() {
+    void this.vm.generate(this.question(), false, undefined, undefined, undefined, this.sourceIds);
   }
 
   protected generateKey() {
     void this.vm.generate(this.question(), false, 'rubric', undefined, undefined, this.sourceIds);
   }
 
-  protected change() {
-    this.vm.change();
+  protected changeField(field: 'lines' | 'prompt' | 'answer' | 'rubric', value: string | number) {
+    this.vm.stageQuestion(this.question(), (copy) => { Object.assign(copy, { [field]: value }); });
+  }
+
+  protected changeAnswerRow(index: number, text: string) {
+    this.vm.stageQuestion(this.question(), (copy) => {
+      const rows = copy.rubricRows?.filter((row) => row.points > 0);
+      const row = rows?.[index];
+      if (row) row.text = text;
+    });
+  }
+
+  protected save() {
+    void this.vm.saveQuestion(this.question().id);
+  }
+
+  protected discard() {
+    this.vm.discardQuestion(this.question().id);
+  }
+
+  protected saveShortcut(event: Event) {
+    if (!this.isDirty) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.save();
+  }
+
+  protected discardShortcut(event: Event) {
+    if (!this.isDirty) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.vm.runAfterQuestionEdits(() => {}, this.question().id);
   }
 }

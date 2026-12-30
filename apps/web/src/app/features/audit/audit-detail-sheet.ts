@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import type { AuditRecord } from '../../../../../../libs/contracts/src';
+import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
+import type { AuditRecord, Job } from '../../../../../../libs/contracts/src';
+import { GenerationApi } from '../generation/generation-api';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { formatTimestamp } from '../../shared/format-timestamp';
@@ -18,6 +19,7 @@ const numberFormat = new Intl.NumberFormat(interfaceLocale, { maximumFractionDig
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AuditDetailSheet {
+  private readonly generationApi = inject(GenerationApi);
   readonly record = input.required<AuditRecord>();
   readonly closed = output<void>();
   readonly seeDocument = output<void>();
@@ -26,6 +28,26 @@ export class AuditDetailSheet {
   protected readonly titleDescription = $localize`:@@auditDetailDescription:Generation attempt details`;
   protected readonly seeDocumentLabel = $localize`:@@auditSeeDocument:See document`;
   protected readonly tokenDistributionLabel = $localize`:@@auditTokenDistribution:Input and output token distribution`;
+  protected readonly job = signal<Job | undefined>(undefined);
+  protected readonly jobError = signal('');
+
+  constructor() {
+    effect((onCleanup) => {
+      const { documentId, id } = this.record();
+      let active = true;
+      this.job.set(undefined);
+      this.jobError.set('');
+      void this.generationApi.job(documentId, id).then(
+        (job) => { if (active) this.job.set(job); },
+        (error: unknown) => { if (active) this.jobError.set(error instanceof Error ? error.message : String(error)); },
+      );
+      onCleanup(() => { active = false; });
+    });
+  }
+
+  protected requestDetails(body: NonNullable<Job['modelRequests']>[number]['body']) {
+    return JSON.stringify({ options: body.options, format: body.format }, null, 2);
+  }
 
   protected number(value: number) {
     return numberFormat.format(value);

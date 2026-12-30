@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { generationSchema, uuid } from '../../../../libs/contracts/src/index';
 import { check, editSchema } from '../http/validation';
@@ -28,6 +28,12 @@ export class GenerationController {
   @Get(':job')
   detail(@Param('id') id: string, @Param('job') job: string) {
     return this.jobs.detail(id, job);
+  }
+
+  @Delete(':job/preview')
+  @HttpCode(204)
+  discardPreview(@Param('id') id: string, @Param('job') job: string) {
+    return this.jobs.discardPreview(check(uuid, id), check(uuid, job));
   }
 
   @Post()

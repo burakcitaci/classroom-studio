@@ -1,4 +1,7 @@
-<article class="question question-card" cdkDrag [id]="'task-' + question().id" tabindex="-1">
+<article class="question question-card" cdkDrag [id]="'task-' + question().id" tabindex="-1"
+  [class.question-card-dirty]="isDirty"
+  (keydown.control.s)="saveShortcut($event)" (keydown.meta.s)="saveShortcut($event)"
+  (keydown.escape)="discardShortcut($event)">
   <div class="question-header question-card-header">
     <div class="question-card-identity">
       <button hlmBtn type="button" variant="ghost" size="icon" class="drag-handle" cdkDragHandle
@@ -10,7 +13,7 @@
     <div class="question-card-header-actions">
       <span hlmBadge variant="success" class="derived-afb" [title]="badgeDescription">
         @if (classification.level; as level) { AFB {{ level }} · }
-        {{ question().points }} {{ ui('pts') }} <studio-icon name="lock" />
+        {{ edited.points }} {{ ui('pts') }} <studio-icon name="lock" />
       </span>
       <button hlmBtn variant="ghost" size="icon" [disabled]="index() === 0"
         i18n-aria-label="@@ui_3a0cbeabac44" aria-label="Move question up"
@@ -42,7 +45,7 @@
             <strong i18n="@@questionCardCitedPassages">Cited passages</strong>
             @for (passage of passages; track passage.id) {
               <label class="check-label">
-                <input hlmCheckbox type="checkbox" [checked]="question().citations.includes(passage.id)"
+                <input hlmCheckbox type="checkbox" [checked]="edited.citations.includes(passage.id)"
                   (change)="toggleCitation(passage.id, $any($event.target).checked)" />
                 {{ sourceName(passage.sourceId) }} · {{ passage.ordinal + 1 }}
               </label>
@@ -53,11 +56,11 @@
     </div>
     <div class="question-card-settings">
       <label class="question-inline-field"><span i18n="@@ui_4b2a6a314956">Points</span>
-        <input hlmInput type="number" min="1" max="500" [ngModel]="question().points"
-          (focus)="originalScale = question().rubric" (ngModelChange)="changePoints($event)" /></label>
+        <input hlmInput type="number" min="1" max="500" [ngModel]="edited.points"
+          (focus)="originalScale = edited.rubric" (ngModelChange)="changePoints($event)" /></label>
       @if (deliverable() !== 'key') {
         <label class="question-inline-field"><span i18n="@@ui_aad176c3bace">Answer lines</span>
-          <input hlmInput type="number" min="0" max="12" [(ngModel)]="question().lines" (ngModelChange)="change()" /></label>
+          <input hlmInput type="number" min="0" max="12" [ngModel]="edited.lines" (ngModelChange)="changeField('lines', $event)" /></label>
       }
       @if (sections().length > 1) {
         <details class="question-move-menu">
@@ -81,12 +84,12 @@
             <span class="operator-hint" i18n="@@questionCardOperatorHint">Operator: {{ operator }} → AFB {{ classification.level }}</span>
           }
         </div>
-        <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
-          (click)="regenerate(true)"><studio-icon name="spark" />
+        <button hlmBtn type="button" variant="outline" size="sm" [disabled]="isDirty || vm.busy || !!vm.active"
+          (click)="regenerate()"><studio-icon name="spark" />
           <ng-container i18n="@@ui_4151daffc225">Regenerate question</ng-container></button>
       </div>
       <textarea hlmTextarea [id]="'prompt-' + question().id" rows="3" maxlength="2200"
-        [(ngModel)]="question().prompt" (ngModelChange)="change()"></textarea>
+        [ngModel]="edited.prompt" (ngModelChange)="changeField('prompt', $event)"></textarea>
     </div>
   }
 
@@ -95,26 +98,30 @@
       <div class="teacher-key-heading">
         <div><h4 i18n="@@questionCardKeyHeading">Erwartungshorizont</h4>
           <span class="teacher-only" i18n="@@questionCardTeacherOnly">Teacher only</span></div>
-        <button hlmBtn type="button" variant="outline" size="sm" [disabled]="vm.busy || !!vm.active"
+        <button hlmBtn type="button" variant="outline" size="sm" [disabled]="isDirty || vm.busy || !!vm.active"
           (click)="generateKey()"><studio-icon name="spark" />
           <ng-container i18n="@@questionCardGenerateKey">Generate answer & scoring</ng-container></button>
       </div>
       <div class="question-card-answer">
         <div class="question-card-label-row">
-          @if (answerEditing() || !question().answer.trim()) {
+          @if (answerEditing() || !edited.answer.trim()) {
             <label [for]="'missingAnswer-' + question().id" i18n="@@questionCardExpectedAnswers">Expected answers</label>
           } @else {
             <span i18n="@@questionCardExpectedAnswers">Expected answers</span>
           }
-          @if (question().answer.trim()) {
+          @if (edited.answer.trim()) {
             <button hlmBtn type="button" variant="link" size="sm" (click)="answerEditing.set(!answerEditing())"
               i18n="@@questionCardEditAnswer">Edit answer</button>
           }
         </div>
         @if (answerRows.length) {
           <div class="question-answer-lines">
-            @for (row of answerRows; track $index) {
-              <div class="question-answer-line"><strong>{{ row.points }} {{ ui('pts') }}</strong><span>{{ row.text }}</span>
+            @for (row of answerRows; track $index; let rowIndex = $index) {
+              <div class="question-answer-line"><strong>{{ row.points }} {{ ui('pts') }}</strong>
+                @if (answerEditing()) {
+                  <textarea hlmTextarea rows="2" maxlength="3500" [ngModel]="row.text"
+                    (ngModelChange)="changeAnswerRow(rowIndex, $event)"></textarea>
+                } @else { <span>{{ row.text }}</span> }
                 @if (row.citation; as citation) {
                   @for (source of assessment().evidence; track source.id) {
                   @if (source.id === citation) { <small>{{ sourceLabel(source) }} · <ng-container i18n="@@questionCardPassageAbbr">Pass.</ng-container> {{ source.ordinal + 1 }}</small> }
@@ -123,23 +130,35 @@
               </div>
             }
           </div>
-        } @else if (question().answer.trim()) {
+        } @else if (edited.answer.trim()) {
           <div class="question-answer-lines">
-            <div class="question-answer-line"><strong>{{ question().points }} {{ ui('pts') }}</strong>
-              <span>{{ question().answer }}</span>
+            <div class="question-answer-line"><strong>{{ edited.points }} {{ ui('pts') }}</strong>
+              <span>{{ edited.answer }}</span>
               @if (citations[0]; as source) { <small>{{ sourceLabel(source) }} · <ng-container i18n="@@questionCardPassageAbbr">Pass.</ng-container> {{ source.ordinal + 1 }}</small> }
             </div>
           </div>
         }
-        @if (answerEditing() || !question().answer.trim()) {
+        @if (answerEditing() || !edited.answer.trim()) {
           <textarea hlmTextarea [id]="'missingAnswer-' + question().id" rows="2" maxlength="3500"
-            [(ngModel)]="question().answer" (ngModelChange)="change()"></textarea>
+            [ngModel]="edited.answer" (ngModelChange)="changeField('answer', $event)"></textarea>
         }
       </div>
       <label hlmField><ng-container i18n="@@questionCardScoringNote">Scoring note</ng-container>
         <textarea hlmTextarea [id]="'missingScoring-' + question().id" rows="2" maxlength="3500"
-          [ngModel]="score(question())" (ngModelChange)="question().rubric = $event; change()"></textarea>
+          [ngModel]="score(edited)" (ngModelChange)="changeField('rubric', $event)"></textarea>
       </label>
     </div>
+  }
+  @if (isDirty) {
+    <footer class="question-dirty-footer">
+      <span class="question-dirty-status"><span aria-hidden="true">●</span>
+        <ng-container i18n="@@questionUnsavedStatus">Unsaved changes to Q{{ number() }}</ng-container></span>
+      <div class="button-row">
+        <button hlmBtn type="button" variant="outline" size="sm" (click)="discard()"
+          i18n="@@questionDiscard">Discard</button>
+        <button hlmBtn type="button" size="sm" [disabled]="vm.busy" (click)="save()"
+          i18n="@@questionSaveClose">Save & close</button>
+      </div>
+    </footer>
   }
 </article>

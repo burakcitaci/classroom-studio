@@ -195,6 +195,52 @@
       </dl>
     </section>
 
+    <section hlmCard class="space-y-4 p-4">
+      @if (job(); as attempt) {
+        <div>
+          <h3 class="font-semibold" i18n="@@auditRetrievalQuery">Retrieval query</h3>
+          @if (attempt.retrievalQuery) {
+            <pre class="audit-request-text">{{ attempt.retrievalQuery }}</pre>
+          } @else {
+            <p class="text-sm text-muted-foreground" i18n="@@auditNoRetrievalQuery">No vector search query was used or recorded for this attempt.</p>
+          }
+        </div>
+        <div>
+          <h3 class="font-semibold" i18n="@@auditSelectedChunks">Selected source chunks</h3>
+          @for (chunk of attempt.evidence; track chunk.id) {
+            <details class="evidence">
+              <summary>{{ chunk.name }} · {{ chunk.ordinal + 1 }} · {{ ui(chunk.use) }}</summary>
+              <pre class="audit-request-text">{{ chunk.text }}</pre>
+            </details>
+          } @empty {
+            <p class="text-sm text-muted-foreground" i18n="@@ui_94e7570216b6">No excerpts recorded.</p>
+          }
+        </div>
+        <div>
+          <h3 class="font-semibold" i18n="@@auditModelInput">What the model received</h3>
+          @for (request of attempt.modelRequests ?? []; track $index; let number = $index) {
+            <details class="evidence">
+              <summary>{{ number + 1 }} · {{ request.name }} · {{ request.body.model }}</summary>
+              @for (message of request.body.messages; track $index) {
+                <h4>{{ message.role }}</h4>
+                <pre class="audit-request-text">{{ message.content }}</pre>
+              }
+              <details class="more">
+                <summary i18n="@@auditRequestOptions">Output schema and model options</summary>
+                <pre class="audit-request-text">{{ requestDetails(request.body) }}</pre>
+              </details>
+            </details>
+          } @empty {
+            <p class="text-sm text-muted-foreground" i18n="@@auditNoModelInput">Model input was not recorded for this attempt.</p>
+          }
+        </div>
+      } @else if (jobError()) {
+        <p class="message danger" role="alert">{{ jobError() }}</p>
+      } @else {
+        <p class="text-sm text-muted-foreground" role="status" i18n="@@loadingAudit">Loading attempt…</p>
+      }
+    </section>
+
     @if (record().settings.review || record().reviewPasses.length) {
       <section hlmCard class="space-y-4 p-4">
         <div>

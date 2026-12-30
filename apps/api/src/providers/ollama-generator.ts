@@ -1,4 +1,4 @@
-import { reviewOutputSchema, type Generation, type ReviewFinding } from '../../../../libs/contracts/src/index';
+import { reviewOutputSchema, type Generation, type ModelRequest, type ReviewFinding } from '../../../../libs/contracts/src/index';
 import {
   assessmentDraftInstructions,
   assessmentDraftRequest,
@@ -60,7 +60,7 @@ export class OllamaGenerator implements Generator {
     return model;
   }
 
-  async extractFacts(settings: Generation, passages: FactPassage[]) {
+  async extractFacts(settings: Generation, passages: FactPassage[], onRequest?: (request: ModelRequest) => Promise<void>) {
     const { language, subject, topics } = settings.brief;
     const model = await this.selectedModel(settings);
     const { output, usage, warnings } = await this.client.complete({
@@ -70,11 +70,12 @@ export class OllamaGenerator implements Generator {
       name: 'Ollama fact extraction',
       outputLimit: 2200,
       input: { language, subject, topics, passages: passages.map(({ text }, i) => ({ passage: i + 1, text })) },
+      onRequest,
     });
     return { evidence: quotedExamEvidence(output, passages), usage, warnings };
   }
 
-  async generate(context: GenerationContext) {
+  async generate(context: GenerationContext, onRequest?: (request: ModelRequest) => Promise<void>) {
     const model = await this.selectedModel(context.settings);
     if (context.adaptationOriginal) {
       return this.client.complete({
@@ -84,6 +85,7 @@ export class OllamaGenerator implements Generator {
         name: 'Ollama simpler wording',
         outputLimit: generationParameters(context.settings).numPredict,
         input: { language: context.settings.brief.language, worksheet: wordingInput(context.adaptationOriginal) },
+        onRequest,
       });
     }
     const { numPredict } = generationParameters(context.settings);
@@ -111,6 +113,7 @@ export class OllamaGenerator implements Generator {
           ? 'Ollama reached the output limit for this replacement question. Try a more concise question.'
           : undefined,
         outputLimit: numPredict,
+        onRequest,
       });
       if (existing) {
         const question = replacementQuestionSchema.safeParse(response.output);

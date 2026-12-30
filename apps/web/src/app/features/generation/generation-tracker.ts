@@ -4,6 +4,7 @@ import { ui } from '../../core/i18n/ui-messages';
 
 export class GenerationTracker {
   private summaries: JobSummary[] = [];
+  private readonly discardedPreviews = new Set<string>();
   private revision = 0;
   private trackedJob?: { id: string; stage?: Job['stage']; reviewStep?: Job['reviewStep'] };
 
@@ -23,7 +24,7 @@ export class GenerationTracker {
   // A poll started before a submission or document switch can be missing the latest job.
   update(jobs: JobSummary[], epoch: number) {
     if (epoch !== this.revision) return false;
-    this.summaries = jobs;
+    this.summaries = jobs.map((job) => this.discardedPreviews.has(job.id) ? { ...job, hasPreview: false } : job);
     return true;
   }
 
@@ -31,6 +32,7 @@ export class GenerationTracker {
     this.notifications.dismiss('generation-progress');
     this.trackedJob = undefined;
     this.summaries = [];
+    this.discardedPreviews.clear();
     ++this.revision;
   }
 
@@ -40,6 +42,11 @@ export class GenerationTracker {
 
   get recent(): JobSummary | undefined {
     return this.jobs[0];
+  }
+
+  discardedPreview(id: string) {
+    this.discardedPreviews.add(id);
+    this.summaries = this.summaries.map((job) => job.id === id ? { ...job, hasPreview: false } : job);
   }
 
   submitted(job: Job) {

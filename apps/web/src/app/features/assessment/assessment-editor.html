@@ -188,15 +188,16 @@
                     <ng-container i18n="@@ui_03aa2f263b0f">Replace question</ng-container>
                   }</button
                 >
-                <button hlmBtn variant="outline" size="sm" (click)="previewJob.set(undefined)" i18n="@@ui_baa5503537a8"
-                  >Close preview</button
+                <button hlmBtn variant="outline" size="sm" [disabled]="rejectingPreview() || vm.busy"
+                  (click)="rejectReplacement(job)" i18n="@@examRejectQuestionProposal"
+                  >Reject</button
                 ></div
               >
             </div>
           }
         </div>
       }
-      @for (section of assessment.sections; track section.id; let sectionIndex = $index) {
+      @for (section of visibleSections; track section.id; let sectionIndex = $index) {
         <section hlmCard class="exam-section-card">
           <div class="section-head">
             <h3><ng-container i18n="@@examSection">Section {{ sectionIndex + 1 }}</ng-container> · {{ section.title }}</h3>
@@ -204,6 +205,13 @@
               i18n-aria-label="@@examEditSectionTitle" aria-label="Edit section title"
               (click)="sectionEditing.set(sectionEditing() === section.id ? '' : section.id)"><studio-icon name="edit" /></button>
             <span hlmBadge variant="success" class="section-points">{{ sectionPoints(section) }} / {{ vm.settings.brief.totalPoints ?? points(assessment) }} {{ ui('pts') }}</span>
+            @if (vm.dirtyQuestionsInSection(section.id); as count) {
+              @if (count === 1) {
+                <span class="section-dirty-badge" i18n="@@questionSectionDirtyOne">● 1 unsaved change</span>
+              } @else {
+                <span class="section-dirty-badge" i18n="@@questionSectionDirtyMany">● {{ count }} unsaved changes</span>
+              }
+            }
             @if (!section.questions.length && assessment.sections.length > 1) {
               <button
                 hlmBtn
@@ -219,14 +227,14 @@
           @if (sectionEditing() === section.id) {
             <label hlmField class="section-title-editor">
               <ng-container i18n="@@ui_58c386387936">Section title</ng-container>
-              <input hlmInput maxlength="140" [(ngModel)]="section.title" (ngModelChange)="vm.change()" />
+              <input hlmInput maxlength="140" [ngModel]="section.title" (ngModelChange)="changeSectionTitle(section.id, $event)" />
             </label>
           }
           @if (deliverable() !== 'key') {
             <label hlmField class="section-instructions">
               <ng-container i18n="@@examSectionInstructionsShort">Instructions:</ng-container>
               <textarea hlmTextarea rows="1" maxlength="1500"
-                [(ngModel)]="section.instructions" (ngModelChange)="vm.change()"></textarea>
+                [ngModel]="section.instructions" (ngModelChange)="changeSectionInstructions(section.id, $event)"></textarea>
             </label>
           }
           <div
@@ -235,7 +243,7 @@
             [cdkDropListData]="section.questions"
             (cdkDropListDropped)="drop($event, section)">
             @for (question of section.questions; track question.id; let index = $index) {
-              <studio-question-card [question]="question" [section]="section" [sections]="assessment.sections"
+              <studio-question-card [question]="question" [section]="section" [sections]="visibleSections"
                 [assessment]="assessment" [index]="index" [number]="taskNumber(question)"
                 [deliverable]="deliverable()" [dragLabel]="copy.drag"
                 (reordered)="move(section, index, $event)"

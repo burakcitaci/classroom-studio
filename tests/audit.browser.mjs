@@ -59,6 +59,10 @@ test('global audit shows model runs, filters them and opens a document audit', a
   await expect(detailSheet.getByText('The provider did not report token usage.', { exact: true })).toBeVisible();
   await expect(detailSheet.getByText('Generation parameters', { exact: true })).toBeVisible();
   await expect(detailSheet.getByRole('heading', { name: 'Retrieval settings', exact: true })).toBeVisible();
+  await expect(detailSheet.getByRole('heading', { name: 'Retrieval query', exact: true })).toBeVisible();
+  await expect(detailSheet.getByRole('heading', { name: 'Selected source chunks', exact: true })).toBeVisible();
+  await expect(detailSheet.getByRole('heading', { name: 'What the model received', exact: true })).toBeVisible();
+  await expect(detailSheet.getByText('Model input was not recorded for this attempt.', { exact: true })).toBeVisible();
   await expect(detailSheet.getByText('Classroom templates (demo)', { exact: true })).toBeVisible();
   const seeDocument = detailSheet.locator('.dialog-heading').getByRole('button', { name: 'See document', exact: true });
   await expect(seeDocument).toBeVisible();

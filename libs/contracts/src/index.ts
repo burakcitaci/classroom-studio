@@ -204,6 +204,17 @@ export interface GenerationReview {
   passes: ReviewPass[];
   revision?: 'applied' | 'keptOriginal';
 }
+export interface ModelRequest {
+  name: string;
+  body: {
+    model: string;
+    stream: boolean;
+    think: boolean;
+    format: unknown;
+    messages: { role: string; content: string }[];
+    options: Record<string, number>;
+  };
+}
 export interface Job {
   id: string;
   stage: JobStage;
@@ -215,6 +226,8 @@ export interface Job {
   settings: Generation;
   sources: Pick<Source, 'id' | 'name' | 'type'>[];
   evidence: Evidence[];
+  retrievalQuery?: string;
+  modelRequests?: ModelRequest[];
   warnings: string[];
   error?: string;
   repairable?: boolean;

@@ -14,6 +14,8 @@ import {
   briefSchema,
   kinds,
   readinessIssues,
+  questionSchema,
+  renumberTaskWarning,
   sourceLimit,
   type ClassDocumentSelection,
   type DocumentType,
@@ -40,6 +42,10 @@ type ReviewMode = 'standard' | 'local' | 'gemini';
 
 @Injectable()
 export class WorkspaceStore implements OnDestroy {
+  private readonly stagedQuestions = new Map<string, Question>();
+  private readonly stagedMoves = new Map<string, { sectionId: string; beforeId?: string }>();
+  readonly pendingQuestionAction = signal<{ questionId?: string; run: () => void | Promise<void> } | undefined>(undefined);
+  readonly resolvingQuestionAction = signal(false);
   readonly waitingReviews = signal<Record<string, number>>({});
   submissionVersion?: string;
 
@@ -247,10 +253,15 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   get examApprovalDisabled() {
+    if (this.hasQuestionEdits) return !this.draft || this.busy || this.doc?.ready;
     return !this.draft || this.busy || this.doc?.ready || (this.planEditing && this.dirty) || this.openExamChecks > 0 || !!this.examPointsMismatch;
   }
 
   approveExam() {
+    if (this.hasQuestionEdits) {
+      this.runAfterQuestionEdits(() => this.approveExam());
+      return;
+    }
     if (this.examApprovalDisabled) return;
     if (this.examReadiness.length) {
       this.selectTab('editor');
@@ -296,7 +307,7 @@ export class WorkspaceStore implements OnDestroy {
   private navigation = 0;
   private readonly pop = () => void this.loadLocation();
   private readonly unload = (event: BeforeUnloadEvent) => {
-    if (this.dirty) event.preventDefault();
+    if (this.dirty || this.hasQuestionEdits) event.preventDefault();
   };
 
   // Forms edit the working copy in place. Publish after each coordinated state change.
@@ -311,6 +322,10 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   toggleExports(version?: Revision) {
+    if (!this.showExports && this.hasQuestionEdits) {
+      this.runAfterQuestionEdits(() => this.toggleExports(version));
+      return;
+    }
     this.showExports = !this.showExports;
     this.exportVersion = this.showExports ? version : undefined;
     this.publish();
@@ -436,6 +451,10 @@ export class WorkspaceStore implements OnDestroy {
     classId?: string,
     lessonId?: string,
   ) {
+    if (this.hasQuestionEdits) {
+      this.runAfterQuestionEdits(() => this.openLibrary(section, writeUrl, classId, lessonId));
+      return;
+    }
     if (!this.canLeavePlan() || (this.dirty && !(await this.flush()))) {
       if (!writeUrl) this.url(this.doc?.id, this.tab, true);
       return;
@@ -463,6 +482,10 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   async open(id?: string, tab: Tab = 'brief', writeUrl = false, auditJobId?: string) {
+    if (this.hasQuestionEdits) {
+      this.runAfterQuestionEdits(() => this.open(id, tab, writeUrl, auditJobId));
+      return;
+    }
     if (!this.canLeavePlan()) {
       this.url(this.doc?.id, this.tab, true);
       return;
@@ -521,6 +544,9 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   private apply(doc: StudioDocument) {
+    this.stagedQuestions.clear();
+    this.stagedMoves.clear();
+    this.pendingQuestionAction.set(undefined);
     this.doc = doc;
     this.settings = structuredClone(doc.settings);
     this.draft = structuredClone(doc.draft);
@@ -535,6 +561,10 @@ export class WorkspaceStore implements OnDestroy {
 
   selectTab(tab: Tab) {
     if (!this.doc || (tab !== this.tab && !this.canLeavePlan())) return;
+    if (tab !== this.tab && this.hasQuestionEdits) {
+      this.runAfterQuestionEdits(() => this.selectTab(tab));
+      return;
+    }
     this.applyTab(tab);
     this.url(this.doc.id, tab, true);
   }
@@ -577,6 +607,137 @@ export class WorkspaceStore implements OnDestroy {
   loadJob(id: string) {
     if (!this.doc) throw new Error(ui('Document was not found.'));
     return this.generationApi.job(this.doc.id, id);
+  }
+
+  get hasQuestionEdits() {
+    return this.stagedQuestions.size > 0 || this.stagedMoves.size > 0;
+  }
+
+  questionForEdit(question: Question) {
+    this.viewRevision();
+    return this.stagedQuestions.get(question.id) ?? question;
+  }
+
+  isQuestionDirty(id: string) {
+    this.viewRevision();
+    return this.stagedQuestions.has(id) || this.stagedMoves.has(id);
+  }
+
+  stageQuestion(question: Question, edit: (copy: Question) => void) {
+    const copy = structuredClone(this.stagedQuestions.get(question.id) ?? question);
+    edit(copy);
+    if (JSON.stringify(copy) === JSON.stringify(question)) this.stagedQuestions.delete(question.id);
+    else this.stagedQuestions.set(question.id, copy);
+    this.publish();
+  }
+
+  visibleQuestionSections() {
+    this.viewRevision();
+    const sections = (this.draft?.sections ?? []).map((section) => ({ ...section, questions: [...section.questions] }));
+    for (const [questionId, move] of this.stagedMoves) {
+      const current = sections.find((section) => section.questions.some((question) => question.id === questionId));
+      const target = sections.find((section) => section.id === move.sectionId);
+      if (!current || !target) continue;
+      const question = current.questions.splice(current.questions.findIndex((item) => item.id === questionId), 1)[0];
+      const before = move.beforeId ? target.questions.findIndex((item) => item.id === move.beforeId) : -1;
+      target.questions.splice(before < 0 ? target.questions.length : before, 0, question);
+    }
+    return sections;
+  }
+
+  stageQuestionMove(questionId: string, sectionId: string, beforeId?: string) {
+    this.stagedMoves.delete(questionId);
+    this.stagedMoves.set(questionId, { sectionId, beforeId });
+    this.publish();
+  }
+
+  dirtyQuestionsInSection(sectionId: string) {
+    const section = this.visibleQuestionSections().find((item) => item.id === sectionId);
+    return section?.questions.filter((question) => this.isQuestionDirty(question.id)).length ?? 0;
+  }
+
+  discardQuestion(id: string) {
+    this.stagedQuestions.delete(id);
+    this.stagedMoves.delete(id);
+    this.publish();
+  }
+
+  async saveQuestion(id: string): Promise<boolean> {
+    const draft = this.draft;
+    if (!draft || !this.isQuestionDirty(id)) return true;
+    const staged = this.stagedQuestions.get(id);
+    if (staged && !questionSchema.safeParse(staged).success) {
+      this.notifications.error($localize`:@@questionEditInvalid:Check this question’s title, points, answer and scoring before saving.`);
+      return false;
+    }
+    const current = draft.sections.find((section) => section.questions.some((question) => question.id === id));
+    if (!current) return false;
+    const before = draft.sections.flatMap((section) => section.questions.map((question) => question.id));
+    if (staged) {
+      const index = current.questions.findIndex((question) => question.id === id);
+      current.questions[index] = structuredClone(staged);
+    }
+    if (this.stagedMoves.has(id)) {
+      const visual = this.visibleQuestionSections();
+      const targetView = visual.find((section) => section.questions.some((question) => question.id === id));
+      const target = draft.sections.find((section) => section.id === targetView?.id);
+      if (!target || !targetView) return false;
+      const question = current.questions.splice(current.questions.findIndex((item) => item.id === id), 1)[0];
+      const position = targetView.questions.findIndex((item) => item.id === id);
+      const next = targetView.questions.slice(position + 1).find((item) => target.questions.some((row) => row.id === item.id));
+      const insert = next ? target.questions.findIndex((item) => item.id === next.id) : target.questions.length;
+      target.questions.splice(insert, 0, question);
+    }
+    const after = draft.sections.flatMap((section) => section.questions.map((question) => question.id));
+    if (before.some((questionId, index) => questionId !== after[index]))
+      draft.warnings = draft.warnings.map((warning) => renumberTaskWarning(warning, before, after));
+    this.change();
+    if (!(await this.retrySave())) return false;
+    this.stagedQuestions.delete(id);
+    this.stagedMoves.delete(id);
+    this.publish();
+    return true;
+  }
+
+  runAfterQuestionEdits(run: () => void | Promise<void>, questionId?: string) {
+    if (questionId ? !this.isQuestionDirty(questionId) : !this.hasQuestionEdits) {
+      void run();
+      return;
+    }
+    this.pendingQuestionAction.set({ questionId, run });
+  }
+
+  async resolveQuestionAction(choice: 'save' | 'discard' | 'cancel') {
+    const pending = this.pendingQuestionAction();
+    if (!pending || this.resolvingQuestionAction()) return;
+    if (choice === 'cancel') {
+      this.pendingQuestionAction.set(undefined);
+      return;
+    }
+    this.resolvingQuestionAction.set(true);
+    try {
+      const ids = pending.questionId ? [pending.questionId] : [
+        ...new Set([...this.stagedQuestions.keys(), ...this.stagedMoves.keys()]),
+      ];
+      if (choice === 'save') {
+        for (const id of ids) if (!(await this.saveQuestion(id))) return;
+      } else {
+        for (const id of ids) this.discardQuestion(id);
+      }
+      this.pendingQuestionAction.set(undefined);
+      await pending.run();
+    } finally {
+      this.resolvingQuestionAction.set(false);
+    }
+  }
+
+  async discardQuestionPreview(jobId: string) {
+    const documentId = this.doc?.id;
+    if (!documentId) return;
+    await this.generationApi.discardPreview(documentId, jobId);
+    if (this.doc?.id !== documentId) return;
+    this.generation.discardedPreview(jobId);
+    this.publish();
   }
 
   readonly sourceLimit = sourceLimit;
@@ -899,7 +1060,7 @@ export class WorkspaceStore implements OnDestroy {
           );
         });
       const newerDraft =
-        !this.dirty && !this.autosave.saving && !this.planEditing && activity.edit > (this.doc?.edit ?? -1);
+        !this.dirty && !this.hasQuestionEdits && !this.autosave.saving && !this.planEditing && activity.edit > (this.doc?.edit ?? -1);
       const doc = differs || newerDraft ? await this.documents.get(current.id) : undefined;
       const { jobs } = activity;
       const priorSuccess = this.jobs.find((job) => job.versionId);
@@ -912,7 +1073,7 @@ export class WorkspaceStore implements OnDestroy {
             item.status === 'ready' && !this.doc?.sources.some((old) => old.id === item.id && old.status === 'ready'),
         );
         this.doc.sources = doc.sources;
-        if (!this.dirty && !this.autosave.saving && !this.planEditing && doc.edit > this.doc.edit) this.apply(doc);
+        if (!this.dirty && !this.hasQuestionEdits && !this.autosave.saving && !this.planEditing && doc.edit > this.doc.edit) this.apply(doc);
         if (becameReady) this.syncMode();
       }
       if (
@@ -1197,22 +1358,24 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   async saveVersion(kind: 'Teacher' | 'Ready', acceptWarnings = false) {
-    if (!this.doc || this.busy) return;
+    if (!this.doc || this.busy) return false;
     this.busy = true;
     this.error = '';
     try {
-      if (!(await this.flush())) return;
+      if (!(await this.flush())) return false;
       const id = this.doc.id;
       const version = await this.documents.saveVersion(id, this.doc.edit, kind, acceptWarnings);
-      if (this.doc?.id !== id) return;
+      if (this.doc?.id !== id) return false;
       this.revisions = [version, ...this.revisions.filter((revision) => revision.id !== version.id)];
       this.notice =
         $localize`:@@ui_03283ea975df:Version ` +
         (version.versionLabel ?? version.number) +
         (kind === 'Ready' ? $localize`:@@ui_618a29e28acf: is ready.` : ui(' saved.'));
       await this.refresh();
+      return true;
     } catch (error) {
       this.fail(error);
+      return false;
     } finally {
       this.busy = false;
       this.publish();
@@ -1281,6 +1444,10 @@ export class WorkspaceStore implements OnDestroy {
 
   async export(copy: Copy | 'combined', format: 'docx' | 'print' | 'package', version?: Revision) {
     if (!this.doc) return;
+    if (this.hasQuestionEdits) {
+      this.runAfterQuestionEdits(() => this.export(copy, format, version));
+      return;
+    }
     const target = this.documents.exportUrl(this.doc.id, copy, format, version);
     const windowRef = format === 'print' ? window.open('about:blank', '_blank') : null;
     if (!version && !(await this.flush())) {

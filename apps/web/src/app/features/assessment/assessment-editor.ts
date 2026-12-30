@@ -23,7 +23,7 @@ import {
   type Question,
   type ReadinessIssue,
 } from '../../../../../../libs/contracts/src';
-import { CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
+import { CdkDropList, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { QuestionCard } from './question-card';
 import { questionOperator } from './question-operator';
 import { designCopy } from '../../shared/studio-ui';
@@ -94,7 +94,11 @@ export class AssessmentEditor {
   }
 
   protected get questions() {
-    return this.vm.draft?.sections.flatMap((section) => section.questions) ?? [];
+    return this.visibleSections.flatMap((section) => section.questions);
+  }
+
+  protected get visibleSections() {
+    return this.vm.visibleQuestionSections();
   }
 
   protected get examPlan() {
@@ -146,16 +150,17 @@ export class AssessmentEditor {
   }
 
   protected sectionPoints(section: Section) {
-    return section.questions.reduce((sum, question) => sum + question.points, 0);
+    return this.vm.draft?.sections.find((item) => item.id === section.id)?.questions.reduce((sum, question) => sum + question.points, 0) ?? 0;
   }
 
   protected drop(event: CdkDragDrop<Question[]>, section: Section) {
     if (event.previousIndex === event.currentIndex) return;
-    this.changeTasks(() => {
-      moveItemInArray(section.questions, event.previousIndex, event.currentIndex);
-    });
+    const question = section.questions[event.previousIndex];
+    const remaining = section.questions.filter((item) => item.id !== question.id);
+    this.vm.stageQuestionMove(question.id, section.id, remaining[event.currentIndex]?.id);
   }
   protected readonly previewJob = signal<Job | undefined>(undefined);
+  protected readonly rejectingPreview = signal(false);
   private readonly notifications = inject(Notifications);
   constructor() {
     effect((onCleanup) => {
@@ -173,9 +178,9 @@ export class AssessmentEditor {
   private changeTasks(edit: () => void) {
     const draft = this.vm.draft;
     if (!draft) return;
-    const before = this.questions.map((task) => task.id);
+    const before = draft.sections.flatMap((section) => section.questions.map((task) => task.id));
     edit();
-    const after = this.questions.map((task) => task.id);
+    const after = draft.sections.flatMap((section) => section.questions.map((task) => task.id));
     draft.warnings = draft.warnings.map((warning) => renumberTaskWarning(warning, before, after));
     this.vm.change();
   }
@@ -254,8 +259,10 @@ export class AssessmentEditor {
   protected addQuestion(section: Section) {
     if (section.questions.length >= assessmentLimits.questionsPerSection || this.questions.length >= assessmentLimits.questions)
       return;
+    const saved = this.vm.draft?.sections.find((item) => item.id === section.id);
+    if (!saved) return;
     this.changeTasks(() => {
-      section.questions.push({
+      saved.questions.push({
         id: crypto.randomUUID(),
         prompt: $localize`:@@ui_10c979393197:New question`,
         points: 1,
@@ -270,24 +277,47 @@ export class AssessmentEditor {
   protected move(section: Section, index: number, offset: number) {
     const next = index + offset;
     if (next < 0 || next >= section.questions.length) return;
-    this.changeTasks(() => {
-      [section.questions[index], section.questions[next]] = [section.questions[next], section.questions[index]];
-    });
+    const question = section.questions[index];
+    const remaining = section.questions.filter((item) => item.id !== question.id);
+    this.vm.stageQuestionMove(question.id, section.id, remaining[next]?.id);
   }
 
   protected moveTo(section: Section, question: Question, id: string) {
-    const destination = this.vm.draft?.sections.find((item) => item.id === id);
-    if (!destination || destination === section || destination.questions.length >= assessmentLimits.questionsPerSection) return;
-    this.changeTasks(() => {
-      section.questions = section.questions.filter((item) => item.id !== question.id);
-      destination.questions.push(question);
-    });
+    const destination = this.visibleSections.find((item) => item.id === id);
+    if (!destination || destination.id === section.id || destination.questions.length >= assessmentLimits.questionsPerSection) return;
+    this.vm.stageQuestionMove(question.id, id);
   }
 
   protected removeQuestion(section: Section, index: number) {
+    const id = section.questions[index]?.id;
+    if (!id) return;
+    this.removeQuestionById(id);
+  }
+
+  private removeQuestionById(id: string) {
+    if (this.vm.isQuestionDirty(id)) {
+      this.vm.runAfterQuestionEdits(() => this.removeQuestionById(id), id);
+      return;
+    }
+    const saved = this.vm.draft?.sections.find((item) => item.questions.some((question) => question.id === id));
+    if (!saved) return;
     this.changeTasks(() => {
-      section.questions.splice(index, 1);
+      saved.questions.splice(saved.questions.findIndex((item) => item.id === id), 1);
     });
+  }
+
+  protected changeSectionTitle(id: string, value: string) {
+    const section = this.vm.draft?.sections.find((item) => item.id === id);
+    if (!section) return;
+    section.title = value;
+    this.vm.change();
+  }
+
+  protected changeSectionInstructions(id: string, value: string) {
+    const section = this.vm.draft?.sections.find((item) => item.id === id);
+    if (!section) return;
+    section.instructions = value;
+    this.vm.change();
   }
 
   protected removeSection(index: number) {
@@ -315,6 +345,19 @@ export class AssessmentEditor {
     }
   }
 
+  protected async rejectReplacement(job: Job) {
+    if (this.rejectingPreview()) return;
+    this.rejectingPreview.set(true);
+    try {
+      await this.vm.discardQuestionPreview(job.id);
+      this.previewJob.set(undefined);
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.rejectingPreview.set(false);
+    }
+  }
+
   protected fixWarning(warning: string) {
     const question = this.warningTask(warning);
     if (question) void this.vm.generate(question, false, 'rubric', this.qualityCheck(warning));
@@ -337,8 +380,14 @@ export class AssessmentEditor {
     }
     if (outcome === 'missing') return;
     this.vm.draft = outcome;
-    this.previewJob.set(undefined);
     this.vm.change();
-    await this.vm.saveVersion('Teacher');
+    if (await this.vm.saveVersion('Teacher')) {
+      try {
+        await this.vm.discardQuestionPreview(job.id);
+        this.previewJob.set(undefined);
+      } catch (error) {
+        this.notifications.error(error instanceof Error ? error.message : String(error));
+      }
+    }
   }
 }

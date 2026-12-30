@@ -80,6 +80,16 @@ export class PostgresGenerationJobs implements GenerationJobs {
     return decode(row.audit);
   }
 
+  async discardPreview(id: string, jobId: string): Promise<boolean> {
+    const result = await this.store.run(
+      `UPDATE jobs SET audit = (audit::jsonb - 'preview' - 'taskBase')::json
+       WHERE doc_id = $1 AND id = $2 AND stage = 'succeeded' AND audit->'preview' IS NOT NULL`,
+      id,
+      jobId,
+    );
+    return result.changes === 1;
+  }
+
   async findRequest(id: string, key: string) {
     const row = await this.store.one<JobRow>('SELECT * FROM jobs WHERE doc_id = $1 AND request_key = $2', id, key);
     return row && jobFromRow(row);

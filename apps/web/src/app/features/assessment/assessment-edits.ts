@@ -31,6 +31,9 @@ export function applyQuestionPreview(draft: Assessment, job: Job) {
       citations: [...new Set([...previous.citations, ...updated.citations])].slice(0, assessmentLimits.citations),
     };
   }
+  if (!job.settings.taskEdit) {
+    updated = { ...updated, id: previous.id, title: previous.title ?? updated.title, points: previous.points };
+  }
   const linked = new Set(updated.citations);
   for (const row of updated.rubricRows ?? []) {
     if (row.citation) linked.add(row.citation);

@@ -1,4 +1,4 @@
-import type { Brief, Job } from '../../../../libs/contracts/src/index';
+import type { Brief, Job, ModelRequest } from '../../../../libs/contracts/src/index';
 import { generationPromptVersion, PROMPT_VERSION } from './generation-defaults';
 import type { GenerationContext, Generator } from './generation-provider';
 import { addUsage, reviewDraft } from './generation-review';
@@ -125,11 +125,12 @@ export class GenerationService {
     }
 
     const providerWarnings: string[] = [];
+    const recordModelRequest = (request: ModelRequest) => this.recordModelRequest(row.id, audit, request);
     audit.stage = 'generating';
     await this.jobs.write(row.id, audit);
     if (this.demoDelay) await new Promise((resolve) => setTimeout(resolve, this.demoDelay));
     if (this.generator.extractFacts && examPassages.length) {
-      const facts = await this.generator.extractFacts(settings, examPassages.slice(0, 16));
+      const facts = await this.generator.extractFacts(settings, examPassages.slice(0, 16), recordModelRequest);
       audit.usage = facts.usage;
       providerWarnings.push(...(facts.warnings ?? []));
       if (facts.evidence.length) {
@@ -152,7 +153,7 @@ export class GenerationService {
       evidence: evidence.filter((item) => item.use !== 'format'),
       format: evidence.filter((item) => item.use === 'format'),
     };
-    const response = await this.generator.generate(context);
+    const response = await this.generator.generate(context, recordModelRequest);
     providerWarnings.push(...(response.warnings ?? []));
     addUsage(audit, response.usage);
     const current = await this.jobs.document(row.documentId);
@@ -206,6 +207,12 @@ export class GenerationService {
     if (await this.jobs.recordFailure(row, failed)) this.observer.outcome('failed', duration);
   }
 
+  private async recordModelRequest(id: string, audit: Job, request: ModelRequest): Promise<void> {
+    audit.modelRequests ??= [];
+    audit.modelRequests.push(request);
+    await this.jobs.write(id, audit);
+  }
+
   private async processAdaptation(row: GenerationJob, audit: Job) {
     const original = row.input.adaptationOriginal;
     if (
@@ -223,7 +230,7 @@ export class GenerationService {
       adaptationOriginal: original.draft,
       evidence: [],
       format: [],
-    });
+    }, (request) => this.recordModelRequest(row.id, audit, request));
     addUsage(audit, response.usage);
     audit.stage = 'validating';
     await this.jobs.write(row.id, audit);

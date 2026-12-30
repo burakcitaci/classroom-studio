@@ -21,7 +21,7 @@ export async function prepareGenerationSources(
   store: GenerationSourceReader,
   index: VectorIndex,
   { documentId, settings, existing, extractExamFacts }: SourceRequest,
-  audit: Pick<Job, 'warnings' | 'evidence'>,
+  audit: Pick<Job, 'warnings' | 'evidence' | 'retrievalQuery'>,
 ) {
   const requested = selectSources(await store.sources(documentId), settings.sources, true);
   const chunksBySource = new Map(
@@ -74,7 +74,8 @@ export async function prepareGenerationSources(
   if (usable.length < selected.length) {
     audit.warnings.push('Some selected sources are still processing or need attention.');
   }
-  const evidence = await retrieve(index, documentId, retrievalSettings, usable, chunksForSource, existing?.prompt);
+  const evidence = await retrieve(index, documentId, retrievalSettings, usable, chunksForSource, existing?.prompt,
+    (query) => { audit.retrievalQuery = query; });
   audit.evidence = evidence;
   if (retrievalSettings.rag !== 'Off') {
     const missing = selected.find((source) =>

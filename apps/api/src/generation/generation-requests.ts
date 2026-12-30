@@ -11,7 +11,7 @@ export class GenerationRequests {
   constructor(
     private readonly jobs: Pick<
       GenerationJobs,
-      'list' | 'detail' | 'transaction' | 'document' | 'findRequest' | 'insert'
+      'list' | 'detail' | 'discardPreview' | 'transaction' | 'document' | 'findRequest' | 'insert'
     >,
     private readonly generator: Pick<Generator, 'model' | 'listModels' | 'reviewSources' | 'revise'>,
     private readonly cloudReview?: Pick<CloudReview, 'model'>,
@@ -23,6 +23,11 @@ export class GenerationRequests {
 
   detail(id: string, jobId: string) {
     return this.jobs.detail(id, jobId);
+  }
+
+  async discardPreview(id: string, jobId: string) {
+    if (!(await this.jobs.discardPreview(id, jobId)))
+      throw new ApplicationError('missing', 'Question proposal was not found or was already removed.');
   }
 
   async enqueue(id: string, key: string, edit: number, settings: Generation) {
