@@ -66,6 +66,7 @@ test('direct preview saves the latest draft and toast actions resolve a save con
     return route.continue();
   });
   await page.getByLabel('Question title').fill('My retained geography draft');
+  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
   const errorToast = page.locator('[data-sonner-toast][data-type="error"]');
   await expect(errorToast).toContainText('A newer draft exists.');
   await expect(errorToast.getByRole('button', { name: 'Load latest draft' })).toBeVisible();
@@ -209,10 +210,10 @@ test('review notes stay visible, draft saving is allowed and readiness points to
   await expect(page.getByLabel('Expected answers')).toHaveCount(0);
   await page.getByRole('radio', { name: 'Erwartungshorizont (Key)', exact: true }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toHaveCount(0);
-  await expect(page.getByLabel('Expected answers')).toBeVisible();
+  await expect(page.locator('.question-card-key').getByText('Expected answers')).toBeVisible();
   await page.getByRole('radio', { name: 'Combined Prep' }).check();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toBeVisible();
-  await expect(page.getByLabel('Expected answers')).toBeVisible();
+  await expect(page.locator('.question-card-key').getByText('Expected answers')).toBeVisible();
   expect(await (await page.request.get('/api/documents/' + created.id + '/versions')).json()).toEqual([]);
   await page.getByRole('button', { name: 'Save version', exact: true }).click();
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();

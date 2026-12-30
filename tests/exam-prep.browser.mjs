@@ -108,9 +108,11 @@ test('individual question regeneration uses the sources chosen in its editor dro
   expect(await page.locator('.question').first().evaluate((card) => {
     const source = card.querySelector('.task-source-picker summary').getBoundingClientRect();
     const settings = card.querySelector('.question-card-settings').getBoundingClientRect();
-    return Math.abs(source.top - settings.top) <= 2 &&
+    const meta = card.querySelector('.question-card-meta').getBoundingClientRect();
+    return source.left < settings.left && source.top >= meta.top && settings.top >= meta.top &&
       Math.abs(settings.right - card.getBoundingClientRect().right) <= 22;
   })).toBe(true);
+  await picker.locator('summary').click();
   await page.getByRole('button', { name: 'Regenerate question' }).click();
   await expect.poll(async () => (await (await page.request.get(url + '/jobs')).json())[0]?.settings.sources.map((source) => source.id))
     .toEqual([document.sources.find((source) => source.name === 'Weather.txt').id]);
@@ -246,6 +248,7 @@ test('legacy point scales follow the editor and teacher export', async ({ page }
   await expect(guidance).toHaveValue('5 Punkte: richtig. 0 Punkte: falsch.');
   await first.getByLabel('Points', { exact: true }).fill('7');
   await expect(guidance).toHaveValue('7 Punkte: richtig. 0 Punkte: falsch.');
+  await first.getByRole('button', { name: 'Save & close' }).click();
   await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].questions[0].rubric)
     .toBe('7 Punkte: richtig. 0 Punkte: falsch.');
   await page.reload();
@@ -257,6 +260,7 @@ test('AI creates point-matched answer and scoring without criterion controls', a
   const { url, question } = await seed(page);
   const first = page.locator('.question').first();
   await first.getByLabel('Points', { exact: true }).fill('7');
+  await first.getByRole('button', { name: 'Save & close' }).click();
   await expect(first.getByRole('button', { name: 'Add rubric criterion' })).toHaveCount(0);
   const heading = first.locator('.teacher-key-heading');
   const generate = heading.getByRole('button', { name: 'Generate answer & scoring' });
@@ -500,7 +504,7 @@ test('document header stays mounted without a document refetch across keyboard a
       const titleStyle = getComputedStyle(title);
       return {
         fullTitle: title.scrollHeight <= title.clientHeight && title.scrollWidth <= title.clientWidth,
-        fullWidth: Math.abs(title.getBoundingClientRect().width - element.getBoundingClientRect().width) <= 1,
+        fullWidth: Math.abs(element.querySelector('.document-title-row').getBoundingClientRect().width - element.getBoundingClientRect().width) <= 1,
         unclamped: titleStyle.overflow === 'visible' && titleStyle.textOverflow !== 'ellipsis' &&
           titleStyle.webkitLineClamp === 'none' && titleStyle.whiteSpace !== 'nowrap',
         metadataInline: metadata.getBoundingClientRect().left >= badge.getBoundingClientRect().right,
@@ -566,9 +570,11 @@ test('a point shortfall is visible before approval and clears when the points ma
 
   const taskPoints = page.locator('.question').first().getByRole('spinbutton', { name: 'Points', exact: true });
   await taskPoints.fill('45');
+  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
   await expect(checks).toContainText('Points above target: 1 (51/50 assigned).');
   await expect(approval).toBeDisabled();
   await taskPoints.fill('44');
+  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
   await expect(checks).toHaveCount(0);
   await expect(approval).toBeEnabled();
 });
@@ -576,6 +582,7 @@ test('a point shortfall is visible before approval and clears when the points ma
 test('review actions follow the original task after a move and reload', async ({ page }) => {
   const { url, question } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
   await page.getByRole('button', { name: 'Move question down' }).first().click();
+  await page.locator('.question').nth(1).getByRole('button', { name: 'Save & close' }).click();
   const locate = page.getByRole('button', { name: 'Locate in Task 2' });
   await locate.click();
   await expect(page.locator('#task-' + question.id)).toBeFocused();
@@ -639,7 +646,7 @@ test('header menus close on switching, escape and outside click', async ({ page 
   await seed(page);
   const actions = page.locator('.document-header summary').first();
   await expect(page.locator('.exam-segments input[data-slot=radio]')).toHaveCount(3);
-  await expect(page.getByLabel('Document title')).toHaveCount(0);
+  await expect(page.locator('.editor-head').getByLabel('Document title')).toHaveCount(0);
   await expect(page.getByLabel('Active task')).toHaveCount(0);
   await expect(page.getByText('Saved task sequence', { exact: true })).toHaveCount(0);
   const combined = page.getByRole('radio', { name: 'Combined Prep' });
@@ -683,6 +690,7 @@ test('a lost task response reuses the request key only for the same draft edit',
   await submit();
   await submit();
   await page.locator('.question textarea').first().fill('Describe the map scale.');
+  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
   await submit();
   await submit();
   const [original, retry, afterServerFailure, edited, afterConflict] = attempts;
@@ -717,6 +725,7 @@ test('a stale wording preview preserves intervening edits and does not save a ve
   await expect(page.locator('.note-form')).toContainText(job.preview.prompt);
   const prompt = page.locator('.question textarea').first();
   await prompt.fill('New teacher wording');
+  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect(page.getByText('This task changed. Run the task edit again before applying it.')).toBeVisible();
   await expect(prompt).toHaveValue('New teacher wording');
@@ -724,6 +733,7 @@ test('a stale wording preview preserves intervening edits and does not save a ve
   expect(await (await page.request.get(url + '/versions')).json()).toEqual([]);
 
   await prompt.fill(question.prompt);
+  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect(prompt).toHaveValue(job.preview.prompt);
   await expect(page.locator('.note-form')).toHaveCount(0);

@@ -79,6 +79,7 @@ test('workspace tabs support arrow keys and audit drawer restores focus', async 
   await page.screenshot({ path: info.outputPath('redesigned-editor-desktop.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Move question down', exact: true }).first().click();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)', { exact: true }).first()).toHaveValue('Name a decomposer.');
+  await page.locator('.question').nth(1).getByRole('button', { name: 'Save & close' }).click();
   await page.getByRole('button', { name: 'Save version', exact: true }).click();
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();
   await tabs.getByRole('tab', { name: 'History' }).click();

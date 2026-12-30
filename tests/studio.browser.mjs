@@ -86,7 +86,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Open editor' }).click();
   await expect(page.getByRole('heading', { name: 'Prüfungsentwurf & Erwartungshorizont' })).toBeVisible();
   await expect(page.locator('.teacher-fields .evidence')).toHaveCount(0);
-  await expect(page.locator('.rail-evidence')).toBeVisible();
+  await expect(page.locator('.task-source-picker').first()).toBeVisible();
 
   await page.getByLabel('General student instructions (Bearbeitungshinweise)').fill('Answer every question in your own words.');
   await page.getByLabel('Task stem for students (Aufgabenstellung)').first().fill('Write an example of a food chain and name its producer.');
@@ -97,6 +97,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.getByLabel('Scoring note').first().fill('PRIVATE_RUBRIC_BROWSER');
   await page.getByLabel('Private teacher notes').fill('PRIVATE_NOTES_BROWSER');
   await page.getByRole('button', { name: 'Move question down' }).first().click();
+  await page.locator('.question').nth(1).getByRole('button', { name: 'Save & close' }).click();
   await expect(page.getByText('Saved locally', { exact: false })).toBeVisible();
   await page.getByRole('tab', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Compare with current', exact: true }).first().click();
@@ -184,6 +185,11 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.locator('.snapshot').getByRole('button', { name: 'Restore as working draft' }).click();
   await expect(page.getByText('Version 1 restored as a new working revision.')).toBeVisible();
   await expect(page.getByLabel('General student instructions (Bearbeitungshinweise)')).not.toHaveValue('Answer every question in your own words.');
+  const restored = await (await page.request.get(documentUrl)).json();
+  expect((await page.request.patch(documentUrl, { data: {
+    edit: restored.edit, draft: restored.draft, settings: { ...restored.settings, rag: 'Off' },
+  } })).ok()).toBe(true);
+  await page.reload();
   const oldPrompt = await page.getByLabel('Task stem for students (Aufgabenstellung)').first().inputValue();
   await page.getByRole('button', { name: 'Regenerate question' }).first().click();
   await page.getByRole('button', { name: 'Preview regenerated question' }).first().click();

@@ -177,7 +177,8 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
     .getByRole('button', { name: /^Plant and animal cells · Quiz/ })
     .first()
     .click();
-  await page.getByLabel('Document actions').click();
+  await expect(page.locator('.document-header h1')).toHaveText('Plant and animal cells · Quiz');
+  await page.locator('.document-header').getByLabel('Document actions').click();
   await page.getByRole('button', { name: 'Organize', exact: true }).click();
   dialog = page.getByRole('dialog');
   const lessonPicker = dialog.getByRole('combobox', { name: 'Lesson', exact: true });
