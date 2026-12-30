@@ -1,26 +1,31 @@
 <div class="min-w-0">
   @if (selected; as version) {
-    <studio-page-header i18n-title="@@subTitle" title="Submissions" [description]="version.draft.title">
-      <select
-        hlmNativeSelect
-        [attr.aria-label]="t.subVersion"
-        class="max-w-full"
-        [disabled]="!!vm.gradingHasPendingWork?.()"
-        #versions
-        (change)="selection = versions.value">
-        @for (v of approved; track v.id; let newest = $first) {
-          <option [value]="v.id" [selected]="version.id === v.id">
-            {{ v.versionLabel ?? v.number }} {{ v.name }} {{ newest ? ' · ' + t.subLatest : '' }}
-            @if (vm.waitingReviews()[v.id]) {
-              · {{ t.review }} ({{ vm.waitingReviews()[v.id] }})
+    @if (gradingPanel()?.reviewOpen) {
+      <header class="flex flex-wrap items-center justify-between gap-3 py-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <button hlmBtn size="sm" variant="outline" [disabled]="!!vm.gradingHasPendingWork?.()" (click)="gradingPanel()?.returnToPapers()">← {{ t.back }}</button>
+          <span class="text-muted-foreground" aria-hidden="true">/</span>
+          <h1 class="min-w-0 text-2xl font-semibold">{{ version.draft.title }}</h1>
+        </div>
+        <div class="w-full sm:ml-auto sm:w-80">
+          <select hlmNativeSelect [attr.aria-label]="t.subVersion"
+            [disabled]="!!vm.gradingHasPendingWork?.()" #reviewVersions (change)="selection = reviewVersions.value">
+            @for (v of approved; track v.id; let newest = $first) {
+              <option [value]="v.id" [selected]="version.id === v.id">
+                {{ t.versionShort }} {{ v.versionLabel ?? v.number }}{{ v.name ? ' · ' + v.name : '' }}{{ newest ? ' · ' + t.subLatest : '' }}
+                @if (vm.waitingReviews()[v.id]) { · {{ t.review }} ({{ vm.waitingReviews()[v.id] }}) }
+              </option>
             }
-          </option>
-        }
-      </select>
+          </select>
+        </div>
+      </header>
+    } @else {
+    <studio-page-header i18n-title="@@subTitle" title="Submissions" [description]="version.draft.title">
       @if (canUpload) {
         <button hlmBtn type="button" (click)="openUpload()"> <studio-icon name="upload" />{{ t.subUpload }} </button>
       }
     </studio-page-header>
+    }
     @if (version.id !== approved[0].id) {
       <p role="status">{{ t.subEarlier }}</p>
     }

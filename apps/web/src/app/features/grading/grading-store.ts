@@ -195,6 +195,12 @@ export class GradingStore {
       };
     this.dirty.set(true);
   }
+  setComment(criterionId: string, comment: string) {
+    const decision = this.decisions[criterionId];
+    if (!decision) return;
+    decision.comment = comment;
+    this.dirty.set(true);
+  }
   private key(input: object) {
     const serialized = JSON.stringify(input);
     if (serialized !== this.retryInput) {

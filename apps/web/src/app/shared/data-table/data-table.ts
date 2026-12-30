@@ -76,6 +76,7 @@ export class DataTable<Row extends TableRecord> {
   readonly pagesLabel = input.required<string>();
   readonly cells = input.required<TemplateRef<{ $implicit: Row; column: string }>>();
   readonly rowActions = input.required<(row: Row) => readonly TableMenuAction[]>();
+  readonly showRowActions = input(true);
   readonly bulkActions = input<TemplateRef<{ $implicit: readonly Row[] }>>();
   readonly filters = input<TemplateRef<unknown>>();
   readonly viewActions = input<readonly TableMenuAction[]>([]);

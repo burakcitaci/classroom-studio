@@ -1,5 +1,4 @@
 import { BulkDelete } from '../../shared/data-table/bulk-delete';
-import { finalizedScores } from './review-summary';
 import {
   computed,
   ElementRef,
@@ -21,9 +20,10 @@ import {
   type Score,
 } from '../../../../../../libs/contracts/src';
 import { HlmButton } from '../../shared/helm/hlm-button';
+import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
-import { DataTable, type TableColumn, type TableMenuAction } from '../../shared/data-table/data-table';
+import { DataTable, type TableColumn } from '../../shared/data-table/data-table';
 import { Icon } from '../../shared/icon/icon';
 import { HlmInput, HlmTextarea, HlmNativeSelect } from '../../shared/helm/hlm-field';
 import { interfaceLocale } from '../../core/i18n/locale';
@@ -41,6 +41,7 @@ type PaperRow = SubmissionRow & { title: string };
     PaperStudent,
     FormsModule,
     HlmButton,
+    TeacherDialog,
     DataTable,
     BulkDelete,
     HlmNativeSelect,
@@ -61,11 +62,16 @@ export class GradingPanel {
   protected readonly student = studentCopy;
   protected readonly editing = signal<PaperRow | null>(null);
   protected readonly date = new Intl.DateTimeFormat(interfaceLocale, { timeZone: 'UTC' });
+  protected readonly reviewDate = new Intl.DateTimeFormat(interfaceLocale, {
+    day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC',
+  });
   protected readonly parseDate = Date.parse;
   protected readonly deleting = signal(false);
+  protected readonly finalizing = signal<{ paperCode: string; score: string; changes: number } | null>(null);
   protected readonly deleteLabel = $localize`:@@deletePapers:Delete selected papers`;
   protected readonly paperActionsLabel = $localize`:@@paperBulkActions:Selected paper actions`;
   protected readonly deletePaper = (item: PaperRow) => this.s.removePaper(item);
+  protected readonly noRowActions = () => [];
   protected readonly paperLabel = (item: PaperRow) =>
     item.title === item.paperCode ? item.title : item.title + ' · ' + item.paperCode;
 
@@ -113,18 +119,6 @@ export class GradingPanel {
   protected readonly rows = computed(() =>
     this.s.papers().map((p) => ({ ...p, title: p.linkedName || p.studentName || p.paperCode })),
   );
-  protected readonly results = computed(() => {
-    const scores = finalizedScores(this.s.papers());
-    const distribution = new Map<number, number>();
-    for (const score of scores) {
-      distribution.set(score.earned, (distribution.get(score.earned) ?? 0) + 1);
-    }
-    return {
-      approved: scores.length,
-      submitted: this.s.papers().length,
-      distribution: [...distribution].sort(([a], [b]) => a - b),
-    };
-  });
 
   protected readonly visiblePapers = computed(() => {
     const query = this.search().trim().toLowerCase();
@@ -137,21 +131,19 @@ export class GradingPanel {
   protected status(state: PaperRow['state']) {
     return state === 'review' ? this.t.subReview : state === 'finalized' ? this.t.subDone : this.t[state];
   }
-  protected reviewLabel(p: PaperRow) {
-    return p.state === 'review' ? (p.teacherScore ? this.t.subContinue : this.t.subInspect) : this.t.subView;
-  }
-  protected readonly actions = (p: PaperRow): TableMenuAction[] => [
-    { label: this.reviewLabel(p), disabled: this.s.dirty(), run: () => this.inspect(p.id) },
-    {
-      label: this.student.editStudent,
-      disabled: this.s.dirty() || p.state === 'grading',
-      run: () => this.editing.set(p),
-    },
-  ];
   protected inspect(id: string) {
     if (this.s.dirty()) return;
     this.s.index = 0;
     void this.s.open(id);
+  }
+  get reviewOpen() {
+    return !!this.s.paper;
+  }
+  returnToPapers() {
+    if (!this.s.dirty()) void this.s.refresh();
+  }
+  protected initials(name: string) {
+    return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toLocaleUpperCase(interfaceLocale)).join('');
   }
   protected fileSelected(event: Event) {
     const input = event.target as HTMLInputElement;
@@ -161,6 +153,33 @@ export class GradingPanel {
   protected goTo(index: number) {
     this.s.index = index;
     this.focusTask();
+  }
+  protected acceptAndNext(id: string, points: number) {
+    this.s.decide(id, points, true);
+    this.s.nextOpen();
+    this.focusTask();
+  }
+  protected scoreChoices(maximum: number) {
+    return Array.from({ length: maximum + 1 }, (_, points) => points);
+  }
+  protected questionResolved(index: number) {
+    return this.s.setup!.questions[index].criteria.every((criterion) => !!this.s.decisions[criterion.id]);
+  }
+  protected questionMissingMark(index: number) {
+    return this.s.setup!.questions[index].criteria.some((criterion) => this.s.suggestion(criterion.id)?.points == null);
+  }
+  protected get missingMarkCount() {
+    return this.s.setup!.questions.filter((_, index) => this.questionMissingMark(index)).length;
+  }
+  protected get acceptedDecisionCount() {
+    return Object.values(this.s.decisions).filter((decision) => decision.action === 'accept').length;
+  }
+  protected get manualDecisionCount() {
+    return Object.values(this.s.decisions).filter((decision) => decision.action === 'manual').length;
+  }
+  protected jumpToMissingMark() {
+    const index = this.s.setup!.questions.findIndex((_, i) => this.questionMissingMark(i));
+    if (index >= 0) this.goTo(index);
   }
   protected focusTask() {
     requestAnimationFrame(() => document.getElementById('review-task')?.focus());
@@ -219,12 +238,6 @@ export class GradingPanel {
   @HostListener('window:beforeunload', ['$event']) guard(event: BeforeUnloadEvent) {
     if (this.deleting() || this.s.dirty()) event.preventDefault();
   }
-  protected get unscoredQuestions() {
-    return this.s
-      .setup!.questions.filter((q) => q.criteria.some((c) => this.s.suggestion(c.id)?.points == null))
-      .map((q) => q.number)
-      .join(', ');
-  }
   protected aiGrade(p: SubmissionRow) {
     if (p.suggestedScore) return this.format(p.suggestedScore);
     if (p.state === 'grading' || p.state === 'failed') return this.t[p.state];
@@ -246,18 +259,12 @@ export class GradingPanel {
       const a = p.suggestions.find((s) => s.criterionId === d.criterionId);
       return a?.points != null && a.points !== d.points;
     }).length;
-    if (
-      confirm(
-        [
-          this.revision().draft.title + ' · ' + (this.revision().versionLabel ?? this.revision().number),
-          p.paperCode,
-          this.format(p.teacherScore),
-          this.t.overrides + ' ' + changes,
-          this.t.sure,
-        ].join('\n'),
-      )
-    )
-      void this.s.action('finalize', { confirm: true });
+    setTimeout(() => this.finalizing.set({ paperCode: p.paperCode, score: this.format(p.teacherScore!), changes }));
+  }
+  protected async confirmFinalize() {
+    if (!this.finalizing() || this.s.busy()) return;
+    await this.s.action('finalize', { confirm: true });
+    if (!this.s.error()) this.finalizing.set(null);
   }
   protected remove() {
     if (confirm(this.t.deleteWarn)) void this.s.action('delete');

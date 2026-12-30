@@ -17,7 +17,7 @@ import { gradingCopy } from './grading-copy';
 })
 export class Submissions {
   private workspace = inject(WorkspaceStore);
-  private readonly gradingPanel = viewChild(GradingPanel);
+  protected readonly gradingPanel = viewChild(GradingPanel);
   protected readonly t = gradingCopy;
   protected selection?: string;
   protected get vm() {

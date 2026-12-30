@@ -41,6 +41,7 @@ for (const lang of ['en', 'de'])
         const paper = await response.json();
         await route.fulfill({ response, json: { ...paper, state: 'grading', progress: 1 } });
       } else {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
         await route.fulfill({ response });
       }
     });
@@ -48,20 +49,33 @@ for (const lang of ['en', 'de'])
       sheet.getByRole('button', { name: /Grade with AI|Grade manually|Mit KI bewerten|Manuell bewerten/ }),
     ).toHaveCount(0);
     await btn('Submit paper', 'Abgabe einreichen').click();
-    const status = sheet.getByRole('status').filter({ hasText: /Grading|Bewertung läuft/ });
-    await expect(status).toContainText('· 0');
-    const back = btn('All submissions', 'Alle Abgaben');
+    const status = sheet.getByRole('progressbar').locator('..');
+    await expect(sheet.getByRole('progressbar')).toBeVisible();
+    await expect(status).toContainText('/ 1');
+    const back = btn('← All submissions', '← Alle Abgaben');
     await expect(back).toBeEnabled();
     await back.focus();
-    await expect(status).toContainText('· 1');
     await expect(back).toBeFocused();
     await expect(sheet).toContainText('10/10 · 100% · A', { timeout: 10000 });
-    await btn('Accept grade · 10/10 · 100% · A', 'Note übernehmen · 10/10 · 100% · A').click();
-    await expect(page.getByLabel(/Awarded points|Vergebene Punkte/)).toHaveValue('10');
-    await btn('Accept · 10 / 10', 'Übernehmen · 10 / 10').click();
-    await page.getByLabel(/Awarded points|Vergebene Punkte/).fill('8');
+    await expect(sheet.getByText(/ID: P-017/)).toBeVisible();
+    await expect(sheet.getByText(de ? /Aktualisiert am/ : /Updated on/)).toBeVisible();
+    if (de) await expect(sheet.locator('time')).toHaveText(/\d{2}\.\d{2}\.\d{4}/);
+    await expect(sheet.getByText(de ? /Extrahierter Aufgabentext \/ OCR/ : /Extracted task text \/ OCR/)).toBeVisible();
+    const versionPicker = page.getByRole('combobox', { name: de ? 'Freigegebene Version' : 'Approved version' });
+    await expect(versionPicker).toBeVisible();
+    if (!de) {
+      const backBox = await btn('← All submissions', '← Alle Abgaben').boundingBox();
+      const pickerBox = await versionPicker.boundingBox();
+      expect(pickerBox.y).toBeLessThan(backBox.y + backBox.height);
+      expect(pickerBox.x).toBeGreaterThan(backBox.x + backBox.width);
+      expect(pickerBox.width).toBeLessThan(page.viewportSize().width / 2);
+    }
+    await btn('Accept remaining suggestions', 'Übrige Vorschläge übernehmen').click();
+    const scores = sheet.getByRole('group', { name: /Teacher score override|Punkte manuell vergeben/ });
+    await expect(scores.getByRole('button', { name: '10', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await scores.getByRole('button', { name: '8', exact: true }).click();
     await expect(sheet).toContainText('8/10 · 80% · B');
-    await btn('Save review', 'Bewertung speichern').click();
+    await btn('Save draft', 'Entwurf speichern').click();
     await expect(sheet.getByRole('status').filter({ hasText: de ? 'Gespeichert' : 'Saved' })).toBeVisible();
     await page.unroute('**/grading/submissions');
     await page.unroute('**/grading/submissions/*');
@@ -69,6 +83,8 @@ for (const lang of ['en', 'de'])
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(tab).toContainText('(1)');
     const submission = sheet.getByRole('row').filter({ hasText: 'P-017' });
+    await expect(sheet.getByRole('heading', { name: /Finalized grades|Abschließend bewertet/ })).toHaveCount(0);
+    await expect(sheet.getByRole('button', { name: /Paper actions|Abgabeaktionen/ })).toHaveCount(0);
     await expect(submission).toContainText('10/10 · 100% · A');
     await expect(submission).toContainText('8/10 · 80% · B');
     const search = sheet.getByRole('searchbox');
@@ -83,12 +99,14 @@ for (const lang of ['en', 'de'])
     await expect(submission).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     await submission.getByRole('button', { name: 'P-017', exact: true }).click();
-    await page.getByLabel(/Awarded points|Vergebene Punkte/).fill('7');
-    page.once('dialog', (dialog) => dialog.accept());
+    await scores.getByRole('button', { name: '7', exact: true }).click();
     await btn('Finalize grade · P-017', 'Note festlegen · P-017').click();
+    const confirmation = page.getByRole('dialog', { name: de ? 'Note festlegen' : 'Finalize grade' });
+    await expect(confirmation).toContainText('P-017');
+    await confirmation.getByRole('button', { name: de ? 'Note festlegen' : 'Finalize grade' }).click();
     await expect(sheet).toContainText('7/10 · 70% · C');
-    await expect(page.getByLabel(/Awarded points|Vergebene Punkte/)).toBeDisabled();
-    await expect(sheet.locator('strong').filter({ hasText: de ? /^Endnote · 7\/10/ : /^Final grade · 7\/10/ })).toBeVisible();
+    await expect(scores.getByRole('button', { name: '7', exact: true })).toBeDisabled();
+    await expect(sheet.getByText(de ? /Endnote · 7\/10/ : /Final grade · 7\/10/)).toBeVisible();
     await page.reload();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(sheet.getByRole('row').filter({ hasText: 'P-017' })).toContainText('7/10 · 70% · C');
@@ -101,10 +119,10 @@ for (const lang of ['en', 'de'])
     await page.getByLabel('Paper code').fill('P-018');
     await expect(sheet.locator('article blockquote')).toContainText('No clear match');
     await btn('Submit paper', 'Abgabe einreichen').click();
-    await expect(page.getByLabel(/Awarded points/)).toBeVisible({ timeout: 10000 });
+    await expect(scores).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: 'Finalize grade' })).toBeDisabled();
-    await page.getByLabel(/Awarded points/).fill('0');
-    await page.getByRole('button', { name: 'Save review' }).click();
+    await scores.getByRole('button', { name: '0', exact: true }).click();
+    await page.getByRole('button', { name: 'Save draft' }).click();
     await expect(sheet).toContainText('0/10 · 0% · C');
     await expect(page.getByRole('button', { name: 'Correct answers' })).toHaveCount(0);
   });
@@ -125,22 +143,22 @@ test('finalized papers retain the AI subtotal when one answer has no suggestion'
   await page.getByLabel('Paper code').fill('P-020');
   await page.getByRole('button', { name: 'Submit paper' }).click();
   await expect(panel).toContainText('Partial · 10/10', { timeout: 10000 });
-  await expect(panel).toContainText('Missing AI marks for tasks 2');
+  await expect(panel.getByRole('button', { name: /1 tasks missing AI marks/ })).toBeVisible();
   await panel.getByRole('button', { name: /Accept remaining/ }).click();
   const finalize = panel.getByRole('button', { name: 'Finalize grade' });
   await expect(finalize).toBeDisabled();
-  await panel.getByRole('button', { name: 'Task 2', exact: true }).click();
-  await page.getByLabel(/Awarded points/).fill('2');
-  page.once('dialog', (dialog) => dialog.accept());
+  await panel.getByRole('button', { name: /Task 2 · tasks missing AI marks/ }).click();
+  await panel.getByRole('group', { name: /Teacher score override/ }).getByRole('button', { name: '2' }).click();
   await finalize.click();
-  await expect(page.getByLabel(/Awarded points/)).toBeDisabled();
+  await page.getByRole('dialog', { name: 'Finalize grade' }).getByRole('button', { name: 'Finalize grade' }).click();
+  await expect(panel.getByRole('group', { name: /Teacher score override/ }).getByRole('button', { name: '2' })).toBeDisabled();
   await expect(panel.getByText(/^Final grade · 12\/15/)).toBeVisible();
   await page.reload();
   const paper = panel.getByRole('row').filter({ hasText: 'P-020' });
   await expect(paper).toContainText('Partial · 10/10');
   await expect(paper).toContainText('12/15 · 80%');
   await paper.getByRole('button', { name: 'P-020', exact: true }).click();
-  await expect(panel).toContainText('Missing AI marks for tasks 2');
+  await expect(panel.getByRole('button', { name: /1 tasks missing AI marks/ })).toBeVisible();
 });
 
 test('submissions guide approval and keep uploads scoped to the version the class took', async ({ page }) => {

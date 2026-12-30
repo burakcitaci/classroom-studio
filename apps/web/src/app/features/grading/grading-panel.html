@@ -48,24 +48,6 @@
             (change)="fileSelected($event)" />
         }
         @if (s.papers().length) {
-          <section class="review-summary" aria-live="polite">
-            <h2 i18n="@@reviewSummary">Finalized grades · {{ results().approved }} of {{ results().submitted }} papers</h2>
-            @if (results().approved) {
-              <details>
-                <summary i18n="@@reviewDistribution">Points distribution for finalized papers</summary>
-                <table>
-                  <thead><tr><th scope="col" i18n="@@reviewPoints">Points earned</th><th scope="col" i18n="@@reviewCount">Papers</th></tr></thead>
-                  <tbody>
-                    @for (group of results().distribution; track group[0]) {
-                      <tr><th scope="row">{{ group[0] }} / {{ maximum }}</th><td>{{ group[1] }}</td></tr>
-                    }
-                  </tbody>
-                </table>
-              </details>
-            } @else {
-              <p i18n="@@reviewNoScores">Finalize a paper to include its score in the distribution.</p>
-            }
-          </section>
           <studio-data-table
             class="block min-w-0"
             [items]="visiblePapers()"
@@ -79,9 +61,10 @@
             [query]="search()"
             (queryChange)="search.set($event)"
             [defaultSort]="order"
-            [rowActionsLabel]="t.subActions"
             [pagesLabel]="t.subPages"
-            [rowActions]="actions"
+            [rowActionsLabel]="t.subActions"
+            [rowActions]="noRowActions"
+            [showRowActions]="false"
             [cells]="cells"
             [filters]="filters"
             [empty]="noResults"
@@ -145,8 +128,31 @@
           </div>
         }
       } @else {
-        <p class="text-muted-foreground">{{ (s.paper?.run?.mode ?? setup.mode) === 'demo' ? t.demo : t.local }}</p>
         @if (s.paper; as p) {
+          @if (p.state !== 'mapping') {
+            <section hlmCard class="grid gap-3 p-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex min-w-0 items-center gap-3">
+                  <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-[var(--info-soft)] font-semibold text-[var(--info-ink)]" aria-hidden="true">{{ initials(p.linkedName || p.studentName || p.paperCode) }}</span>
+                  <div class="min-w-0">
+                    <h2 class="font-semibold">{{ p.linkedName || p.studentName || p.paperCode }}</h2>
+                    <p class="text-sm text-muted-foreground">{{ t.idLabel }}: {{ p.paperCode }} · {{ t.updatedAt }}
+                      <time [attr.datetime]="p.updated">{{ reviewDate.format(parseDate(p.updated)) }}</time>
+                    </p>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2" role="status">
+                  <span hlmBadge [variant]="s.dirty() ? 'warning' : 'success'">@if (!s.dirty()) { <studio-icon name="check" /> }{{ s.dirty() ? t.dirty : t.saved }}</span>
+                  <span hlmBadge [variant]="p.finalScore ? 'success' : p.state === 'grading' ? 'info' : 'warning'">{{ p.finalScore ? t.finalized : p.state === 'grading' ? t.grading : p.state === 'failed' ? t.failed : t.reviewPending }}</span>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm text-muted-foreground">
+                <span>{{ p.run?.mode === 'ollama' ? t.localPrefix + ' · Ollama ' + p.run.model + ' · ' + t.teacherConfirmation : t.demo }}</span>
+                <span class="tabular-nums">{{ setup.questions.length }} {{ t.tasksUnit }} · {{ p.finalScore?.earned ?? p.teacherScore?.earned ?? p.aiSubtotal?.earned ?? p.suggestedScore?.earned ?? '—' }} / {{ maximum }} {{ t.pointsUnit }}</span>
+              </div>
+            </section>
+          } @else {
+          <p class="text-muted-foreground">{{ (p.run?.mode ?? setup.mode) === 'demo' ? t.demo : t.local }}</p>
           <div class="button-row justify-between">
             <button hlmBtn variant="outline" [disabled]="s.dirty()" (click)="s.refresh()"
               ><studio-icon class="rotate-180" name="arrow" />{{ t.back }}</button
@@ -168,11 +174,28 @@
               · {{ t.saved }}
             }
           </p>
+          }
         }
-        <details class="rounded-lg border p-4"
-          ><summary class="cursor-pointer font-semibold">{{ t.original }}</summary
-          ><p>{{ s.original }}</p></details
-        >
+        <details class="rounded-lg bg-muted text-sm">
+          <summary class="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-3">
+            <span>▸ {{ t.extractedDisclosure }}</span>
+            <span class="text-muted-foreground">{{ t.disclosureHint }} · {{ s.original.length }} {{ t.charactersUnit }}</span>
+          </summary>
+          <p class="p-3">{{ s.original }}</p>
+        </details>
+        @if (s.paper?.state === 'grading') {
+          <section hlmCard class="grid gap-3 p-4" role="status" aria-live="polite">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <strong>{{ t.grading }}</strong>
+              <span class="tabular-nums">{{ s.paper.progress }} / {{ setup.questions.length }} {{ t.tasksUnit }}</span>
+            </div>
+            <div class="h-2 overflow-hidden rounded-full bg-muted" role="progressbar" [attr.aria-label]="t.grading"
+              [attr.aria-valuenow]="s.paper.progress" aria-valuemin="0" [attr.aria-valuemax]="setup.questions.length">
+              <div class="h-full rounded-full bg-primary transition-[width]" [style.width.%]="s.paper.progress * 100 / setup.questions.length"></div>
+            </div>
+            <small class="text-muted-foreground">{{ t.gradingWait }}</small>
+          </section>
+        }
         @if (!s.paper || s.paper.state === 'mapping') {
           <section hlmCard class="button-row justify-between p-4">
             <div class="grid gap-1">
@@ -219,145 +242,134 @@
           }
           @if (p.state === 'review' || p.state === 'finalized') {
             <section hlmCard class="stack min-w-0 p-4">
-              <div class="button-row rounded-lg bg-muted p-4">
-                @if (p.run) {
-                  <small>{{ p.run.model }} · {{ p.run.promptVersion }}</small
-                  ><p>{{ t.ai }} · {{ aiGrade(p) }}</p>
-                  @if (!p.suggestedScore) {
-                    <small>{{ t.subUnscored }} {{ unscoredQuestions }}</small>
-                  }
-                }
-                <strong
-                  >{{ p.finalScore ? t.finalized : t.teacher }} ·
-                  {{ p.finalScore ? format(p.finalScore) : s.dirty() ? currentScore : format(p.teacherScore) }}</strong
-                >
-                @if (p.finalized) {
-                  <p>{{ p.finalized }}</p>
-                } @else {
-                  @if (s.canAcceptMore) {
-                    <button hlmBtn (click)="s.acceptGrade()">
-                      {{
-                        p.suggestedScore && !p.decisions.length && !s.dirty()
-                          ? t.acceptGrade + ' · ' + format(p.suggestedScore)
-                          : t.subAccept
-                      }}
+              <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted p-3">
+                <div class="flex flex-wrap items-center gap-2" aria-live="polite">
+                  <strong>{{ t.subTask }} {{ s.index + 1 }} / {{ setup.questions.length }}</strong>
+                  <span>· {{ s.remaining }} {{ t.remaining }} ·</span>
+                  <span>{{ p.finalScore ? t.finalized + ' · ' + format(p.finalScore) : !s.remaining ? t.teacher + ' · ' + currentScore : p.suggestedScore ? t.ai + ' · ' + format(p.suggestedScore) : p.aiSubtotal ? t.aiSubtotal + ' ' + p.aiSubtotal.earned + '/' + p.aiSubtotal.possible : format(p.teacherScore) }}</span>
+                  @if (missingMarkCount) {
+                    <button hlmBtn size="sm" variant="outline" class="border-[var(--warning-border)] text-[var(--warning-ink)]" (click)="jumpToMissingMark()">
+                      <studio-icon name="warning" />{{ missingMarkCount }} {{ t.missingAiMarks }}
                     </button>
                   }
-                  <p aria-live="polite">{{ t.remaining }} · {{ s.remaining }}</p>
-                }
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (!p.finalized && s.canAcceptMore) {
+                    <button hlmBtn size="sm" (click)="s.acceptGrade()">{{ t.subAccept }}</button>
+                  }
+                  <details class="relative">
+                    <summary class="flex size-8 cursor-pointer items-center justify-center rounded-lg border bg-card" [attr.aria-label]="t.reviewDetails" [attr.title]="t.reviewDetails">ⓘ</summary>
+                    <div class="absolute right-0 z-20 mt-2 grid min-w-48 gap-1 rounded-lg border bg-card p-3 shadow-lg">
+                      <strong>{{ t.reviewDetails }}</strong>
+                      @if (p.run) {
+                        <span>{{ p.run.model }} · {{ p.run.promptVersion }}</span>
+                        <small>{{ p.run.mode }} · {{ p.run.completed || t.pending }}</small>
+                      } @else {
+                        <span>{{ t.subNoGrade }}</span>
+                      }
+                      <small>{{ t.ai }}: {{ aiGrade(p) }}</small>
+                      <small>{{ t.acceptedDecisions }}: {{ acceptedDecisionCount }} · {{ t.manualDecisions }}: {{ manualDecisionCount }}</small>
+                      @if (p.finalized) { <small>{{ t.finalized }} · {{ p.finalized }}</small> }
+                    </div>
+                  </details>
+                </div>
               </div>
-              <div class="button-row">
-                <button hlmBtn size="sm" variant="outline" [disabled]="s.index === 0" (click)="goTo(s.index - 1)">{{
-                  t.prev
-                }}</button>
-                {{ s.index + 1 }} / {{ setup.questions.length }}
-                <button
-                  hlmBtn
-                  size="sm"
-                  variant="outline"
-                  [disabled]="s.index + 1 === setup.questions.length"
-                  (click)="goTo(s.index + 1)"
-                  >{{ t.next }}</button
-                >
-                @if (s.remaining) {
-                  <button hlmBtn size="sm" variant="ghost" (click)="s.nextOpen(); focusTask()">{{
-                    t.unresolved
-                  }}</button>
-                }
-              </div>
-              @if (setup.questions.length > 1) {
-                <div class="button-row">
+              <nav class="flex flex-wrap items-center justify-between gap-3" [attr.aria-label]="t.taskNavigation">
+                <div class="flex flex-wrap items-center gap-2 tabular-nums">
+                  <button hlmBtn size="sm" variant="outline" [disabled]="s.index === 0" (click)="goTo(s.index - 1)">← {{ t.prev }}</button>
+                  <strong>{{ s.index + 1 }} / {{ setup.questions.length }}</strong>
+                  <button hlmBtn size="sm" variant="outline" [disabled]="s.index + 1 === setup.questions.length" (click)="goTo(s.index + 1)">{{ t.next }} →</button>
                   @for (task of setup.questions; track task.questionId; let i = $index) {
-                    <button
-                      hlmBtn
-                      size="sm"
-                      variant="outline"
-                      class="aria-[current=step]:ring-2 aria-[current=step]:ring-primary"
+                    <button hlmBtn size="sm" [variant]="i === s.index ? 'default' : 'outline'"
+                      [class]="questionMissingMark(i) && i !== s.index ? 'border-[var(--warning-border)] text-[var(--warning-ink)]' : ''"
                       [attr.aria-current]="i === s.index ? 'step' : null"
-                      [attr.aria-label]="t.subTask + ' ' + task.number"
-                      (click)="goTo(i)"
-                      >{{ task.number }}</button
-                    >
+                      [attr.aria-label]="t.subTask + ' ' + task.number + ' · ' + (questionResolved(i) ? t.resolved : questionMissingMark(i) ? t.missingAiMarks : t.unresolvedState)"
+                      (click)="goTo(i)">
+                      {{ task.number }}
+                      @if (questionResolved(i)) { <studio-icon name="check" /> }
+                      @else if (questionMissingMark(i)) { <span aria-hidden="true">○</span> }
+                      @else { <span class="text-[var(--warning-ink)]" aria-hidden="true">●</span> }
+                    </button>
                   }
                 </div>
-              }
+                <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>{{ t.unresolvedState }} · {{ t.missingAiMarks }} · {{ t.resolved }}</span>
+                  <button hlmBtn size="sm" variant="ghost" [disabled]="!s.remaining" (click)="s.nextOpen(); focusTask()">{{ t.unresolved }} →</button>
+                </div>
+              </nav>
               @if (setup.questions[s.index]; as q) {
                 <h3 id="review-task" tabindex="-1">{{ q.number }}. {{ q.prompt }}</h3>
-                <div class="review-evidence"
+                <div class="grid items-stretch gap-4 md:grid-cols-2"
                   ><section class="min-w-0 rounded-lg border bg-muted p-4">
                     <strong>{{ t.answer }}</strong
                     ><blockquote>
                       @for (part of evidence(q.questionId); track $index) {
                         @if (part.matched) {
-                          <mark>{{ part.text }}</mark>
+                          <mark class="rounded-sm bg-[var(--success-soft)] text-[var(--success)]">{{ part.text }}</mark>
                         } @else {
                           <span>{{ part.text }}</span>
                         }
                       }
                     </blockquote> </section
-                  ><section class="min-w-0 rounded-lg border p-4"
+                  ><section class="flex min-w-0 flex-col rounded-lg border p-4"
                     ><strong>{{ t.key }}</strong
                     ><p>{{ q.answerKey }}</p>
                     @for (hint of q.guidance; track $index) {
-                      <small>{{ hint }}</small>
+                      <small class="text-muted-foreground">{{ hint }}</small>
                     }
+                    <small class="mt-auto pt-3 text-muted-foreground">{{ t.approvedKey }}</small>
                   </section></div
                 >
                 @for (c of q.criteria; track c.id) {
-                  <article class="grid min-w-0 gap-4 rounded-lg border p-4 md:grid-cols-2"
-                    ><div class="stack"
-                      ><strong>{{ c.text }} · {{ c.maxPoints }}</strong>
-                      @if (s.suggestion(c.id); as a) {
-                        <p class="ai-proposal">{{ t.ai }} · {{ a.points ?? t.pending }} {{ a.source === 'blank' ? t.blank : a.reason }}</p>
-                        @if (!p.finalScore && !s.decisions[c.id]) {
-                          <small i18n="@@reviewNeedsScore">Review the suggestion and enter or accept a score.</small>
-                        }
-                        @if (a.quote) {
-                          <blockquote class="border-l-2 border-primary pl-3">“{{ a.quote }}”</blockquote>
-                        }
+                  <article class="grid min-w-0 gap-4 rounded-lg border p-4">
+                    <div>
+                      <strong>{{ t.questionIntent }}</strong>
+                      <p>{{ c.text }}</p>
+                    </div>
+                    @if (s.suggestion(c.id); as a) {
+                      <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-[var(--ai-soft)] p-3 text-[var(--ai)]">
+                        <div class="min-w-0 flex-1">
+                          <strong>{{ t.ai }}</strong>
+                          <p>{{ a.source === 'blank' ? t.blank : a.reason }}</p>
+                        </div>
+                        <span hlmBadge variant="info" class="tabular-nums">{{ a.points ?? '—' }} / {{ c.maxPoints }}</span>
                         @if (!p.finalScore && a.points !== null) {
-                          <button hlmBtn variant="outline" (click)="s.decide(c.id, a.points, true)"
-                            >{{ t.accept }} · {{ a.points }} / {{ c.maxPoints }}</button
-                          >
+                          <div class="flex flex-wrap gap-2">
+                            <button hlmBtn size="sm" (click)="s.decide(c.id, a.points, true)">{{ t.accept }} {{ a.points }} / {{ c.maxPoints }}</button>
+                            <button hlmBtn size="sm" variant="outline" (click)="acceptAndNext(c.id, a.points)">{{ t.acceptAndNext }} →</button>
+                          </div>
                         }
-                      } @else if (p.run) {
-                        <p>{{ t.pending }}</p>
-                      }</div
-                    ><div class="stack"
-                      ><label class="grid min-w-0 gap-1"
-                        >{{ t.marks }} / {{ c.maxPoints
-                        }}<input
-                          hlmInput
-                          type="number"
-                          class="max-w-36"
-                          #award
-                          min="0"
-                          [max]="c.maxPoints"
-                          step="1"
-                          [disabled]="!!p.finalScore"
-                          [ngModel]="s.decisions[c.id]?.points"
-                          (ngModelChange)="s.decide(c.id, $event)"
-                      /></label>
-                      @if (!award.validity.valid) {
-                        <small role="alert">{{ t.marks }} · 0–{{ c.maxPoints }}</small>
-                      }
-                      @if (s.decisions[c.id]; as d) {
-                        <label class="grid min-w-0 gap-1"
-                          >{{ t.comment
-                          }}<input
-                            hlmInput
-                            maxlength="500"
-                            [disabled]="!!p.finalScore"
-                            [(ngModel)]="d.comment"
-                            (ngModelChange)="s.dirty.set(true)"
-                        /></label>
-                      }</div
-                  ></article>
+                      </div>
+                    } @else if (p.run) { <p>{{ t.pending }}</p> }
+                    <div class="grid min-w-0 gap-4 border-t pt-4 md:grid-cols-2">
+                      <div class="grid content-start gap-2">
+                        <strong>{{ t.teacherOverride }}</strong>
+                        <div class="flex flex-wrap items-center gap-1" role="group" [attr.aria-label]="t.teacherOverride + ' · ' + c.maxPoints">
+                          @if (c.maxPoints <= 20) {
+                            @for (points of scoreChoices(c.maxPoints); track points) {
+                              <button hlmBtn size="sm" [variant]="s.decisions[c.id]?.points === points ? 'default' : 'outline'"
+                                [disabled]="!!p.finalScore" [attr.aria-pressed]="s.decisions[c.id]?.points === points"
+                                (click)="s.decide(c.id, points)">{{ points }}</button>
+                            }
+                          } @else {
+                            <input hlmInput type="number" class="w-24" min="0" [max]="c.maxPoints" step="1"
+                              [disabled]="!!p.finalScore" [ngModel]="s.decisions[c.id]?.points"
+                              (ngModelChange)="s.decide(c.id, $event)" />
+                          }
+                          <small>/ {{ c.maxPoints }} {{ t.pointsUnit }}</small>
+                        </div>
+                      </div>
+                      <label class="grid min-w-0 gap-1">{{ t.scoringNote }}
+                        <textarea hlmTextarea maxlength="500" [disabled]="!!p.finalScore || !s.decisions[c.id]"
+                          [ngModel]="s.decisions[c.id]?.comment ?? ''"
+                          (ngModelChange)="s.setComment(c.id, $event)"></textarea>
+                      </label>
+                    </div>
+                  </article>
                 }
               }
               <label class="grid min-w-0 gap-1"
-                >{{ t.feedback
-                }}<textarea
+                ><span class="flex items-center justify-between gap-2"><strong>{{ t.feedback }}</strong><span hlmBadge variant="info">{{ t.visibleToStudent }}</span></span><textarea
                   hlmTextarea
                   maxlength="2000"
                   [disabled]="!!p.finalScore"
@@ -365,13 +377,15 @@
                   (ngModelChange)="s.dirty.set(true)"></textarea>
               </label>
               @if (!p.finalScore) {
-                <div class="button-row justify-between sticky bottom-0 z-10 border-t bg-card py-3 max-md:static"
+                <div class="button-row justify-between border-t bg-card py-3"
                   ><button hlmBtn variant="outline" [disabled]="!s.dirty()" (click)="s.saveReview()">{{
                     t.saveReview
                   }}</button>
+                  <div class="flex flex-wrap items-center gap-2">
+                    @if (s.remaining) { <small class="text-[var(--warning-ink)]" aria-live="polite">{{ t.resolveToFinalize }} {{ s.remaining }}</small> }
                   <button hlmBtn [disabled]="s.remaining > 0 || s.busy()"
                     [attr.aria-label]="t.final + ' · ' + (p.linkedName || p.studentName || p.paperCode)"
-                    (click)="finalize()">{{ t.final }}</button></div
+                    (click)="finalize()">{{ t.final }}</button></div></div
                 >
               }
             </section>
@@ -389,4 +403,19 @@
 
 @if (editing(); as paper) {
   <studio-paper-student [paper]="paper" [context]="context()" (closed)="editing.set(null)" />
+}
+@if (finalizing(); as confirmation) {
+  <studio-teacher-dialog [title]="t.final" [description]="t.sure" [busy]="s.busy()" (closed)="finalizing.set(null)">
+    <div class="grid gap-2">
+      <strong>{{ revision().draft.title }} · {{ revision().versionLabel ?? revision().number }}</strong>
+      <p>{{ confirmation.paperCode }}</p>
+      <p>{{ confirmation.score }}</p>
+      <p>{{ t.overrides }} {{ confirmation.changes }}</p>
+      @if (s.error()) { <p role="alert">{{ s.error() }}</p> }
+    </div>
+    <div dialog-footer class="button-row justify-end">
+      <button hlmBtn variant="outline" type="button" [disabled]="s.busy()" (click)="finalizing.set(null)">{{ t.cancel }}</button>
+      <button hlmBtn type="button" [disabled]="s.busy()" (click)="confirmFinalize()">{{ t.final }}</button>
+    </div>
+  </studio-teacher-dialog>
 }

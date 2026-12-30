@@ -72,9 +72,11 @@
                 }
               </th>
             }
+            @if (showRowActions()) {
             <th hlmTh scope="col" class="data-table-actions-cell">
               <span class="sr-only" i18n="@@typeActions">Actions</span>
             </th>
+            }
           </tr>
         </thead>
         <tbody hlmTBody>
@@ -104,6 +106,7 @@
                   }
                 </td>
               }
+              @if (showRowActions()) {
               <td hlmTd class="data-table-actions-cell">
                 <button hlmBtn variant="ghost" size="icon" type="button" [cdkMenuTriggerFor]="rowMenu"
                   (click)="$event.stopPropagation()" [attr.aria-label]="rowActionsLabel() + ' · ' + row.title">
@@ -121,6 +124,7 @@
                   </div>
                 </ng-template>
               </td>
+              }
             </tr>
           }
         </tbody>
