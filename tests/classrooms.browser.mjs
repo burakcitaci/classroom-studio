@@ -307,7 +307,9 @@ test('teachers name PDFs, organize topics and choose exact exam materials on mob
   await unassigned.uncheck();
   await expect(dialog.getByText('Sources selected: 2 of 16')).toBeVisible();
   await allTopics.uncheck();
-  await dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true }).check();
+  const weatherTopic = dialog.getByRole('checkbox', { name: 'Weather and Climate', exact: true });
+  await expect(weatherTopic).not.toBeChecked();
+  await weatherTopic.check();
   await expect(dialog.getByRole('checkbox', { name: 'Weather Basics', exact: true })).toBeChecked();
   await dialog.getByRole('checkbox', { name: 'Cloud Types', exact: true }).uncheck();
   await expect(dialog.getByRole('checkbox', { name: 'Past Exam Layout', exact: true })).toHaveCount(0);

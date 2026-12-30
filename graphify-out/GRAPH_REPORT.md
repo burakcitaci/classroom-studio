@@ -1,7 +1,7 @@
 # Graph Report - classroom-studio  (2026-12-30)
 
 ## Corpus Check
-- 263 files · ~180,296 words
+- 263 files · ~180,299 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 6, .toml 1, .example 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `86192e91`
+- Built from commit: `84d3db6f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -458,16 +458,16 @@ Nodes (3): submissionPdf(), pdfjs-dist@5.4.296, pdfjs-dist
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `WorkspaceStore` connect `WorkspaceStore` to `DocumentContextInput`, `grading.service.ts`, `.fail`, `generation.service.ts`, `.flush`, `GenerationTracker`, `Source`, `.change`, `classrooms-page.ts`, `ui`, `Settings`, `ProviderError`, `Responsibilities and dependencies`, `.saveQuestion`, `src/index.ts`, `workspace-store.ts`, `@angular/core`, `.generate`, `Question`?**
-  _High betweenness centrality (0.086) - this node is a cross-community bridge._
+  _High betweenness centrality (0.094) - this node is a cross-community bridge._
 - **What connects `Question Regeneration Preview`, `Source Materials`, `Demo Mode` to the rest of the system?**
   _10 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `DocumentContextInput` be split into smaller, more focused modules?**
   _Cohesion score 0.10975609756097561 - nodes in this community are weakly interconnected._
 - **Why does `check()` connect `check` to `GradingController`, `StudioController`, `DocumentTypesManager`, `classrooms.ts`, `uuid`, `grading.ts`, `ClassMaterialInput`, `SourcesController`, `DocumentsController`, `.enqueue`, `exam-grading-implementation-plan.md`, `StudioStore`, `generation.controller.ts`, `PostgresTeacherAuth`, `postgres-teacher-auth.ts`, `.export`?**
-  _High betweenness centrality (0.074) - this node is a cross-community bridge._
+  _High betweenness centrality (0.076) - this node is a cross-community bridge._
 - **Should `WorkspaceStore` be split into smaller, more focused modules?**
   _Cohesion score 0.048625792811839326 - nodes in this community are weakly interconnected._
 - **Why does `@angular/core` connect `ui` to `DocumentContextInput`, `hlm.ts`, `dependencies`, `classrooms-page.ts`, `src/index.ts`, `workspace-store.ts`, `package.json`, `@angular/core`?**
-  _High betweenness centrality (0.039) - this node is a cross-community bridge._
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
 - **Should `package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.06451612903225806 - nodes in this community are weakly interconnected._

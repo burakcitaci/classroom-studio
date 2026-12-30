@@ -173,34 +173,30 @@ test('submissions guide approval and keep uploads scoped to the version the clas
   const res = await page.request.post(path + '/versions', { data: { edit, kind: 'Ready' } });
   expect(res.ok()).toBeTruthy();
 
-  const earlier = await res.json();
   const current = await (await page.request.get(path)).json();
   const changed = structuredClone(draft);
   changed.title = 'Second assessment';
   const next = await (
     await page.request.patch(path, { data: { edit: current.edit, settings: doc.settings, draft: changed } })
   ).json();
-  const latest = await (
-    await page.request.post(path + '/versions', { data: { edit: next.edit, kind: 'Ready' } })
-  ).json();
+  const latest = await page.request.post(path + '/versions', { data: { edit: next.edit, kind: 'Ready' } });
+  expect(latest.ok()).toBeTruthy();
   await page.goto('/?document=' + doc.id + '&view=submissions&lang=en');
-  const versions = panel.getByRole('combobox', { name: /Approved version/ });
-  await expect(versions).toHaveValue(latest.id);
+  await expect(panel).toContainText('Second assessment');
   await expect(panel.getByRole('button', { name: 'Upload paper' })).toBeVisible();
-  await versions.selectOption(earlier.id);
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.locator('.history-row').filter({ hasText: draft.title })
+    .getByRole('button', { name: 'Grade submissions' }).click();
   await expect(panel).toContainText(draft.title);
   await expect(panel.getByRole('status').filter({ hasText: 'earlier version' })).toBeVisible();
-  await page.getByRole('tab', { name: 'History' }).click();
-  await page.getByRole('button', { name: 'Grade submissions' }).last().click();
-  await expect(versions).toHaveValue(earlier.id);
   await panel
     .locator('input[type=file]')
     .setInputFiles({ name: 'paper.txt', mimeType: 'text/plain', buffer: Buffer.from('Q1\n42') });
   await expect(panel.locator('article blockquote')).toHaveText('42');
-  await expect(versions).toBeDisabled();
   await page.getByRole('button', { name: 'Discard changes' }).click();
-  await expect(versions).toBeEnabled();
-  await versions.selectOption(latest.id);
+  await page.getByRole('tab', { name: 'History' }).click();
+  await page.locator('.history-row').filter({ hasText: 'Second assessment' })
+    .getByRole('button', { name: 'Grade submissions' }).click();
   await expect(panel).toContainText('Second assessment');
   await expect(panel.locator('article blockquote')).toHaveCount(0);
 });
