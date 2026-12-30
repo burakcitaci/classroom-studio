@@ -84,8 +84,8 @@ export class PostgresDatabase {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore() ?? systemActor]);
       if (this.actor.getStore() && this.actor.getStore() !== systemActor) {
+        await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore()]);
         await client.query('SET LOCAL ROLE ' + teacherRole);
       }
       const result = await client.query(sql, values);
@@ -117,8 +117,8 @@ export class PostgresDatabase {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
-      await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore() ?? systemActor]);
       if (this.actor.getStore() && this.actor.getStore() !== systemActor) {
+        await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore()]);
         await client.query('SET LOCAL ROLE ' + teacherRole);
       }
       return await this.connection.run(client, async () => {

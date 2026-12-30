@@ -49,7 +49,7 @@ function generationWithWorker(store, generator, services) {
   const observer = { run: (work) => work(() => {}), outcome: () => {} };
   const jobs = new PostgresGenerationJobs(store);
   const service = new GenerationRequests(jobs, generator);
-  const worker = new GenerationWorker(new GenerationService(jobs, new DemoIndex(), generator, observer, 0));
+  const worker = new GenerationWorker(new GenerationService(jobs, new DemoIndex(), generator, observer, 0), store);
   services.push(worker);
   return { service, worker };
 }
@@ -209,7 +209,7 @@ test('source processing retries a database rollback without losing the upload or
     const repository = new PostgresSourceStorage(store);
     const files = new LocalSourceFiles((id) => store.file(id));
     const service = new SourcesService(repository, files, new DemoIndex());
-    const worker = new SourceWorker(new SourceProcessor(repository, files, new DemoIndex()));
+    const worker = new SourceWorker(new SourceProcessor(repository, files, new DemoIndex()), store);
     services.push(worker);
     const run = store.run.bind(store);
     let rolledBack = false;
