@@ -1,6 +1,27 @@
 @if (vm.doc; as doc) {
   <header class="document-header">
-    <h1>{{ vm.heading }}</h1>
+    <div class="document-title-row">
+      @if (editingTitle()) {
+        <form class="document-title-edit" (ngSubmit)="saveTitle()">
+          <input hlmInput type="text" maxlength="180" required
+            aria-label="Document title" i18n-aria-label="@@documentTitleLabel"
+            [ngModel]="titleInput()" (ngModelChange)="titleInput.set($event)" name="documentTitle"
+            (keydown.escape)="cancelTitleEdit()" />
+          <button hlmBtn type="submit" size="sm" [disabled]="!titleInput().trim() || savingTitle()"
+            i18n="@@documentTitleSave">Save title</button>
+          <button hlmBtn type="button" variant="outline" size="sm" [disabled]="savingTitle()"
+            (click)="cancelTitleEdit()" i18n="@@documentTitleCancel">Cancel</button>
+        </form>
+      } @else {
+        <h1>{{ vm.heading }}</h1>
+        @if (vm.draft && !vm.planEditing) {
+          <button hlmBtn type="button" variant="ghost" size="icon"
+            aria-label="Edit document title" i18n-aria-label="@@documentTitleEdit"
+            title="Edit document title" i18n-title="@@documentTitleEdit"
+            (click)="editTitle()"><studio-icon name="edit" /></button>
+        }
+      }
+    </div>
     <div class="document-header-details">
     <div class="metadata">
       <studio-status-badge [status]="doc.ready ? 'Ready' : vm.draft ? 'Draft' : 'Planning'" />

@@ -18,13 +18,11 @@ import {
   warningTaskNumber,
   totalPoints,
   type Assessment,
-  type Evidence,
   type Job,
   type JobSummary,
   type Question,
   type ReadinessIssue,
 } from '../../../../../../libs/contracts/src';
-import { evidenceFor } from './assessment-evidence';
 import { CdkDropList, moveItemInArray, type CdkDragDrop } from '@angular/cdk/drag-drop';
 import { QuestionCard } from './question-card';
 import { questionOperator } from './question-operator';
@@ -82,6 +80,7 @@ export class AssessmentEditor {
   protected readonly points = totalPoints;
   protected readonly copy = designCopy;
   protected readonly showRail = signal(false);
+  protected readonly sectionEditing = signal('');
   protected readonly selectedView = signal<'combined' | 'student' | 'key'>('combined');
 
   protected get multipleOutputs() {
@@ -121,26 +120,6 @@ export class AssessmentEditor {
     this.vm.change();
   }
 
-  protected get sourceGroups() {
-    const groups = new Map<string, {
-      name: string;
-      passages: Map<number, { evidence: Evidence; questions: Question[] }>;
-    }>();
-    for (const question of this.questions) {
-      for (const evidence of evidenceFor(this.vm.draft, question)) {
-        const group = groups.get(evidence.sourceId) ?? { name: evidence.name, passages: new Map() };
-        const passage = group.passages.get(evidence.ordinal) ?? { evidence, questions: [] };
-        if (!passage.questions.includes(question)) passage.questions.push(question);
-        group.passages.set(evidence.ordinal, passage);
-        groups.set(evidence.sourceId, group);
-      }
-    }
-    return [...groups.values()].map(({ name, passages }) => ({
-      name,
-      passages: [...passages.values()].sort((a, b) => a.evidence.ordinal - b.evidence.ordinal),
-    }));
-  }
-
   protected focusQuestion(questionId: string) {
     const target = document.getElementById('task-' + questionId);
     target?.scrollIntoView({ block: 'center' });
@@ -149,19 +128,20 @@ export class AssessmentEditor {
 
   protected get afbOverview() {
     const target = afbTargets(this.vm.settings.brief);
-    if (!target?.valid || !this.vm.draft) return;
+    if (!this.vm.draft) return;
     const sections = this.vm.draft.sections;
     const total = totalPoints(this.vm.draft);
-    const areas = target.areas.map((area) => ({
-      ...area,
+    const areas = (['I', 'II', 'III'] as const).map((level) => ({
+      level,
       assigned: sections.reduce((sum, section) => sum + section.questions
-        .filter((question) => questionOperator(question.prompt, section.title).level === area.level)
+        .filter((question) => questionOperator(question.prompt, section.title).level === level)
         .reduce((points, question) => points + question.points, 0), 0),
     }));
     return {
       areas,
       total,
-      balanced: total === this.vm.settings.brief.totalPoints && areas.every((area) => area.assigned === area.points),
+      balanced: !!target?.valid && total === this.vm.settings.brief.totalPoints &&
+        areas.every((area) => area.assigned === target.areas.find((goal) => goal.level === area.level)?.points),
     };
   }
 

@@ -4,8 +4,8 @@
 
 - Read the shared [working agreements](../agent-home/steering/working-agreements.md) and any scoped `AGENTS.md` before editing. Check Git status and preserve existing changes. Surface conflicting instructions before changing their scope.
 - Classroom Studio is a local teacher workspace for organizing course material and creating, revising, and exporting assessments. Use Yarn as pinned in `package.json`, Node as pinned in `.node-version`, and the existing Nx project targets. Keep `yarn.lock` consistent and use `yarn install --immutable` for fresh installs and CI.
-- Before implementing a change, refresh the [Graphify map](graphify-out/GRAPH_REPORT.md) with `graphify update .`, query the affected area, and confirm the findings in source. Refresh it again after implementation so it reflects the final code.
-- On Windows PowerShell, if application control blocks `graphify.exe`, run Graphify through the uv-installed Python module instead: `& "$(uv tool dir)\graphifyy\Scripts\python.exe" -m graphify update .`. Use the same prefix for queries, for example `& "$(uv tool dir)\graphifyy\Scripts\python.exe" -m graphify query "WorkspaceStore"`. Do not skip the map refresh because the executable launcher is blocked.
+- For every coding task, refresh the [Graphify map](graphify-out/GRAPH_REPORT.md) **before editing**, query the affected area, and verify the graph findings in source. Refresh the map **again after the final code change** so the checked-in report and graph reflect the result. Do not treat a failed launcher as permission to skip these steps.
+- On Windows PowerShell, use the working uv-installed Python module for both steps: `& "$(uv tool dir)\graphifyy\Scripts\python.exe" -m graphify update .` and `& "$(uv tool dir)\graphifyy\Scripts\python.exe" -m graphify query "<affected area>"`. The `graphify.exe` launcher can be blocked by Windows application control. On other platforms, use `graphify update .` and `graphify query "<affected area>"`.
 
 ## Responsibilities and dependencies
 

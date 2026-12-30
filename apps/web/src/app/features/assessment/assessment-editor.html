@@ -197,10 +197,13 @@
         </div>
       }
       @for (section of assessment.sections; track section.id; let sectionIndex = $index) {
-        <section hlmCard>
+        <section hlmCard class="exam-section-card">
           <div class="section-head">
             <h3><ng-container i18n="@@examSection">Section {{ sectionIndex + 1 }}</ng-container> · {{ section.title }}</h3>
-            <span hlmBadge>{{ sectionPoints(section) }} / {{ vm.settings.brief.totalPoints ?? points(assessment) }} {{ ui('pts') }}</span>
+            <button hlmBtn type="button" variant="ghost" size="icon"
+              i18n-aria-label="@@examEditSectionTitle" aria-label="Edit section title"
+              (click)="sectionEditing.set(sectionEditing() === section.id ? '' : section.id)"><studio-icon name="edit" /></button>
+            <span hlmBadge variant="success" class="section-points">{{ sectionPoints(section) }} / {{ vm.settings.brief.totalPoints ?? points(assessment) }} {{ ui('pts') }}</span>
             @if (!section.questions.length && assessment.sections.length > 1) {
               <button
                 hlmBtn
@@ -213,21 +216,19 @@
               /></button>
             }
           </div>
-          <label hlmField
-            ><ng-container i18n="@@ui_58c386387936">Section title</ng-container
-            ><input hlmInput maxlength="140" [(ngModel)]="section.title" (ngModelChange)="vm.change()"
-          /></label>
+          @if (sectionEditing() === section.id) {
+            <label hlmField class="section-title-editor">
+              <ng-container i18n="@@ui_58c386387936">Section title</ng-container>
+              <input hlmInput maxlength="140" [(ngModel)]="section.title" (ngModelChange)="vm.change()" />
+            </label>
+          }
           @if (deliverable() !== 'key') {
-                  <label hlmField
-            ><ng-container i18n="@@ui_f2709b2a749d">Section instructions</ng-container
-            ><textarea
-              hlmTextarea
-              rows="2"
-              maxlength="1500"
-              [(ngModel)]="section.instructions"
-              (ngModelChange)="vm.change()"></textarea>
-          </label>
-                }
+            <label hlmField class="section-instructions">
+              <ng-container i18n="@@examSectionInstructionsShort">Instructions:</ng-container>
+              <textarea hlmTextarea rows="1" maxlength="1500"
+                [(ngModel)]="section.instructions" (ngModelChange)="vm.change()"></textarea>
+            </label>
+          }
           <div
             class="questions"
             cdkDropList
@@ -291,50 +292,24 @@
               <span [style.width.%]="afb.total ? area.assigned * 100 / afb.total : 0"></span>
             }
           </div>
-          <div class="button-row">
+          <div class="exam-afb-summary">
+            <span class="muted">
+              @for (area of afb.areas; track area.level; let first = $first) {
+                @if (!first) { · }@if (first) {AFB }{{ area.level }} {{ afb.total ? (area.assigned * 100 / afb.total).toFixed(0) : 0 }}%
+              }
+            </span>
             @if (afb.balanced) {
-              <span hlmBadge variant="success" i18n="@@examAfbBalanced">AFB balanced</span>
+              <span class="exam-afb-status balanced" i18n="@@examAfbBalanced">Balanced</span>
             } @else {
-              <span hlmBadge variant="neutral" i18n="@@examAfbCheck">Check AFB point distribution</span>
+              <span class="exam-afb-status" i18n="@@examAfbCheck">Check AFB point distribution</span>
             }
           </div>
-          <ul class="muted">
-            @for (area of afb.areas; track area.level) {
-              <li>AFB {{ area.level }} · {{ area.assigned }} / {{ area.points }} {{ ui('pts') }}</li>
-            }
-          </ul>
         </div>
       }
       @if (assessment.warnings.length || pointsMismatch) {
         <a class="rail-warning" href="#draft-review-notes" (click)="$event.preventDefault(); revealReviewNotes()"
           ><studio-icon name="warning" /><span i18n="@@examJumpChecks">{{ vm.openExamChecks + (pointsMismatch ? 1 : 0) }} open checks · Jump to checks</span></a
         >
-      }
-      @if (deliverable() !== 'student') {
-        <div class="rail-evidence">
-          <h3 i18n="@@examGrounding">Source grounding per task</h3>
-          @for (group of sourceGroups; track $index) {
-            <details class="evidence" open>
-              <summary><studio-icon name="paperclip" /> {{ group.name }}
-                <span hlmBadge i18n="@@examPassageCount">{{ group.passages.length }} cited passages</span>
-              </summary>
-              @for (passage of group.passages; track passage.evidence.ordinal) {
-                <div class="grounding-passage">
-                  <span hlmBadge i18n="@@examPassageNumber">Pass. {{ passage.evidence.ordinal + 1 }}</span>
-                  <span class="grounding-excerpt">{{ passage.evidence.text }}</span>
-                  <div class="button-row">
-                    @for (task of passage.questions; track task.id) {
-                      <button hlmBtn type="button" variant="link" size="sm"
-                        (click)="focusQuestion(task.id)">→ Q{{ taskNumber(task) }}</button>
-                    }
-                  </div>
-                </div>
-              }
-            </details>
-          } @empty {
-            <p>{{ ui('No excerpts recorded.') }}</p>
-          }
-        </div>
       }
     </aside>
   </div>

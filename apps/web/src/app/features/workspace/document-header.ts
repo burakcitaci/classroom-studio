@@ -1,8 +1,10 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, output, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { totalPoints } from '../../../../../../libs/contracts/src';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
 import { HlmButton } from '../../shared/helm/hlm-button';
+import { HlmInput } from '../../shared/helm/hlm-field';
 import { Icon } from '../../shared/icon/icon';
 import { StatusBadge } from '../../shared/studio-ui';
 import { WorkspaceStore } from './workspace-store';
@@ -15,7 +17,7 @@ export const generationAuditTitle = $localize`:@@ui_59fbfec3650c:Generation audi
     '(document:click)': 'dismissOutside($event)',
     '(document:keydown.escape)': 'dismissMenu()',
   },
-  imports: [HlmButton, Icon, StatusBadge],
+  imports: [FormsModule, HlmButton, HlmInput, Icon, StatusBadge],
   templateUrl: './document-header.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -27,6 +29,9 @@ export class DocumentHeader {
   protected readonly auditTitle = generationAuditTitle;
   protected readonly pointsApprovalHelp = $localize`:@@examPointsApprovalHelp:Match the assigned points to the plan before approving.`;
   protected readonly approvalHelp = $localize`:@@approvalChecksHelp:Confirm the quality checks before approving.`;
+  protected readonly editingTitle = signal(false);
+  protected readonly savingTitle = signal(false);
+  protected readonly titleInput = signal('');
   readonly auditRequested = output();
   readonly organizeRequested = output();
   readonly duplicateRequested = output();
@@ -52,6 +57,35 @@ export class DocumentHeader {
 
   protected guardExport(event: MouseEvent) {
     if (!this.vm.draft) event.preventDefault();
+  }
+
+  protected editTitle() {
+    if (!this.vm.draft || this.vm.planEditing) return;
+    this.titleInput.set(this.vm.draft.title);
+    this.editingTitle.set(true);
+  }
+
+  protected cancelTitleEdit() {
+    if (this.savingTitle()) return;
+    this.editingTitle.set(false);
+  }
+
+  protected async saveTitle() {
+    const draft = this.vm.draft;
+    const title = this.titleInput().trim();
+    if (!draft || this.vm.planEditing || !title || title.length > 180 || this.savingTitle()) return;
+    if (title === draft.title) {
+      this.editingTitle.set(false);
+      return;
+    }
+    draft.title = title;
+    this.vm.change();
+    this.savingTitle.set(true);
+    try {
+      if (await this.vm.retrySave()) this.editingTitle.set(false);
+    } finally {
+      this.savingTitle.set(false);
+    }
   }
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
