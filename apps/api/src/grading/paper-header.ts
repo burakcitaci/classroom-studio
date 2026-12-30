@@ -9,18 +9,27 @@ export function paperHeader(text: string): PaperHeader {
     .slice(0, 12)
     .join('\n')
     .replace(/\u00a0/g, ' ');
-  const name = header
+  // Printed student copies can place the filled values above otherwise blank labels.
+  const lines = header.split('\n');
+  const labels = lines.findIndex((line) => /^\s*Name\s*:\s*Datum\s*:\s*$/iu.test(line));
+  const printedHeader = labels > 1 && /^\d{1,2}[./]\d{1,2}[./]\d{2,4},?\s+\d{1,2}:\d{2}/u.test(lines[labels - 2]);
+  const valuesAboveLabels = printedHeader
+    ? lines[labels - 1].match(/^([\p{L}\p{M} .,’'‒–-]+?)\s+(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{4})\s*$/u)
+    : null;
+  const labeledName = header
     .match(
       /(?:^|[ \t])(?:student(?: name)?|pupil(?: name)?|name(?: des schülers| der schülerin)?|schüler(?:in)?|vor- und nachname)[ \t]*[:=][ \t]*([^\n|;]+)/imu,
     )?.[1]
-    .split(/\s+(?:exam date|date|datum|prüfungsdatum|class|klasse|kurs|student id)\s*[:=]/iu)[0]
+    ?.split(/\s+(?:exam date|date|datum|prüfungsdatum|class|klasse|kurs|student id)\s*[:=]/iu)[0]
     .replace(/[_ ]+$/g, '')
     .trim();
+  const normalizedName = labeledName && /^[\p{L}\p{M} .,’'‒–-]+$/u.test(labeledName)
+    ? labeledName : valuesAboveLabels?.[1]?.trim();
   const studentName =
-    name && name.length <= 120 && /^[\p{L}\p{M} .,’'‒–-]+$/u.test(name) && /\p{L}/u.test(name) ? name : '';
+    normalizedName && normalizedName.length <= 120 && /^[\p{L}\p{M} .,’'‒–-]+$/u.test(normalizedName) && /\p{L}/u.test(normalizedName) ? normalizedName : '';
   const date = header.match(
     /(?:^|[ \t|;])(?:exam date|date|datum|prüfungsdatum|klausurdatum)[ \t]*[:=][ \t]*(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*[./-]\s*\d{1,2}\s*[./-]\s*\d{4})\b/im,
-  )?.[1];
+  )?.[1] ?? valuesAboveLabels?.[2];
   if (!date) return { studentName, examDate: null };
   const parts = date.split(/[./-]/).map(Number);
   const [year, month, day] = parts[0] > 999 ? parts : parts.reverse();

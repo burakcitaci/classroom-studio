@@ -3,7 +3,6 @@ import { FormsModule } from '@angular/forms';
 import { CdkDrag, CdkDragHandle } from '@angular/cdk/drag-drop';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
-import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmCheckbox, HlmField, HlmInput, HlmTextarea } from '../../shared/helm/hlm-field';
 import { Icon } from '../../shared/icon/icon';
 import { WorkspaceStore } from '../workspace/workspace-store';
@@ -16,7 +15,7 @@ type Section = Assessment['sections'][number];
 
 @Component({
   selector: 'studio-question-card',
-  imports: [FormsModule, CdkDrag, CdkDragHandle, HlmButton, HlmBadge, HlmCard, HlmCheckbox, HlmField, HlmInput, HlmTextarea, Icon],
+  imports: [FormsModule, CdkDrag, CdkDragHandle, HlmButton, HlmBadge, HlmCheckbox, HlmField, HlmInput, HlmTextarea, Icon],
   templateUrl: './question-card.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

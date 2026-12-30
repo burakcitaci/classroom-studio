@@ -141,6 +141,10 @@ test('typed paper headers accept English and German dates and ignore ambiguous a
     {studentName:"Zoë D’Angelo",examDate:'2026-04-30'});
   assert.deepEqual(paperHeader('Name: Ali Yılmaz   Datum: 8.3.2026\nAufgabe 1\nAntwort'),
     {studentName:'Ali Yılmaz',examDate:'2026-03-08'});
+  assert.deepEqual(paperHeader('12/30/26, 3:56 PM Exam\nAda Beispiel 30.12.2026\nName: Datum:\nSchülerfassung\nAufgabe 1'),
+    {studentName:'Ada Beispiel',examDate:'2026-12-30'});
   assert.deepEqual(paperHeader('Name: _______ Datum: 31.02.2026\nQuestion 1\nName: In the answer'),
+    {studentName:'',examDate:null});
+  assert.deepEqual(paperHeader('Exam heading 30.12.2026\nName: Datum:\nQuestion 1'),
     {studentName:'',examDate:null});
 });
