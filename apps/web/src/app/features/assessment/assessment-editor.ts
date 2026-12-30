@@ -59,6 +59,10 @@ export class AssessmentEditor {
   protected readonly loadingPrintPreview = signal(false);
 
   protected async openPrintPreview() {
+    if (this.vm.hasEditorEdits) {
+      this.vm.runAfterQuestionEdits(() => this.openPrintPreview());
+      return;
+    }
     if (this.loadingPrintPreview()) return;
     this.loadingPrintPreview.set(true);
     try {
@@ -307,17 +311,11 @@ export class AssessmentEditor {
   }
 
   protected changeSectionTitle(id: string, value: string) {
-    const section = this.vm.draft?.sections.find((item) => item.id === id);
-    if (!section) return;
-    section.title = value;
-    this.vm.change();
+    this.vm.stageSection(id, 'title', value);
   }
 
   protected changeSectionInstructions(id: string, value: string) {
-    const section = this.vm.draft?.sections.find((item) => item.id === id);
-    if (!section) return;
-    section.instructions = value;
-    this.vm.change();
+    this.vm.stageSection(id, 'instructions', value);
   }
 
   protected removeSection(index: number) {

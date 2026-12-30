@@ -145,8 +145,32 @@ test('shared question cards derive AFB and preserve question identity across sec
   await cards.nth(1).locator('.question-move-menu summary').click();
   await cards.nth(1).locator('.question-move-menu button', { hasText: 'AFB III: Bewertung' }).click();
   await expect(cards.nth(2).getByLabel('Question title')).toHaveValue('Weather and atmosphere');
+  await cards.nth(2).getByRole('button', { name: 'Save & close' }).click();
   await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[1].questions.at(-1).id)
     .toBe(draft.sections[0].questions[0].id);
+});
+
+test('question title and section instructions save and discard independently', async ({ page }) => {
+  const { url } = await seed(page);
+  const card = page.locator('studio-question-card').first();
+  const section = page.locator('.exam-section-card').first();
+  await card.getByLabel('Question title').fill('High pressure and weather');
+  await section.getByLabel('Instructions:').fill('Describe the weather terms.');
+  expect((await (await page.request.get(url)).json()).draft.sections[0].questions[0].title).toBeUndefined();
+  await expect(card.locator('.question-card')).toHaveClass(/question-card-dirty/);
+  await card.getByRole('button', { name: 'Save & close' }).click();
+  await expect(card.locator('.question-card')).not.toHaveClass(/question-card-dirty/);
+  await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].questions[0].title)
+    .toBe('High pressure and weather');
+  await section.locator('.section-edit-footer').getByRole('button', { name: 'Save & close' }).click();
+  await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].instructions)
+    .toBe('Describe the weather terms.');
+  await page.reload();
+  await expect(card.getByLabel('Question title')).toHaveValue('High pressure and weather');
+  await expect(section.getByLabel('Instructions:')).toHaveValue('Describe the weather terms.');
+  await section.getByLabel('Instructions:').fill('Temporary');
+  await section.locator('.section-edit-footer').getByRole('button', { name: 'Discard' }).click();
+  await expect(section.getByLabel('Instructions:')).toHaveValue('Describe the weather terms.');
 });
 
 test('rejecting a proposal removes it, while accepting regeneration updates the question and key', async ({ page }) => {

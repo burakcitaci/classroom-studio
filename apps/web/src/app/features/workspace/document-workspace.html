@@ -10,7 +10,7 @@
   @if (vm.pendingQuestionAction()) {
     <studio-teacher-dialog title="Unsaved changes" i18n-title="@@questionChangesDialogTitle"
       [busy]="vm.resolvingQuestionAction()" (closed)="vm.resolveQuestionAction('cancel')">
-      <p i18n="@@questionChangesDialogHelp">Save or discard your question changes before continuing.</p>
+      <p i18n="@@questionChangesDialogHelp">Save or discard your question and section changes before continuing.</p>
       <div dialog-footer class="button-row">
         <button hlmBtn type="button" variant="outline" [disabled]="vm.resolvingQuestionAction()"
           (click)="vm.resolveQuestionAction('cancel')" i18n="@@questionChangesCancel">Cancel</button>

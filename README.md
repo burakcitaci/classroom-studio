@@ -583,6 +583,8 @@ curl --fail --show-error --silent --write-out '\n' http://127.0.0.1:4300/api/mod
 3. **Request a draft.** Studio sends the model the plan, saved document-type guidance, selected excerpts, and applicable format hints. Supplying retrieved excerpts to the model is called **retrieval-augmented generation (RAG)** and gives the draft specific evidence to draw on and cite. Studio requests structured JSON for questions, answers, points, scoring guidance, and citation references.
 4. **Validate and save.** Studio checks the response, including question fields, points, and whether citations refer to supplied material. You review the result in the editor and can inspect the evidence under **Generation audit**.
 
+In the exam editor, question edits and section title or Instructions edits show separate **Save & close** and **Discard** controls. Save each changed card or section to keep it in the working draft. Studio asks you to save or discard pending edits before switching views, exporting, or approving the exam.
+
 For an exam on map scales, Nomic and Qdrant help find relevant passages in your uploaded notes, Qwen uses them to draft the questions and rubric, and Studio checks the points and citation references before you review the draft.
 
 A past exam used as a format reference can guide structure. With Ollama and file search enabled, Studio can also extract supported facts from a past exam selected as content and check student drafts for copied tasks. A teacher-facing document type such as *Erwartungshorizont* can use the original reference tasks to produce an answer key.

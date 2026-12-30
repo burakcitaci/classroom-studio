@@ -237,6 +237,15 @@
                 [ngModel]="section.instructions" (ngModelChange)="changeSectionInstructions(section.id, $event)"></textarea>
             </label>
           }
+          @if (vm.isSectionDirty(section.id)) {
+            <div class="section-edit-footer">
+              <span i18n="@@sectionUnsavedStatus">● Unsaved section changes</span>
+              <div class="section-edit-actions">
+                <button hlmBtn variant="outline" size="sm" (click)="vm.discardSection(section.id)" i18n="@@questionDiscard">Discard</button>
+                <button hlmBtn size="sm" (click)="vm.saveSection(section.id)" i18n="@@questionSaveClose">Save & close</button>
+              </div>
+            </div>
+          }
           <div
             class="questions"
             cdkDropList
