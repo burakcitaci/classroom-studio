@@ -6,6 +6,7 @@ import { createLogger } from '../telemetry/logger';
 
 const logger = createLogger('classroom-studio.postgres');
 const migrationDirectory = resolve('apps/api/migrations');
+const systemActor = '00000000-0000-0000-0000-000000000000';
 
 export function migrationFiles() {
   return readdirSync(migrationDirectory).filter((file) => file.endsWith('.sql')).sort();
@@ -14,6 +15,15 @@ export function migrationFiles() {
 export class PostgresDatabase {
   private readonly pool: Pool;
   private readonly connection = new AsyncLocalStorage<PoolClient>();
+  private readonly actor = new AsyncLocalStorage<string>();
+
+  asUser<T>(userId: string, work: () => T): T {
+    return this.actor.run(userId, work);
+  }
+
+  asSystem<T>(work: () => T): T {
+    return this.actor.run(systemActor, work);
+  }
 
   constructor(
     databaseUrl: string,
@@ -67,8 +77,22 @@ export class PostgresDatabase {
     return this.pool.end();
   }
 
-  private query(sql: string, values: unknown[] = []) {
-    return (this.connection.getStore() ?? this.pool).query(sql, values);
+  private async query(sql: string, values: unknown[] = []) {
+    const active = this.connection.getStore();
+    if (active) return active.query(sql, values);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore() ?? systemActor]);
+      const result = await client.query(sql, values);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async run(sql: string, ...values: unknown[]) {
@@ -89,6 +113,7 @@ export class PostgresDatabase {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SELECT set_config('app.user_id', $1, true)", [this.actor.getStore() ?? systemActor]);
       return await this.connection.run(client, async () => {
         const result = await work();
         await client.query('COMMIT');

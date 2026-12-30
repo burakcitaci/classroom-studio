@@ -11,6 +11,7 @@ export * from './scoring-guidance';
 export type { DocumentPage, DocumentSearch, DocumentSummary } from './document-summary';
 export * from './document-types';
 export * from './sources';
+export * from './teacher-options';
 
 export const modes = ['Off', 'Basic', 'Advanced', 'Graph'] as const;
 export type RagMode = (typeof modes)[number];

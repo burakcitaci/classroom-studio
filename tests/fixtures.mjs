@@ -84,16 +84,26 @@ export function pdfStream(content) {
 }
 
 export function apiClient(origin) {
+  let sessionCookie = '';
   async function send(path, { method = 'GET', body, key, headers = {} } = {}) {
     return fetch(origin + '/api' + path, {
       method,
       headers: {
         ...(body && !(body instanceof FormData) ? { 'content-type': 'application/json' } : {}),
         ...(key ? { 'idempotency-key': key } : {}),
+        ...(sessionCookie ? { cookie: sessionCookie } : {}),
         ...headers,
       },
       body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
     });
+  }
+  async function authenticate() {
+    const response = await send('/auth/register', { method: 'POST', body: {
+      fullName: 'Test Teacher', email: 'teacher-' + randomUUID() + '@example.test', password: 'testing-password-123',
+      countryCode: 'DE', federalStateCode: 'BE', schoolName: 'Herder-Gymnasium',
+    } });
+    if (!response.ok) throw new Error('Test registration failed: ' + response.status + ' ' + await response.text());
+    sessionCookie = response.headers.get('set-cookie')?.split(';')[0] ?? '';
   }
   async function json(path, options) {
     const response = await send(path, options);
@@ -131,5 +141,5 @@ export function apiClient(origin) {
       },
       { timeout, interval: 100 },
     );
-  return { send, json, doc, jobList, create, update, upload, attempt, terminal, sourcesReady };
+  return { send, json, authenticate, doc, jobList, create, update, upload, attempt, terminal, sourcesReady };
 }

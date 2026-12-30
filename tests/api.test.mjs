@@ -52,6 +52,7 @@ before(async () => {
   database = await postgresFixture();
   folder = await mkdtemp(join(tmpdir(), 'classroom-api-'));
   await start();
+  await client.authenticate();
 });
 test('deletion checks the document timestamp while class and roster protections remain', async () => {
   const remove = (path, body) => client.send(path, { method: 'DELETE', body });

@@ -50,6 +50,14 @@ export class StudioStore {
     return this.db.close();
   }
 
+  asUser<T>(userId: string, work: () => T): T {
+    return this.db.asUser(userId, work);
+  }
+
+  asSystem<T>(work: () => T): T {
+    return this.db.asSystem(work);
+  }
+
   onModuleDestroy() {
     return this.close();
   }

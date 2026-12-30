@@ -6,6 +6,7 @@ process.env['STUDIO_BROWSER_SCHEMA'] ??= 'studio_test_' + randomUUID().replaceAl
 export default defineConfig({
   testDir: './tests',
   globalTeardown: './tests/browser-teardown.mjs',
+  globalSetup: './tests/browser-auth-setup.mjs',
   testMatch: '*.browser.mjs',
   fullyParallel: false,
   workers: 1,
@@ -15,6 +16,7 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     channel: process.platform === 'win32' ? 'msedge' : undefined,
     baseURL: 'http://127.0.0.1:4372',
+    storageState: 'test-results/teacher-auth.json',
     trace: 'retain-on-failure',
   },
   webServer: {

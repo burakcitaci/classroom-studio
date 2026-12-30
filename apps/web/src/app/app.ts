@@ -16,6 +16,12 @@ import { AuditPage } from './features/audit/audit-page';
 import { TeacherDialog } from './shared/teacher-dialog/teacher-dialog';
 import { SaveIndicator, Skeleton, designCopy } from './shared/studio-ui';
 import { NgTemplateOutlet } from '@angular/common';
+import { StudioApi } from './core/studio-api';
+import { TeacherAuthPage } from './features/auth/teacher-auth-page';
+import { HlmCard } from './shared/helm/hlm-card';
+import { authCopy } from './features/auth/auth-copy';
+
+type TeacherProfile = { fullName: string; email: string; subject: string | null; countryCode: string; federalStateCode: string | null; schoolName: string | null };
 
 @Component({
   selector: 'studio-root',
@@ -35,6 +41,8 @@ import { NgTemplateOutlet } from '@angular/common';
     SaveIndicator,
     Skeleton,
     NgTemplateOutlet,
+    TeacherAuthPage,
+    HlmCard,
   ],
   providers: [WorkspaceStore],
   templateUrl: './app.html',
@@ -43,6 +51,11 @@ import { NgTemplateOutlet } from '@angular/common';
 export class App implements OnInit {
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
+  private readonly api = inject(StudioApi);
+  protected readonly authState = signal<'checking' | 'auth' | 'ready'>('checking');
+  protected readonly path = location.pathname;
+  protected readonly authCopy = authCopy;
+  protected readonly teacher = signal<TeacherProfile | null>(null);
   protected get vm() {
     return this.workspace.view;
   }
@@ -69,9 +82,14 @@ export class App implements OnInit {
   }
 
   protected navigate(section: (typeof this.destinations)[number]['id']) {
+    if (this.path === '/profile') { location.assign('/'); return; }
     this.mobileMenu.set(false);
     if (section === 'documents') void this.vm.open(undefined, 'brief', true);
     else void this.vm.openLibrary(section, true);
+  }
+  protected async signOut() {
+    try { await this.api.request('/auth/logout', { method: 'POST' }); }
+    finally { location.assign('/login'); }
   }
 
   protected async changeLanguage(value: string) {
@@ -98,6 +116,27 @@ export class App implements OnInit {
   }
 
   ngOnInit() {
-    this.workspace.connect();
+    void this.checkAuth();
+  }
+
+  private async checkAuth() {
+    const authRoute = location.pathname === '/login' || location.pathname === '/register';
+    try {
+      const teacher = await this.api.request<TeacherProfile>('/auth/me');
+      if (authRoute) location.replace('/');
+      else {
+        this.teacher.set(teacher);
+        this.authState.set('ready');
+        this.workspace.connect();
+      }
+    } catch (error) {
+      if (error instanceof Error && 'status' in error && error.status !== 401) {
+        if (authRoute) this.authState.set('auth');
+        else location.replace('/login?network=1&next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+        return;
+      }
+      if (authRoute) this.authState.set('auth');
+      else location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+    }
   }
 }

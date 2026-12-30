@@ -1,3 +1,6 @@
+@if (authState() === 'auth') {
+  <studio-teacher-auth-page />
+} @else if (authState() === 'ready') {
 <a href="#main-content" (click)="$event.preventDefault(); main.focus()" class="skip-link" i18n="@@skipMain">Skip to content</a>
 <ng-template #navigation let-mobile="mobile">
   <nav class="nav-group" aria-label="Workspace" i18n-aria-label="@@ui_4ca0a75c2b7f">
@@ -11,6 +14,7 @@
     }
   </nav>
   <div class="sidebar-foot">
+    <a href="/profile" class="nav-item">{{ authCopy.profile }}</a>
     <span class="mode-pill"
       ><span class="mode-dot" [class.live]="vm.provider === 'ollama'"></span
       >{{
@@ -124,7 +128,18 @@
     }
   </header>
   <main #main class="main-content" id="main-content" tabindex="-1">
-    @if (vm.loading) {
+    @if (path === '/profile') {
+      <section hlmCard class="grid max-w-xl gap-4 p-6">
+        <h1 class="text-2xl font-semibold">{{ authCopy.profile }}</h1>
+        <p><strong>{{ authCopy.name }}:</strong> {{ teacher()?.fullName }}</p>
+        <p><strong>{{ authCopy.schoolEmail }}:</strong> {{ teacher()?.email }}</p>
+        @if (teacher()?.subject) { <p><strong>{{ authCopy.subject }}:</strong> {{ teacher()?.subject }}</p> }
+        <p><strong>{{ authCopy.country }}:</strong> {{ teacher()?.countryCode }}</p>
+        @if (teacher()?.federalStateCode) { <p><strong>{{ authCopy.federalState }}:</strong> {{ teacher()?.federalStateCode }}</p> }
+        @if (teacher()?.schoolName) { <p><strong>{{ authCopy.school }}:</strong> {{ teacher()?.schoolName }}</p> }
+        <button hlmBtn type="button" variant="outline" (click)="signOut()">{{ authCopy.signOut }}</button>
+      </section>
+    } @else if (vm.loading) {
       <studio-skeleton />
     } @else if (vm.section === 'today') {
       <studio-today-page />
@@ -168,3 +183,6 @@
   </studio-teacher-dialog>
 }
 <studio-toaster />
+} @else {
+  <main class="grid min-h-screen place-items-center" role="status">{{ authCopy.checking }}</main>
+}

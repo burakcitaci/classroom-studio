@@ -34,7 +34,11 @@ yarn build
 yarn start
 ```
 
-Open [Classroom Studio](http://127.0.0.1:4300) and choose **Classes → Try a sample exam**.
+Open [Classroom Studio](http://127.0.0.1:4300). On first use, register a teacher account with a school email and password. Registration signs you in. Later visits require sign-in before the workspace or API is available. The **Stay signed in** option keeps the session cookie for 30 days; otherwise the cookie expires with the browser session. The server expires ordinary sessions after one day.
+
+Registration offers European countries. In Germany, choose a federal state and school; Berlin has a curated Gymnasium list, and other states accept a school name. The **Profile** page shows the saved teacher details and lets you sign out. Password recovery currently requires an administrator; the application does not send reset email.
+
+Each teacher sees only their own classes, documents, sources, and submissions. The first registered teacher claims data from an existing unauthenticated installation. Background grading and generation continue to process work for all teachers without exposing their results across accounts.
 
 | Mode | What writes the draft | Services |
 | --- | --- | --- |

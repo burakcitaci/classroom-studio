@@ -1,4 +1,5 @@
 import { GradingModule } from './grading/grading.module';
+import { TeacherAuthModule } from './auth/teacher-auth.module';
 import { Module } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { AuditModule } from './audit/audit.module';
@@ -21,6 +22,7 @@ import { StudioTelemetry } from './telemetry/studio-telemetry';
 @Module({
   imports: [
     GradingModule,
+    TeacherAuthModule,
     AuditModule,
     DocumentTypesModule,
     StudioConfigModule,
