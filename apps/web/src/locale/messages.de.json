@@ -13,6 +13,7 @@
     "teacherLibraryLinkTitle": "Mit Klasse verlinken",
     "teacherLibraryDeleteTitle": "Quelle löschen",
     "teacherLibraryDeleteHint": "Zuerst aus allen Klassen entfernen",
+    "teacherLibraryDocumentDeleteHint": "Diese Quelle bleibt erhalten, weil ein Dokument sie verwendet.",
     "teacherLibraryError": "Bitte prüfen",
     "teacherLibraryProcessing": "Datei wird verarbeitet…",
     "teacherLibraryAlreadyLinked": "Bereits verlinkt",

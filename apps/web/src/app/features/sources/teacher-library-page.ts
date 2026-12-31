@@ -13,6 +13,7 @@ export interface TeacherSource {
   status: string;
   archived: boolean;
   deletable: boolean;
+  used_by_documents: boolean;
   position: number;
   file_ext?: string | null;
   extension?: string | null;
@@ -60,7 +61,9 @@ interface TeacherSourceClass {
             } @empty { <span class="text-muted-foreground" i18n="@@teacherLibraryUnlinked">Not assigned to a class yet</span> }
             <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() || item.archived" (click)="openPicker(item)" i18n="@@teacherLibraryAddClass">+ Class</button>
             <button hlmBtn variant="ghost" size="sm" type="button" [disabled]="busy() || !item.deletable" (click)="deleting.set(item)" i18n="@@teacherLibraryDelete">Delete</button>
-            @if (!item.deletable) { <span class="text-xs text-muted-foreground">{{ deleteHint }}</span> }
+            @if (!item.deletable) {
+              <span class="text-xs text-muted-foreground">{{ item.used_by_documents ? documentDeleteHint : deleteHint }}</span>
+            }
           </div>
         </article>
       }
@@ -94,6 +97,7 @@ export class TeacherLibraryPage implements OnInit, OnDestroy {
   protected readonly linkTitle = $localize`:@@teacherLibraryLinkTitle:Link to class`;
   protected readonly deleteTitle = $localize`:@@teacherLibraryDeleteTitle:Delete source`;
   protected readonly deleteHint = $localize`:@@teacherLibraryDeleteHint:Remove from all classes first`;
+  protected readonly documentDeleteHint = $localize`:@@teacherLibraryDocumentDeleteHint:This source is kept because a document uses it.`;
   protected readonly alreadyLinked = $localize`:@@teacherLibraryAlreadyLinked:Already linked`;
   private refreshTimer?: ReturnType<typeof setTimeout>;
 

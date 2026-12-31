@@ -20,13 +20,15 @@ export class TeacherLibraryController {
       `SELECT s.id, s.name, s.type, s.file_ext, s.status, s.position, s.archived, s.material_id,
         (SELECT count(*)::int FROM chunks WHERE source_id = s.id) AS chunk_count,
         (SELECT count(*)::int FROM chunks WHERE source_id = s.id) AS "chunkCount",
+        EXISTS (SELECT 1 FROM sources linked WHERE linked.doc_id IS NOT NULL
+          AND (linked.original_id = s.id OR linked.material_id = s.id)) AS used_by_documents,
         (s.doc_id IS NULL AND s.status IN ('ready', 'error') AND count(m.source_id) = 0 AND NOT EXISTS
           (SELECT 1 FROM sources linked WHERE linked.original_id = s.id OR linked.material_id = s.id)) AS deletable,
         COALESCE(jsonb_agg(jsonb_build_object('class_id', c.id, 'class_name', c.title, 'display_name', m.display_name, 'source_id', s.id))
           FILTER (WHERE c.id IS NOT NULL), '[]'::jsonb) AS linked_classes
        FROM sources s LEFT JOIN class_materials m ON m.source_id = s.id
        LEFT JOIN classrooms c ON c.id = m.class_id
-       WHERE s.owner_id = studio_actor()
+       WHERE s.owner_id = studio_actor() AND s.doc_id IS NULL
        GROUP BY s.id ORDER BY s.position DESC`,
     );
   }

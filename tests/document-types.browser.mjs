@@ -126,6 +126,18 @@ test('an empty managed type list offers creation instead of hardcoded types', as
   await expect(page.getByRole('button', { name: 'Create type', exact: true })).toHaveCount(1);
 });
 
+test('document type form keeps the knowledge-base suggestion button without curriculum fields', async ({ page }) => {
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Suggest from knowledge base', exact: true })).toBeVisible();
+  await expect(page.getByText('Curriculum and AFB guidance', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Curriculum URL (optional)', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('AFB I', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Material requirements (optional)', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Suggest from knowledge base' })).toBeVisible();
+});
+
 test('saving a reusable type does not create a document; creation selects it from a dropdown', async ({ page }) => {
   let documentPosts = 0;
   page.on('request', (request) => {

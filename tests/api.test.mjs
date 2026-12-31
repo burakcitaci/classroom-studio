@@ -103,7 +103,11 @@ test('teacher library links only selected classes and rejects foreign owners', a
   assert.deepEqual(await chunkIds(), before);
   await databaseClient.end();
   assert.equal((await client.json('/documents/' + document.id)).sources.some((item) => item.id === copiedSource.id), true);
-  assert.equal((await client.json('/library')).some((item) => item.id === source.id), true);
+  const teacherLibrary = await client.json('/library');
+  assert.deepEqual(teacherLibrary.map((item) => item.id), [source.id]);
+  assert.deepEqual(teacherLibrary[0].linked_classes, []);
+  assert.equal(teacherLibrary[0].used_by_documents, true);
+  assert.equal(teacherLibrary[0].deletable, false);
   const uploadedDocument = await client.json('/documents', { method: 'POST', body: {
     kind: 'Exam', context: { classId: classB.id, lessonId: null },
   } });

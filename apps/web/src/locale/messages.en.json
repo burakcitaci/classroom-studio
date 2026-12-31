@@ -13,6 +13,7 @@
     "teacherLibraryLinkTitle": "Link to class",
     "teacherLibraryDeleteTitle": "Delete source",
     "teacherLibraryDeleteHint": "Remove from all classes first",
+    "teacherLibraryDocumentDeleteHint": "This source is kept because a document uses it.",
     "teacherLibraryError": "Needs attention",
     "teacherLibraryProcessing": "Processing file…",
     "teacherLibraryAlreadyLinked": "Already linked",

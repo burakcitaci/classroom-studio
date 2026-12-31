@@ -186,11 +186,6 @@ export class DocumentTypesManager implements OnInit {
     this.curriculumPicker.set(false);
   }
 
-  protected setOperators(curriculum: Curriculum, level: 'I' | 'II' | 'III', value: string) {
-    curriculum.areas[level].operators = value.split(',').map((item) => item.trim()).filter(Boolean);
-    curriculum.areas[level].citations = [];
-  }
-
   protected async openCurriculumPicker() {
     this.curriculumPicker.set(true);
     this.suggestion.set(null);

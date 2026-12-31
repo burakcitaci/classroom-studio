@@ -63,3 +63,29 @@ test('unlinked knowledge-base sources require confirmation before deletion', asy
   await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
   await expect(card).toHaveCount(0);
 });
+
+test('library hides document copies and explains when a document retains the source', async ({ page }) => {
+  const classroom = await (await page.request.post('/api/classes', {
+    data: { title: 'Retained source class', subject: 'Geography', grade: '10' },
+  })).json();
+  const uploaded = await (await page.request.post('/api/library/upload', { multipart: {
+    file: { name: 'retained-source.txt', mimeType: 'text/plain', buffer: Buffer.from('Source content for a document.') },
+  } })).json();
+  await expect.poll(async () => {
+    const sources = await (await page.request.get('/api/library')).json();
+    return sources.find((source) => source.id === uploaded.id)?.status;
+  }).toBe('ready');
+  await page.request.post('/api/classes/' + classroom.id + '/materials', { data: { source_id: uploaded.id } });
+  await page.request.post('/api/documents', { data: {
+    kind: 'Exam',
+    context: { classId: classroom.id, lessonId: null },
+    selection: { topics: [], materials: [{ id: uploaded.id, role: 'content' }] },
+  } });
+  await page.request.delete('/api/classes/' + classroom.id + '/materials/' + uploaded.id);
+
+  await page.goto('/library?lang=de');
+  const cards = page.getByRole('article').filter({ hasText: 'retained-source.txt' });
+  await expect(cards).toHaveCount(1);
+  await expect(cards).toContainText('Diese Quelle bleibt erhalten, weil ein Dokument sie verwendet.');
+  await expect(cards.getByRole('button', { name: 'Löschen' })).toBeDisabled();
+});

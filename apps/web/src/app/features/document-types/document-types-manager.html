@@ -137,46 +137,10 @@
           >The model combines this guidance with your topic-specific brief and selected materials. Existing documents keep
           their saved copy when a type changes.</p
         >
-        @if (entry.curriculum; as curriculum) {
-          <section class="grid gap-3 mt-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="font-semibold" i18n="@@typeCurriculumHeading">Curriculum and AFB guidance</h3>
-              <button hlmBtn variant="outline" size="sm" type="button" (click)="openCurriculumPicker()"
-                i18n="@@typeSuggestFromSources">Suggest from knowledge base</button>
-            </div>
-            <label hlmField><span i18n="@@typeCurriculumUrl">Curriculum URL (optional)</span>
-              <input hlmInput type="url" name="curriculum-url" [(ngModel)]="curriculum.url"
-                (ngModelChange)="curriculum.urlCitations = []" [disabled]="busy()" />
-            </label>
-            @for (level of afbLevels; track level) {
-              @let area = curriculum.areas[level];
-              <div class="grid gap-2 rounded-lg border border-border p-3">
-                <h4 class="font-medium">AFB {{ level }}</h4>
-                <label hlmField><span i18n="@@typeAfbDescription">Description</span>
-                  <input hlmInput [name]="'afb-' + level + '-description'" [(ngModel)]="area.description"
-                    (ngModelChange)="area.citations = []" maxlength="400" [disabled]="busy()" />
-                </label>
-                <label hlmField><span i18n="@@typeAfbOperators">Recommended operators (comma-separated)</span>
-                  <input hlmInput [name]="'afb-' + level + '-operators'" [ngModel]="area.operators.join(', ')"
-                    (ngModelChange)="setOperators(curriculum, level, $event)" [disabled]="busy()" />
-                </label>
-                <label hlmField><span i18n="@@typeAfbPercentage">Recommended share (%)</span>
-                  <input hlmInput type="number" min="0" max="100" [name]="'afb-' + level + '-percentage'"
-                    [(ngModel)]="area.percentage" (ngModelChange)="area.citations = []" [disabled]="busy()" />
-                </label>
-                @if (area.citations.length) { <small i18n="@@typeChunkEvidence">Supported by {{ area.citations.length }} selected chunk(s)</small> }
-              </div>
-            }
-            <label hlmField><span i18n="@@typeMaterialRequirements">Material requirements (optional)</span>
-              <textarea hlmTextarea name="material-requirements" rows="2" maxlength="800"
-                [(ngModel)]="curriculum.materialRequirements" (ngModelChange)="curriculum.requirementsCitations = []"
-                [disabled]="busy()"></textarea>
-            </label>
-            @if (curriculum.urlCitations.length || curriculum.requirementsCitations.length) {
-              <small i18n="@@typeEvidenceRetained">Source and chunk references are saved with imported guidance.</small>
-            }
-          </section>
-        }
+        <div class="mt-4">
+          <button hlmBtn variant="outline" size="sm" type="button" (click)="openCurriculumPicker()"
+            i18n="@@typeSuggestFromSources">Suggest from knowledge base</button>
+        </div>
         <div class="button-row dialog-actions"
           ><button
             type="button"
