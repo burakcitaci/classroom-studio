@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { z } from 'zod';
-import { documentTypeInputSchema } from '../../../../libs/contracts/src/index';
+import { documentTypeGuidanceRequestSchema, documentTypeInputSchema } from '../../../../libs/contracts/src/index';
 import { check } from '../http/validation';
 import { DocumentTypesService } from './document-types.service';
 
@@ -24,6 +24,10 @@ export class DocumentTypesController {
   }
   @Post('curriculum/suggest') suggest(@Body() body: unknown) {
     return this.types.suggest(check(suggestionSchema, body).chunkIds);
+  }
+  @Post('guidance/suggest') suggestGuidance(@Body() body: unknown) {
+    const request = check(documentTypeGuidanceRequestSchema, body);
+    return this.types.suggestGuidance(request.sourceId, request.title);
   }
   @Patch(':id') update(@Param('id') id: string, @Body() body: unknown) {
     return this.types.update(id, check(updateSchema, body));

@@ -7,8 +7,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { FormsModule } from '@angular/forms';
 import {
   documentTypeInputSchema,
+  type DocumentTypeGuidanceResponse,
   emptyCurriculum,
-  type Curriculum,
   type DocumentType,
   type DocumentTypeInput,
 } from '../../../../../../libs/contracts/src';
@@ -23,8 +23,6 @@ import { designCopy } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { StudioApi } from '../../core/studio-api';
 import type { TeacherSource } from '../sources/teacher-library-page';
-
-interface CurriculumChunk { id: string; sourceId: string; ordinal: number; text: string }
 
 @Component({
   selector: 'studio-document-types-manager',
@@ -62,16 +60,13 @@ export class DocumentTypesManager implements OnInit {
   protected readonly form = signal<DocumentTypeInput | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
-  protected readonly curriculumPicker = signal(false);
-  protected readonly curriculumSources = signal<TeacherSource[]>([]);
-  protected readonly curriculumChunks = signal<CurriculumChunk[]>([]);
+  protected readonly guidancePicker = signal(false);
+  protected readonly guidanceSources = signal<TeacherSource[]>([]);
   protected readonly sourceNeedsAttention = $localize`:@@teacherLibraryError:Needs attention`;
   protected readonly sourceProcessing = $localize`:@@teacherLibraryProcessing:Processing file…`;
-  protected readonly chosenChunks = signal<string[]>([]);
-  protected readonly suggestion = signal<Curriculum | null>(null);
-  protected readonly suggestionError = signal('');
-  protected readonly suggestionBusy = signal(false);
-  protected readonly afbLevels = ['I', 'II', 'III'] as const;
+  protected readonly guidanceError = signal('');
+  protected readonly guidanceBusy = signal(false);
+  protected readonly guidancePickerDescription = $localize`:@@typeGuidanceSourceHelp:Choosing a source replaces the current guidance in this form. Review it and save the type to keep the change.`;
   protected sourceId = '';
   protected readonly query = signal('');
   protected readonly audience = signal<'all' | DocumentType['audience']>('all');
@@ -185,63 +180,51 @@ export class DocumentTypesManager implements OnInit {
     this.current = undefined;
     this.deleteTargets.set([]);
     this.error.set('');
-    this.curriculumPicker.set(false);
+    this.guidancePicker.set(false);
   }
 
-  protected async openCurriculumPicker() {
-    this.curriculumPicker.set(true);
-    this.suggestion.set(null);
-    this.suggestionError.set('');
-    this.chosenChunks.set([]);
-    this.curriculumChunks.set([]);
+  protected async openGuidancePicker() {
+    this.guidancePicker.set(true);
+    this.guidanceError.set('');
     this.sourceId = '';
-    this.suggestionBusy.set(true);
-    try { this.curriculumSources.set((await this.api.request<TeacherSource[]>('/library'))
+    this.guidanceBusy.set(true);
+    try { this.guidanceSources.set((await this.api.request<TeacherSource[]>('/library'))
       .filter((source) => !source.archived && !source.material_id)); }
-    catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
-    finally { this.suggestionBusy.set(false); }
+    catch (error) { this.guidanceError.set(error instanceof Error ? error.message : String(error)); }
+    finally { this.guidanceBusy.set(false); }
   }
 
-  protected async chooseCurriculumSource(id: string) {
+  protected async chooseGuidanceSource(id: string) {
     this.sourceId = id;
-    this.curriculumChunks.set([]);
+    this.guidanceError.set('');
     if (!id) return;
-    this.suggestionBusy.set(true);
-    this.suggestionError.set('');
-    try { this.curriculumChunks.set(await this.api.request<CurriculumChunk[]>('/document-types/curriculum/sources/' + id + '/chunks')); }
-    catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
-    finally { this.suggestionBusy.set(false); }
+    const entry = this.form();
+    if (!entry) return;
+    this.guidanceBusy.set(true);
+    try {
+      const response = await this.api.request<DocumentTypeGuidanceResponse>('/document-types/guidance/suggest', {
+        method: 'POST',
+        body: { sourceId: id, title: entry.title },
+      });
+      const current = this.form();
+      if (!current) return;
+      this.form.set({ ...current, guidance: response.guidance });
+      this.guidancePicker.set(false);
+    } catch (error) {
+      this.sourceId = '';
+      this.guidanceError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.guidanceBusy.set(false);
+    }
   }
 
-  protected curriculumSourceLabel(source: TeacherSource) {
+  protected guidanceSourceLabel(source: TeacherSource) {
     const status = source.status === 'error'
       ? this.sourceNeedsAttention
       : source.status === 'extracting' || source.status === 'indexing'
         ? this.sourceProcessing
         : '';
     return status ? source.name + ' · ' + status : source.name;
-  }
-
-  protected toggleChunk(id: string, checked: boolean) {
-    this.chosenChunks.update((items) => checked ? [...items, id] : items.filter((item) => item !== id));
-  }
-
-  protected async suggestCurriculum() {
-    this.suggestionBusy.set(true);
-    this.suggestionError.set('');
-    try { this.suggestion.set(await this.api.request<Curriculum>('/document-types/curriculum/suggest',
-      { method: 'POST', body: { chunkIds: this.chosenChunks() } })); }
-    catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
-    finally { this.suggestionBusy.set(false); }
-  }
-
-  protected acceptSuggestion() {
-    const entry = this.form();
-    const suggestion = this.suggestion();
-    if (!entry || !suggestion) return;
-    entry.curriculum = structuredClone(suggestion);
-    this.form.set({ ...entry });
-    this.curriculumPicker.set(false);
   }
   protected async archive() {
     const targets = this.deleteTargets();

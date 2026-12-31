@@ -129,6 +129,7 @@ test('an empty managed type list offers creation instead of hardcoded types', as
 test('document type form keeps the knowledge-base suggestion button without curriculum fields', async ({ page }) => {
   await page.goto('/?view=types&lang=en');
   await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByLabel('Type name', { exact: true }).fill('Abitur');
   await expect(page.getByRole('button', { name: 'Suggest from knowledge base', exact: true })).toBeVisible();
   await expect(page.getByText('Curriculum and AFB guidance', { exact: true })).toHaveCount(0);
   await expect(page.getByLabel('Curriculum URL (optional)', { exact: true })).toHaveCount(0);
@@ -145,12 +146,56 @@ test('knowledge-base suggestion picker lists unready uploads but prevents select
   ] }));
   await page.goto('/?view=types&lang=en');
   await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByLabel('Type name', { exact: true }).fill('Abitur');
   await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
   const sourcePicker = dialog.getByRole('combobox', { name: 'Choose a source' });
   const unready = sourcePicker.getByRole('option', { name: 'av-pruefungen.pdf · Needs attention' });
   await expect(unready).toBeDisabled();
   await expect(sourcePicker.getByRole('option', { name: 'bpb_TB_133_Globalisierung_BF.pdf' })).toBeEnabled();
+});
+
+test('choosing a source generates and replaces unsaved Vorgaben for the document type', async ({ page }) => {
+  const generated = 'Create Abitur tasks grounded in the selected material.';
+  let suggestionBody = null;
+  let savedBody = null;
+  await page.route('**/api/document-types', (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: [] });
+    savedBody = route.request().postDataJSON();
+    return route.fulfill({ json: {
+      id: 'created-abitur-type',
+      edit: 0,
+      ...savedBody,
+      updated: '2026-12-31T00:00:00.000Z',
+      archived: false,
+    } });
+  });
+  await page.route('**/api/library', (route) => route.fulfill({ json: [{
+    id: 'abitur-source',
+    name: 'abitur-material.pdf',
+    type: 'file',
+    status: 'ready',
+    archived: false,
+    material_id: null,
+  }] }));
+  await page.route('**/api/document-types/guidance/suggest', async (route) => {
+    suggestionBody = route.request().postDataJSON();
+    await route.fulfill({ json: { guidance: generated } });
+  });
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByLabel('Type name', { exact: true }).fill('Abitur');
+  const guidance = page.getByLabel('Reusable guidance', { exact: true });
+  await guidance.fill('Old guidance that should be replaced.');
+  await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
+  await picker.getByRole('combobox', { name: 'Choose a source' }).selectOption('abitur-source');
+  await expect(picker).toHaveCount(0);
+  await expect(guidance).toHaveValue(generated);
+  expect(suggestionBody).toEqual({ sourceId: 'abitur-source', title: 'Abitur' });
+  expect(savedBody).toBeNull();
+  await page.getByRole('button', { name: 'Save type', exact: true }).click();
+  await expect.poll(() => savedBody).toMatchObject({ title: 'Abitur', guidance: generated });
 });
 
 test('saving a reusable type does not create a document; creation selects it from a dropdown', async ({ page }) => {

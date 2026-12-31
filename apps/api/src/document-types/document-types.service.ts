@@ -1,7 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { uuid, type Curriculum, type CurriculumCitation, type DocumentType, type DocumentTypeInput } from '../../../../libs/contracts/src/index';
+import {
+  documentTypeGuidanceResponseSchema,
+  uuid,
+  type Curriculum,
+  type CurriculumCitation,
+  type DocumentType,
+  type DocumentTypeInput,
+} from '../../../../libs/contracts/src/index';
 import { ApplicationError } from '../application-error';
 import { suggestCurriculum, type CurriculumChunk } from './curriculum-suggestions';
+import type { DocumentTypeGuidanceModel } from './document-type-guidance';
 
 export type DocumentTypeUpdate = DocumentTypeInput & { edit: number; archived: boolean };
 
@@ -16,7 +24,10 @@ export interface DocumentTypeRepository {
 }
 
 export class DocumentTypesService {
-  constructor(private readonly types: DocumentTypeRepository) {}
+  constructor(
+    private readonly types: DocumentTypeRepository,
+    private readonly guidance: DocumentTypeGuidanceModel,
+  ) {}
 
   list() {
     return this.types.list();
@@ -67,6 +78,20 @@ export class DocumentTypesService {
     if (chunks.length !== chunkIds.length)
       throw new ApplicationError('invalid', 'Choose ready chunks from your own knowledge base.');
     return suggestCurriculum(chunks);
+  }
+
+  async suggestGuidance(sourceId: string, title: string) {
+    const chunks = await this.sourceChunks(sourceId);
+    if (!chunks.length) throw new ApplicationError('invalid', 'Choose a ready source with readable content.');
+    const response = documentTypeGuidanceResponseSchema.safeParse({
+      guidance: await this.guidance.generate(
+        title,
+        chunks.map(({ ordinal, text }) => ({ ordinal: ordinal + 1, text })),
+      ),
+    });
+    if (!response.success)
+      throw new ApplicationError('unavailable', 'The model returned invalid reusable guidance. Try again.');
+    return response.data;
   }
 
   private async validateCitations(curriculum?: Curriculum) {

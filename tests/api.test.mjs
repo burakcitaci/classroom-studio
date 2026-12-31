@@ -1097,6 +1097,21 @@ test('reusable document types persist and existing documents retain their guidan
   assert.equal((await client.doc(doc.id)).settings.brief.documentType.title, title);
 });
 
+test('document-type guidance is generated from a ready source without saving the type', async () => {
+  const title = 'Abitur ' + randomUUID().slice(0, 8);
+  const file = new FormData();
+  file.set('file', new Blob(['Die Quelle behandelt Abiturprüfungen und Bewertungsanforderungen.']), 'abitur.txt');
+  const source = await client.json('/library/upload', { method: 'POST', body: file });
+  await until(async () => (await client.json('/library')).find((item) => item.id === source.id)?.status === 'ready');
+
+  const suggestion = await client.json('/document-types/guidance/suggest', {
+    method: 'POST',
+    body: { sourceId: source.id, title },
+  });
+  assert.match(suggestion.guidance, new RegExp(title));
+  assert.equal((await client.json('/document-types')).some((type) => type.title === title), false);
+});
+
 test('global audit lists filtered runs with usage metadata, pagination and no source evidence', async () => {
   const document = await client.create();
   const marker = 'Global audit fixture ' + randomUUID();

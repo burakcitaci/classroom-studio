@@ -5,12 +5,15 @@ import { StudioConfig } from '../config/studio-config';
 import { DemoGenerator } from '../generation/assessment/demo-generator';
 import { DemoIndex } from '../sources/retrieval';
 import { ConfiguredGemini } from './configured-gemini';
+import { DemoDocumentTypeGuidanceModel } from './demo-document-type-guidance';
 import { OllamaGenerator } from './ollama-generator';
+import { OllamaDocumentTypeGuidanceModel } from './ollama-document-type-guidance';
 import { QdrantIndex } from './qdrant-index';
 
 export const GRADING_PROVIDER = Symbol('GradingProvider');
 export const VECTOR_INDEX = Symbol('VectorIndex');
 export const GENERATOR = Symbol('Generator');
+export const DOCUMENT_TYPE_GUIDANCE_MODEL = Symbol('DocumentTypeGuidanceModel');
 
 @Module({
   imports: [StudioConfigModule],
@@ -37,7 +40,15 @@ export const GENERATOR = Symbol('Generator');
         config.provider === 'demo' ? new DemoGenerator() : new OllamaGenerator(config.ollamaUrl, config.model),
       inject: [StudioConfig],
     },
+    {
+      provide: DOCUMENT_TYPE_GUIDANCE_MODEL,
+      useFactory: (config: StudioConfig) =>
+        config.provider === 'demo'
+          ? new DemoDocumentTypeGuidanceModel()
+          : new OllamaDocumentTypeGuidanceModel(config.ollamaUrl, config.model),
+      inject: [StudioConfig],
+    },
   ],
-  exports: [GRADING_PROVIDER, VECTOR_INDEX, GENERATOR, ConfiguredGemini],
+  exports: [GRADING_PROVIDER, VECTOR_INDEX, GENERATOR, DOCUMENT_TYPE_GUIDANCE_MODEL, ConfiguredGemini],
 })
 export class ProvidersModule {}

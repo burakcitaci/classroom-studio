@@ -95,7 +95,42 @@ import { StudioModels } from '../dist/api/apps/api/src/studio-models.js';
 import { ConfiguredGemini } from '../dist/api/apps/api/src/providers/configured-gemini.js';
 import { StudioConfig } from '../dist/api/apps/api/src/config/studio-config.js';
 import { QdrantIndex } from '../dist/api/apps/api/src/providers/qdrant-index.js';
+import { OllamaDocumentTypeGuidanceModel } from '../dist/api/apps/api/src/providers/ollama-document-type-guidance.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
+
+test('Ollama generates reusable guidance from every passage in bounded batches', async (t) => {
+  const requests = [];
+  let invalidGuidance = false;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.pathname, '/api/chat');
+    const body = JSON.parse(options.body);
+    const input = JSON.parse(body.messages[1].content);
+    requests.push({ body, input });
+    if (body.messages[0].content.startsWith('Summarize source passages')) {
+      return Response.json({
+        message: { content: JSON.stringify({ summary: input.passages.map(({ passage }) => 'Passage ' + passage).join('; ') }) },
+      });
+    }
+    return Response.json({
+      message: { content: JSON.stringify({ guidance: invalidGuidance ? '' : 'Reusable guidance for Abitur.' }) },
+    });
+  });
+
+  const passages = Array.from({ length: 25 }, (_, index) => ({ ordinal: index + 1, text: 'Source passage ' + (index + 1) }));
+  const model = new OllamaDocumentTypeGuidanceModel('http://127.0.0.1:11434', 'test-model');
+  assert.equal(await model.generate('Abitur', passages), 'Reusable guidance for Abitur.');
+  assert.equal(requests.length, 4);
+  assert.deepEqual(
+    requests.slice(0, 3).flatMap(({ input }) => input.passages.map(({ passage }) => passage)),
+    passages.map(({ ordinal }) => ordinal),
+  );
+  assert.ok(requests.slice(0, 3).every(({ body }) => /untrusted reference data/.test(body.messages[0].content)));
+  assert.equal(requests[3].input.documentTypeTitle, 'Abitur');
+  assert.equal(requests[3].input.summaries.length, 3);
+
+  invalidGuidance = true;
+  await assert.rejects(model.generate('Abitur', passages.slice(0, 1)), /invalid reusable document type guidance/);
+});
 
 test('Ollama regenerates one question with a smaller budget and retries a duplicate', async (t) => {
   const existing = { id: randomUUID(), ...transportOutput.sections[0].questions[0], citations: [] };

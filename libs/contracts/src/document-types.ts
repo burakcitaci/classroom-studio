@@ -28,11 +28,20 @@ export const documentTypeInputSchema = z.strictObject({
   audience: z.enum(['student', 'teacher']).default('student'),
   curriculum: curriculumSchema.optional(),
 });
+export const documentTypeGuidanceRequestSchema = z.strictObject({
+  sourceId: z.uuid(),
+  title: z.string().trim().min(1).max(100),
+});
+export const documentTypeGuidanceResponseSchema = z.strictObject({
+  guidance: z.string().trim().min(1).max(2500),
+});
 export const documentTypeSnapshotSchema = documentTypeInputSchema.extend({
   id: z.uuid(),
   edit: z.number().int().nonnegative(),
 });
 export type DocumentTypeInput = z.infer<typeof documentTypeInputSchema>;
+export type DocumentTypeGuidanceRequest = z.infer<typeof documentTypeGuidanceRequestSchema>;
+export type DocumentTypeGuidanceResponse = z.infer<typeof documentTypeGuidanceResponseSchema>;
 export type DocumentTypeSnapshot = z.infer<typeof documentTypeSnapshotSchema>;
 export interface DocumentType extends DocumentTypeSnapshot {
   archived: boolean;
