@@ -27,6 +27,7 @@ export class AuditDetailSheet {
   protected readonly ui = ui;
   protected readonly titleDescription = $localize`:@@auditDetailDescription:Generation attempt details`;
   protected readonly seeDocumentLabel = $localize`:@@auditSeeDocument:See document`;
+  protected readonly guidanceRunLabel = $localize`:@@auditGuidanceRun:Document type guidance`;
   protected readonly tokenDistributionLabel = $localize`:@@auditTokenDistribution:Input and output token distribution`;
   protected readonly job = signal<Job | undefined>(undefined);
   protected readonly jobError = signal('');
@@ -37,6 +38,7 @@ export class AuditDetailSheet {
       let active = true;
       this.job.set(undefined);
       this.jobError.set('');
+      if (!documentId) return;
       void this.generationApi.job(documentId, id).then(
         (job) => { if (active) this.job.set(job); },
         (error: unknown) => { if (active) this.jobError.set(error instanceof Error ? error.message : String(error)); },

@@ -24,7 +24,11 @@ export interface AuditReviewPass {
 
 export interface AuditRecord {
   id: string;
-  documentId: string;
+  documentId?: string;
+  activityKind: 'assessment' | 'documentTypeGuidance';
+  sourceId?: string;
+  sourceName?: string;
+  guidance?: string;
   title: string;
   created: string;
   stage: AuditStage;

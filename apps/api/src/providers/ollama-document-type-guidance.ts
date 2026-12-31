@@ -27,6 +27,7 @@ const guidanceInstructions =
 
 export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceModel {
   private readonly client: OllamaClient;
+  get defaultModel() { return this.model; }
 
   constructor(
     url: string,
@@ -41,6 +42,8 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
     currentGuidance: string,
     signal?: AbortSignal,
     requestedModel?: string,
+    seed = randomInt(1, 2_147_483_647),
+    onUsage?: (usage: { input?: number; output?: number }) => void,
   ) {
     if (!passages.length) throw new ProviderError('No readable source passages were supplied for guidance generation.');
     const model = requestedModel ?? this.model;
@@ -48,7 +51,7 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
       throw new ProviderError('The selected Ollama model is unavailable for local text generation. Refresh the model list and choose another model.');
     const source = passages.length <= PASSAGES_PER_SUMMARY
       ? { passages: passages.map(({ ordinal, text }) => ({ passage: ordinal, text })) }
-      : { summaries: await this.summarize(title, passages, model, signal) };
+      : { summaries: await this.summarize(title, passages, model, signal, onUsage) };
     const result = await this.client.complete({
       model,
       instructions: guidanceInstructions,
@@ -58,8 +61,9 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
       limitMessage: 'Ollama reached the output limit while writing reusable guidance. Try a shorter source.',
       input: { documentTypeTitle: title, currentGuidance, ...source },
       signal,
-      sampling: { temperature: 0.5, seed: randomInt(1, 2_147_483_647) },
+      sampling: { temperature: 0.5, seed },
     });
+    onUsage?.(result.usage);
     const parsed = guidanceProposalSchema.safeParse(result.output);
     if (!parsed.success) throw new ProviderError('Ollama returned invalid reusable document type guidance.');
     if (!parsed.data.sourceSupportsType)
@@ -69,7 +73,8 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
     return guidance.data.guidance;
   }
 
-  private async summarize(title: string, passages: readonly DocumentTypeGuidancePassage[], model: string, signal?: AbortSignal) {
+  private async summarize(title: string, passages: readonly DocumentTypeGuidancePassage[], model: string, signal?: AbortSignal,
+    onUsage?: (usage: { input?: number; output?: number }) => void) {
     const summaries: { firstPassage: number; lastPassage: number; summary: string }[] = [];
     for (let offset = 0; offset < passages.length; offset += PASSAGES_PER_SUMMARY) {
       const batch = passages.slice(offset, offset + PASSAGES_PER_SUMMARY);
@@ -85,6 +90,7 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
         },
         signal,
       });
+      onUsage?.(result.usage);
       const parsed = sourceSummarySchema.safeParse(result.output);
       if (!parsed.success) throw new ProviderError('Ollama returned invalid source notes for reusable guidance.');
       summaries.push({

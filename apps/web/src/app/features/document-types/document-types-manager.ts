@@ -56,6 +56,7 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
   protected readonly types = inject(DocumentTypesStore);
   private readonly notifications = inject(Notifications);
   private readonly api = inject(StudioApi);
+  private readonly viewActivityLabel = $localize`:@@typeGuidanceViewActivity:View AI activity`;
   protected current?: DocumentType;
   protected readonly form = signal<DocumentTypeInput | null>(null);
   protected readonly sheetVisible = signal(true);
@@ -271,6 +272,7 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
     this.sheetVisible.set(false);
     this.notifications.loading($localize`:@@typeGuidanceGenerating:Generating reusable guidance from the selected source…`, {
       id: 'document-type-guidance',
+      action: { label: this.viewActivityLabel, onClick: () => this.openGuidanceActivity(title) },
       cancel: { label: ui('Cancel'), onClick: () => this.cancelGuidance() },
     });
     try {
@@ -294,6 +296,7 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
               label: $localize`:@@typeGuidanceReviewAction:Review`,
               onClick: () => this.sheetVisible.set(true),
             },
+            cancel: { label: this.viewActivityLabel, onClick: () => this.openGuidanceActivity(title) },
           });
         }
       }
@@ -306,6 +309,7 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
             label: $localize`:@@typeGuidanceReturn:Return to type`,
             onClick: () => this.sheetVisible.set(true),
           },
+          cancel: { label: this.viewActivityLabel, onClick: () => this.openGuidanceActivity(title) },
         });
       }
     } finally {
@@ -314,6 +318,11 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
         this.guidanceBusy.set(false);
       }
     }
+  }
+
+  private openGuidanceActivity(title: string) {
+    const query = new URLSearchParams({ view: 'audit', lang: interfaceLocale, query: title });
+    window.open('/?' + query, '_blank', 'noopener');
   }
 
   protected applyGuidance() {

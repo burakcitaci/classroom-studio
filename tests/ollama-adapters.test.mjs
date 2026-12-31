@@ -110,16 +110,22 @@ test('Ollama generates reusable guidance from every passage in bounded batches',
     if (body.messages[0].content.startsWith('Summarize only reusable')) {
       return Response.json({
         message: { content: JSON.stringify({ summary: input.passages.map(({ passage }) => 'Passage ' + passage).join('; ') }) },
+        prompt_eval_count: 10, eval_count: 2,
       });
     }
     return Response.json({
       message: { content: JSON.stringify({ sourceSupportsType: !unsupportedSource, guidance: invalidGuidance ? '' : 'Reusable guidance for Abitur.' }) },
+      prompt_eval_count: 12, eval_count: 3,
     });
   });
 
   const passages = Array.from({ length: 25 }, (_, index) => ({ ordinal: index + 1, text: 'Source passage ' + (index + 1) }));
   const model = new OllamaDocumentTypeGuidanceModel('http://127.0.0.1:11434', 'test-model');
-  assert.equal(await model.generate('Abitur', passages, 'Keep existing requirements.'), 'Reusable guidance for Abitur.');
+  const usage = [];
+  assert.equal(await model.generate('Abitur', passages, 'Keep existing requirements.', undefined, undefined, 77,
+    (reported) => usage.push(reported)), 'Reusable guidance for Abitur.');
+  assert.deepEqual(usage, [{ input: 10, output: 2 }, { input: 10, output: 2 },
+    { input: 10, output: 2 }, { input: 12, output: 3 }]);
   assert.equal(requests.length, 4);
   assert.deepEqual(
     requests.slice(0, 3).flatMap(({ input }) => input.passages.map(({ passage }) => passage)),
@@ -129,7 +135,7 @@ test('Ollama generates reusable guidance from every passage in bounded batches',
   assert.equal(requests[3].input.documentTypeTitle, 'Abitur');
   assert.equal(requests[3].input.currentGuidance, 'Keep existing requirements.');
   assert.equal(requests[3].body.options.temperature, 0.5);
-  assert.ok(requests[3].body.options.seed > 0);
+  assert.equal(requests[3].body.options.seed, 77);
   assert.match(requests[3].body.messages[0].content, /Never copy topic-specific facts/);
   assert.match(requests[3].body.messages[0].content, /without Markdown headings, asterisks/);
   assert.equal(requests[3].input.summaries.length, 3);

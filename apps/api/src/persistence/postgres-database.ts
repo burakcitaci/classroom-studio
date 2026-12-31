@@ -51,6 +51,9 @@ export class PostgresDatabase {
   async initialize() {
     await this.run('CREATE SCHEMA IF NOT EXISTS "' + this.schema + '"');
     await this.transaction(() => this.migrate());
+    // Guidance calls run in the API process, so an active row after restart was interrupted.
+    await this.run(`UPDATE document_type_guidance_runs SET stage = 'failed', error = 'Generation was interrupted.'
+      WHERE stage = 'generating'`);
   }
 
   provisionNewSchema(work: () => Promise<void>) {

@@ -280,6 +280,34 @@ test('canceling an in-flight guidance request leaves the form unchanged', async 
   await expect(guidance).toHaveValue('Keep this draft.');
 });
 
+test('guidance toast opens AI activity while generation continues', async ({ page }) => {
+  let release;
+  const pending = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/library', (route) => route.fulfill({ json: [{
+    id: '00000000-0000-4000-8000-000000000457', name: 'rules.txt', type: 'file',
+    status: 'ready', archived: false, material_id: null,
+  }] }));
+  await page.route('**/api/document-types/guidance/suggest', async (route) => {
+    await pending;
+    await route.fulfill({ json: { guidance: 'Keep clear exam marking rules.' } });
+  });
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByLabel('Type name', { exact: true }).fill('Abitur activity');
+  await page.getByRole('button', { name: 'Suggest from knowledge base' }).click();
+  await page.getByRole('dialog', { name: 'Suggest from knowledge base' })
+    .getByRole('combobox', { name: 'Choose a source' }).selectOption('00000000-0000-4000-8000-000000000457');
+  await page.getByRole('button', { name: 'Generate', exact: true }).click();
+  const [activity] = await Promise.all([
+    page.waitForEvent('popup'),
+    page.getByRole('button', { name: 'View AI activity' }).click(),
+  ]);
+  await expect(activity).toHaveURL(/view=audit/);
+  await expect(activity.getByLabel('Search audit records')).toHaveValue('Abitur activity');
+  release();
+  await expect(page.getByText('Guidance proposal ready to review.')).toBeVisible();
+});
+
 test('document type guidance uses the selected Ollama model', async ({ page }) => {
   let requestBody = null;
   await page.route('**/api/status', (route) => route.fulfill({ json: {

@@ -70,6 +70,7 @@ export class AuditPage implements OnInit, OnDestroy {
   protected readonly pagesLabel = $localize`:@@auditPages:Audit pages`;
   protected readonly detailsLabel = $localize`:@@auditDetailsAction:View audit details`;
   protected readonly seeDocumentLabel = $localize`:@@auditSeeDocument:See document`;
+  protected readonly guidanceLabel = $localize`:@@auditGuidanceRun:Document type guidance`;
   protected readonly filterStageLabel = $localize`:@@auditFilterStage:Filter by stage`;
   protected readonly noRuns = $localize`:@@auditNoRuns:No generation attempts yet`;
   protected readonly noMatches = $localize`:@@auditNoMatches:No matching audit records`;
@@ -120,7 +121,8 @@ export class AuditPage implements OnInit, OnDestroy {
   protected readonly defaultSort = { column: 'created', direction: 'descending' } as const;
   protected readonly rowActions = (item: AuditRecord): readonly TableMenuAction[] => [
     { label: this.detailsLabel, icon: 'audit', run: () => this.showDetails(item) },
-    { label: this.seeDocumentLabel, icon: 'arrow', run: () => this.openDocument(item) },
+    ...(item.documentId ? [{ label: this.seeDocumentLabel, icon: 'arrow' as const,
+      run: () => this.openDocument(item) }] : []),
   ];
   protected readonly selectedRecord = signal<AuditRecord | undefined>(undefined);
   protected readonly page = signal<AuditPageData | undefined>(undefined);
@@ -141,18 +143,19 @@ export class AuditPage implements OnInit, OnDestroy {
   }));
   protected readonly tableItems = computed(() => this.page()?.items ?? []);
   protected readonly summaryLabel = (item: AuditRecord) =>
-    [
-      item.settings.adaptation
-        ? $localize`:@@simplerWordingTitle:Simpler wording`
-        : ui(item.settings.questionId ? 'Question regeneration' : 'Draft generation'),
-      item.settings.documentType || ui(item.settings.kind),
-      item.settings.subject,
-      item.settings.grade,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    item.activityKind === 'documentTypeGuidance'
+      ? [this.guidanceLabel, item.sourceName].filter(Boolean).join(' · ')
+      : [
+        item.settings.adaptation
+          ? $localize`:@@simplerWordingTitle:Simpler wording`
+          : ui(item.settings.questionId ? 'Question regeneration' : 'Draft generation'),
+        item.settings.documentType || ui(item.settings.kind),
+        item.settings.subject,
+        item.settings.grade,
+      ].filter(Boolean).join(' · ');
 
   ngOnInit() {
+    this.search = new URLSearchParams(location.search).get('query')?.slice(0, 240) ?? '';
     void this.loadPage(1);
   }
 
@@ -244,6 +247,7 @@ export class AuditPage implements OnInit, OnDestroy {
   }
 
   protected openDocument(item: AuditRecord) {
+    if (!item.documentId) return;
     this.closeDetails();
     void this.workspace.open(item.documentId, 'audit', true, item.id);
   }

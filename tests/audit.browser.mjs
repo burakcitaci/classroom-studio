@@ -2,6 +2,30 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { until } from './fixtures.mjs';
 
+test('AI activity shows saved document type guidance without a document link', async ({ page }) => {
+  const title = 'Guidance activity ' + randomUUID();
+  const uploaded = await (await page.request.post('/api/library/upload', { multipart: {
+    file: { name: 'guidance-rules.txt', mimeType: 'text/plain', buffer: Buffer.from('Exam format and marking rules.') },
+  } })).json();
+  await expect.poll(async () => {
+    const sources = await (await page.request.get('/api/library')).json();
+    return sources.find((source) => source.id === uploaded.id)?.status;
+  }).toBe('ready');
+  const proposal = await (await page.request.post('/api/document-types/guidance/suggest', { data: {
+    sourceId: uploaded.id, title, currentGuidance: '',
+  } })).json();
+  await page.goto('/?view=audit&lang=en&query=' + encodeURIComponent(title));
+  await expect(page.getByLabel('Search audit records')).toHaveValue(title);
+  const row = page.getByRole('row').filter({ hasText: title });
+  await expect(row.getByText('Document type guidance · guidance-rules.txt')).toBeVisible();
+  await row.getByRole('button', { name: new RegExp('^Guidance activity') }).click();
+  const detail = page.getByRole('dialog');
+  await expect(detail.getByText(proposal.guidance)).toBeVisible();
+  await expect(detail.getByText('guidance-rules.txt')).toBeVisible();
+  await expect(detail.getByRole('button', { name: 'See document' })).toHaveCount(0);
+  await expect(detail.getByText('Assessment settings')).toHaveCount(0);
+});
+
 test('global audit shows model runs, filters them and opens a document audit', async ({ page }) => {
   const document = await (await page.request.post('/api/documents', { data: { kind: 'Exam' } })).json();
   const marker = 'Audit browser fixture ' + randomUUID();

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import {
   documentTypeGuidanceResponseSchema,
   uuid,
@@ -18,7 +18,11 @@ export interface DocumentTypeRepository {
   find(id: string): Promise<DocumentType | undefined>;
   insert(id: string, input: DocumentTypeInput): Promise<'created' | 'duplicate'>;
   update(id: string, input: DocumentTypeUpdate): Promise<'updated' | 'duplicate' | 'stale'>;
-  sourceChunks(sourceId: string): Promise<CurriculumChunk[]>;
+  sourceChunks(sourceId: string): Promise<(CurriculumChunk & { sourceName: string })[]>;
+  startGuidanceRun(input: { id: string; sourceId: string; sourceName: string; title: string; model: string;
+    parameters: { temperature: number; seed: number; numPredict: number } }): Promise<void>;
+  finishGuidanceRun(id: string, outcome: { stage: 'succeeded' | 'failed'; duration: number;
+    usage?: { input?: number; output?: number }; guidance?: string; error?: string }): Promise<void>;
   selectedChunks(ids: string[]): Promise<CurriculumChunk[]>;
   ownedCitations(ids: string[]): Promise<{ id: string; sourceId: string }[]>;
 }
@@ -85,18 +89,37 @@ export class DocumentTypesService {
   ) {
     const chunks = await this.sourceChunks(sourceId);
     if (!chunks.length) throw new ApplicationError('invalid', 'Choose a ready source with readable content.');
-    const response = documentTypeGuidanceResponseSchema.safeParse({
-      guidance: plainGuidance(await this.guidance.generate(
-        title,
-        chunks.map(({ ordinal, text }) => ({ ordinal: ordinal + 1, text })),
-        currentGuidance,
-        signal,
-        model,
-      )),
-    });
-    if (!response.success)
-      throw new ApplicationError('unavailable', 'The model returned invalid reusable guidance. Try again.');
-    return response.data;
+    const id = randomUUID();
+    const seed = randomInt(1, 2_147_483_647);
+    const started = performance.now();
+    const usage: { input?: number; output?: number } = {};
+    await this.types.startGuidanceRun({ id, sourceId, sourceName: chunks[0].sourceName, title,
+      model: model ?? this.guidance.defaultModel, parameters: { temperature: 0.5, seed, numPredict: 1200 } });
+    let response: { guidance: string };
+    try {
+      const parsed = documentTypeGuidanceResponseSchema.safeParse({
+        guidance: plainGuidance(await this.guidance.generate(
+          title, chunks.map(({ ordinal, text }) => ({ ordinal: ordinal + 1, text })),
+          currentGuidance, signal, model, seed,
+          (reported) => {
+            if (reported.input !== undefined) usage.input = (usage.input ?? 0) + reported.input;
+            if (reported.output !== undefined) usage.output = (usage.output ?? 0) + reported.output;
+          },
+        )),
+      });
+      if (!parsed.success)
+        throw new ApplicationError('unavailable', 'The model returned invalid reusable guidance. Try again.');
+      signal?.throwIfAborted();
+      response = parsed.data;
+    } catch (error) {
+      await this.types.finishGuidanceRun(id, { stage: 'failed', duration: performance.now() - started,
+        usage: Object.keys(usage).length ? usage : undefined,
+        error: signal?.aborted ? 'Canceled.' : 'Guidance generation failed.' });
+      throw error;
+    }
+    await this.types.finishGuidanceRun(id, { stage: 'succeeded', duration: performance.now() - started,
+      usage: Object.keys(usage).length ? usage : undefined, guidance: response.guidance });
+    return response;
   }
 
   private async validateCitations(curriculum?: Curriculum) {

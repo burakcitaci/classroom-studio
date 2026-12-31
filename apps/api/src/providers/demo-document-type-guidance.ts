@@ -2,6 +2,7 @@ import { documentTypeGuidanceResponseSchema } from '../../../../libs/contracts/s
 import type { DocumentTypeGuidanceModel, DocumentTypeGuidancePassage } from '../document-types/document-type-guidance';
 
 export class DemoDocumentTypeGuidanceModel implements DocumentTypeGuidanceModel {
+  readonly defaultModel = 'demo';
   async generate(title: string, passages: readonly DocumentTypeGuidancePassage[], currentGuidance: string) {
     const sourceText = passages.slice(0, 5).map(({ text }) => text).join(' ').toLocaleLowerCase();
     const german = /\b(der|die|das|und|mit|für|auf|ist|werden)\b|[äöüß]/i.test(sourceText);

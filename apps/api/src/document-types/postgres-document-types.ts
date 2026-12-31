@@ -26,11 +26,29 @@ export class PostgresDocumentTypes implements DocumentTypeRepository {
   }
 
   sourceChunks(sourceId: string) {
-    return this.store.all<CurriculumChunk>(
-      `SELECT c.id, c.source_id AS "sourceId", c.ordinal, c.text FROM chunks c
+    return this.store.all<CurriculumChunk & { sourceName: string }>(
+      `SELECT c.id, c.source_id AS "sourceId", c.ordinal, c.text, s.name AS "sourceName" FROM chunks c
        JOIN sources s ON s.id = c.source_id
        WHERE s.id = $1 AND s.owner_id = studio_actor() AND s.status = 'ready' AND NOT s.archived
        AND s.material_id IS NULL ORDER BY c.ordinal LIMIT 250`, sourceId,
+    );
+  }
+
+  async startGuidanceRun(input: { id: string; sourceId: string; sourceName: string; title: string; model: string;
+    parameters: { temperature: number; seed: number; numPredict: number } }) {
+    await this.store.run(
+      `INSERT INTO document_type_guidance_runs (id, source_id, source_name, title, stage, model, parameters)
+       VALUES ($1, $2, $3, $4, 'generating', $5, $6)`, input.id, input.sourceId, input.sourceName,
+      input.title, input.model, encode(input.parameters),
+    );
+  }
+
+  async finishGuidanceRun(id: string, outcome: { stage: 'succeeded' | 'failed'; duration: number;
+    usage?: { input?: number; output?: number }; guidance?: string; error?: string }) {
+    await this.store.run(
+      `UPDATE document_type_guidance_runs SET stage = $2, duration = $3, usage = $4, guidance = $5, error = $6 WHERE id = $1`,
+      id, outcome.stage, outcome.duration, outcome.usage ? encode(outcome.usage) : null,
+      outcome.guidance ?? null, outcome.error ?? null,
     );
   }
 

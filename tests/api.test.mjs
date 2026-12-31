@@ -39,7 +39,7 @@ async function start() {
   await until(async () => {
     if (server.exitCode !== null) throw new Error(output);
     return client.json('/status').catch(() => null);
-  });
+  }, { timeout: 30_000 }).catch((error) => { throw new Error(output || error.message, { cause: error }); });
 }
 
 async function stop() {
@@ -1112,6 +1112,25 @@ test('document-type guidance is generated from a ready source without saving the
   assert.match(suggestion.guidance, /Keep existing requirements/);
   assert.doesNotMatch(suggestion.guidance, /\*\*/);
   assert.equal((await client.json('/document-types')).some((type) => type.title === title), false);
+  const activity = await client.json('/audit?query=' + encodeURIComponent(title));
+  const run = activity.items.find((item) => item.title === title && item.activityKind === 'documentTypeGuidance');
+  assert.ok(run);
+  assert.equal(run.stage, 'succeeded');
+  assert.equal(run.documentId, undefined);
+  assert.equal(run.sourceId, source.id);
+  assert.equal(run.sourceName, 'abitur.txt');
+  assert.equal(run.model, 'demo');
+  assert.equal(typeof run.duration, 'number');
+  assert.equal(typeof run.parameters.seed, 'number');
+  assert.equal(run.guidance, suggestion.guidance);
+  assert.equal('text' in run, false);
+  assert.equal((await client.json('/audit?query=' + encodeURIComponent(title) + '&stage=succeeded')).total, 1);
+  const second = apiClient('http://127.0.0.1:' + port);
+  await second.authenticate();
+  assert.equal((await second.json('/audit?query=' + encodeURIComponent(title))).total, 0);
+  assert.equal((await second.send('/audit/' + run.id, { method: 'DELETE' })).status, 409);
+  assert.equal((await client.send('/audit/' + run.id, { method: 'DELETE' })).status, 204);
+  assert.equal((await client.json('/audit?query=' + encodeURIComponent(title))).total, 0);
 });
 
 test('global audit lists filtered runs with usage metadata, pagination and no source evidence', async () => {
