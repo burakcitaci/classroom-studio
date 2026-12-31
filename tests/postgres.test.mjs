@@ -10,6 +10,7 @@ import { DocumentChanges } from '../dist/api/apps/api/src/documents/document-cha
 import { DocumentsService } from '../dist/api/apps/api/src/documents/documents.service.js';
 import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
 import { PostgresGenerationJobs } from '../dist/api/apps/api/src/generation/postgres-generation-jobs.js';
+import { PostgresAuditRecords } from '../dist/api/apps/api/src/audit/postgres-audit-records.js';
 import { PostgresGradingStore } from '../dist/api/apps/api/src/grading/postgres-grading-store.js';
 import { SourcesService } from '../dist/api/apps/api/src/sources/sources.service.js';
 import { LocalSourceFiles } from '../dist/api/apps/api/src/sources/local-source-files.js';
@@ -17,6 +18,29 @@ import { PostgresSourceStorage } from '../dist/api/apps/api/src/sources/postgres
 import { DemoIndex } from '../dist/api/apps/api/src/sources/retrieval.js';
 import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 import { dropTestSchema, postgresFixture } from './postgres-fixture.mjs';
+
+test('migration adds guidance results to databases that applied the earlier audit table', async () => {
+  const database = await postgresFixture();
+  const folder = await mkdtemp(join(tmpdir(), 'studio-guidance-migration-'));
+  let store;
+  try {
+    store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
+    await store.run('ALTER TABLE document_type_guidance_runs DROP COLUMN guidance');
+    await store.run("DELETE FROM migrations WHERE name = '017-document-type-guidance-result.sql'");
+    await store.close();
+    store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
+    const activity = await new PostgresAuditRecords(store).list({
+      query: '', page: 1, pageSize: 10, sort: 'created', direction: 'descending',
+    });
+    assert.equal(activity.total, 0);
+    assert.deepEqual(await store.all("SELECT name FROM migrations WHERE name = '017-document-type-guidance-result.sql'"),
+      [{ name: '017-document-type-guidance-result.sql' }]);
+  } finally {
+    await store?.close();
+    await database.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
 
 test('PostgreSQL preserves saved work across reconnects, serializes concurrent saves and rolls back failed transactions', async (t) => {
   const database = await postgresFixture();
@@ -155,6 +179,9 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       { name: '012-teacher-session-read.sql' },
       { name: '013-separate-legacy-workspace.sql' },
       { name: '014-system-owner-default.sql' },
+      { name: '015-document-type-curriculum.sql' },
+      { name: '016-document-type-guidance-audit.sql' },
+      { name: '017-document-type-guidance-result.sql' },
     ]);
     const saved = await Promise.allSettled(
       [1, 2].map((number) =>
