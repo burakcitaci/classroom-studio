@@ -4,6 +4,8 @@ import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { Icon } from '../../shared/icon/icon';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
+import { ui } from '../../core/i18n/ui-messages';
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import type { ClassroomSummary } from '../../../../../../libs/contracts/src';
 
 export interface TeacherSource {
@@ -11,6 +13,7 @@ export interface TeacherSource {
   name: string;
   type: 'file' | 'note';
   status: string;
+  error?: string | null;
   archived: boolean;
   deletable: boolean;
   used_by_documents: boolean;
@@ -34,7 +37,7 @@ interface TeacherSourceClass {
 
 @Component({
   selector: 'studio-teacher-library-page',
-  imports: [HlmButton, HlmCard, Icon, TeacherDialog],
+  imports: [HlmButton, HlmCard, Icon, TeacherDialog, HlmTooltipImports],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="grid gap-4">
@@ -51,7 +54,10 @@ interface TeacherSourceClass {
         <article hlmCard class="grid gap-2 p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold">{{ item.name }}</h2>
-            <span class="rounded-full border border-border px-2 py-1 text-xs">{{ statusLabel(item) }}</span>
+            <span class="rounded-full border border-border px-2 py-1 text-xs"
+              [hlmTooltip]="item.error ? ui(item.error) : null"
+              [attr.aria-label]="item.error ? statusLabel(item) + ': ' + ui(item.error) : null"
+              [attr.tabindex]="item.error ? 0 : null">{{ statusLabel(item) }}</span>
           </div>
           <p class="text-sm text-muted-foreground">{{ fileType(item) }} @if (chunkCount(item) !== null) { · {{ chunkCount(item) }} Chunks }</p>
           <div class="flex flex-wrap items-center gap-2 text-sm">
@@ -87,6 +93,7 @@ interface TeacherSourceClass {
 })
 export class TeacherLibraryPage implements OnInit, OnDestroy {
   private readonly api = inject(StudioApi);
+  protected readonly ui = ui;
   protected readonly items = signal<TeacherSource[]>([]);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);

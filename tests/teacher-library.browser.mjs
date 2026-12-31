@@ -89,3 +89,27 @@ test('library hides document copies and explains when a document retains the sou
   await expect(cards).toContainText('Diese Quelle bleibt erhalten, weil ein Dokument sie verwendet.');
   await expect(cards.getByRole('button', { name: 'Löschen' })).toBeDisabled();
 });
+
+test('unreadable knowledge-base status explains the needed check in a tooltip', async ({ page }) => {
+  const error = 'No selectable text found. Run OCR on the scanned PDF or paste the text as notes.';
+  await page.route('**/api/library', (route) => route.fulfill({ json: [{
+    id: 'unreadable-pdf',
+    name: 'av-pruefungen.pdf',
+    type: 'file',
+    status: 'error',
+    error,
+    archived: false,
+    deletable: true,
+    used_by_documents: false,
+    position: 1,
+    file_ext: '.pdf',
+    chunk_count: 0,
+    linked_classes: [],
+  }] }));
+  await page.goto('/library?lang=de');
+  const status = page.getByRole('article').filter({ hasText: 'av-pruefungen.pdf' }).getByText('Bitte prüfen', { exact: true });
+  const explanation = 'Es wurde kein auswählbarer Text gefunden. Führe eine Texterkennung (OCR) durch oder füge den Text als Notizen ein.';
+  await expect(status).toHaveAttribute('aria-label', 'Bitte prüfen: ' + explanation);
+  await status.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(explanation);
+});

@@ -6,7 +6,10 @@
     "lib": ["ES2022", "dom"],
     "types": ["@angular/localize"],
     "resolveJsonModule": true,
-    "allowSyntheticDefaultImports": true
+    "allowSyntheticDefaultImports": true,
+    "paths": {
+      "@spartan-ng/helm/tooltip": ["./src/app/shared/helm/spartan/tooltip/index.ts"]
+    }
   },
   "angularCompilerOptions": { "strictTemplates": true, "strictInjectionParameters": true },
   "include": ["src/**/*.ts"]

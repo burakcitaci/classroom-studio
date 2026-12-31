@@ -175,7 +175,9 @@
     <label hlmField><span i18n="@@typeChooseSource">Choose a source</span>
       <select hlmNativeSelect [ngModel]="sourceId" (ngModelChange)="chooseCurriculumSource($event)">
         <option value="" i18n="@@typeChooseSourcePlaceholder">Choose a source…</option>
-        @for (source of curriculumSources(); track source.id) { <option [value]="source.id">{{ source.name }}</option> }
+        @for (source of curriculumSources(); track source.id) {
+          <option [value]="source.id" [disabled]="source.status !== 'ready'">{{ curriculumSourceLabel(source) }}</option>
+        }
       </select>
     </label>
     @if (suggestionError()) { <p role="alert" class="text-destructive">{{ suggestionError() }}</p> }

@@ -65,6 +65,8 @@ export class DocumentTypesManager implements OnInit {
   protected readonly curriculumPicker = signal(false);
   protected readonly curriculumSources = signal<TeacherSource[]>([]);
   protected readonly curriculumChunks = signal<CurriculumChunk[]>([]);
+  protected readonly sourceNeedsAttention = $localize`:@@teacherLibraryError:Needs attention`;
+  protected readonly sourceProcessing = $localize`:@@teacherLibraryProcessing:Processing file…`;
   protected readonly chosenChunks = signal<string[]>([]);
   protected readonly suggestion = signal<Curriculum | null>(null);
   protected readonly suggestionError = signal('');
@@ -195,7 +197,7 @@ export class DocumentTypesManager implements OnInit {
     this.sourceId = '';
     this.suggestionBusy.set(true);
     try { this.curriculumSources.set((await this.api.request<TeacherSource[]>('/library'))
-      .filter((source) => source.status === 'ready' && !source.archived && !source.material_id)); }
+      .filter((source) => !source.archived && !source.material_id)); }
     catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
     finally { this.suggestionBusy.set(false); }
   }
@@ -209,6 +211,15 @@ export class DocumentTypesManager implements OnInit {
     try { this.curriculumChunks.set(await this.api.request<CurriculumChunk[]>('/document-types/curriculum/sources/' + id + '/chunks')); }
     catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
     finally { this.suggestionBusy.set(false); }
+  }
+
+  protected curriculumSourceLabel(source: TeacherSource) {
+    const status = source.status === 'error'
+      ? this.sourceNeedsAttention
+      : source.status === 'extracting' || source.status === 'indexing'
+        ? this.sourceProcessing
+        : '';
+    return status ? source.name + ' · ' + status : source.name;
   }
 
   protected toggleChunk(id: string, checked: boolean) {

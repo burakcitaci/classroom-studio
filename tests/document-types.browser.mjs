@@ -138,6 +138,21 @@ test('document type form keeps the knowledge-base suggestion button without curr
   await expect(page.getByRole('dialog', { name: 'Suggest from knowledge base' })).toBeVisible();
 });
 
+test('knowledge-base suggestion picker lists unready uploads but prevents selecting them', async ({ page }) => {
+  await page.route('**/api/library', (route) => route.fulfill({ json: [
+    { id: 'av-pruefungen', name: 'av-pruefungen.pdf', type: 'file', status: 'error', archived: false, material_id: null },
+    { id: 'globalisierung', name: 'bpb_TB_133_Globalisierung_BF.pdf', type: 'file', status: 'ready', archived: false, material_id: null },
+  ] }));
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
+  const sourcePicker = dialog.getByRole('combobox', { name: 'Choose a source' });
+  const unready = sourcePicker.getByRole('option', { name: 'av-pruefungen.pdf · Needs attention' });
+  await expect(unready).toBeDisabled();
+  await expect(sourcePicker.getByRole('option', { name: 'bpb_TB_133_Globalisierung_BF.pdf' })).toBeEnabled();
+});
+
 test('saving a reusable type does not create a document; creation selects it from a dropdown', async ({ page }) => {
   let documentPosts = 0;
   page.on('request', (request) => {
