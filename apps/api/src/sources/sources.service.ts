@@ -16,13 +16,22 @@ export class SourcesService {
   ) {}
 
   async addFile(doc: string, file: Upload | undefined) {
-    return this.get(doc, await this.storeFile(file, doc));
+    const current = await this.store.document(doc);
+    const name = file?.name.split(/[/\\]/).at(-1)?.replace(/\.[^.]+$/, '').slice(0, 220) ?? '';
+    const material = current.context ? { classId: current.context.classId, name, topicIds: [] } : undefined;
+    return this.get(doc, await this.storeFile(file, doc, material));
   }
 
   async addClassFile(classId: string, input: ClassMaterialInput, file: Upload | undefined) {
     const id = await this.storeFile(file, null, { classId, ...input });
     return this.libraryMaterial(classId, id);
   }
+
+  addLibraryFile(file: Upload | undefined) {
+    return this.storeFile(file, null);
+  }
+
+  removeLibraryFile(id: string) { return this.files.remove(id); }
 
   private async storeFile(
     file: Upload | undefined,

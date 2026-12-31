@@ -20,6 +20,7 @@ import { StudioApi } from './core/studio-api';
 import { TeacherAuthPage } from './features/auth/teacher-auth-page';
 import { HlmCard } from './shared/helm/hlm-card';
 import { authCopy } from './features/auth/auth-copy';
+import { TeacherLibraryPage } from './features/sources/teacher-library-page';
 
 type TeacherProfile = { fullName: string; email: string; subject: string | null; countryCode: string; federalStateCode: string | null; schoolName: string | null };
 
@@ -43,6 +44,7 @@ type TeacherProfile = { fullName: string; email: string; subject: string | null;
     NgTemplateOutlet,
     TeacherAuthPage,
     HlmCard,
+    TeacherLibraryPage,
   ],
   providers: [WorkspaceStore],
   templateUrl: './app.html',
@@ -54,6 +56,7 @@ export class App implements OnInit {
   private readonly api = inject(StudioApi);
   protected readonly authState = signal<'checking' | 'auth' | 'ready'>('checking');
   protected readonly path = location.pathname;
+  protected readonly libraryTitle = $localize`:@@teacherLibraryNav:Knowledge base`;
   protected readonly authCopy = authCopy;
   protected readonly teacher = signal<TeacherProfile | null>(null);
   protected get vm() {
@@ -87,6 +90,7 @@ export class App implements OnInit {
     if (section === 'documents') void this.vm.open(undefined, 'brief', true);
     else void this.vm.openLibrary(section, true);
   }
+  protected openTeacherLibrary() { location.assign('/library'); }
   protected async signOut() {
     try { await this.api.request('/auth/logout', { method: 'POST' }); }
     finally { location.assign('/login'); }

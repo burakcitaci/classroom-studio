@@ -111,7 +111,7 @@ test('mobile sheet and status filters remain usable at narrow widths', async ({ 
   await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   const sheet = page.getByRole('dialog', { name: 'Workspace', exact: true });
   await expect(sheet.getByRole('navigation').getByRole('button')).toHaveText([
-    'Today', 'Classes', 'Documents', 'Document types', 'Assessments', 'AI activity',
+    'Knowledge base', 'Today', 'Classes', 'Documents', 'Document types', 'Assessments', 'AI activity',
   ]);
   await expect(sheet.getByRole('combobox', { name: 'Interface language', exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('redesigned-navigation-mobile.png'), animations: 'disabled' });

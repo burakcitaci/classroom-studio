@@ -4,6 +4,9 @@
 <a href="#main-content" (click)="$event.preventDefault(); main.focus()" class="skip-link" i18n="@@skipMain">Skip to content</a>
 <ng-template #navigation let-mobile="mobile">
   <nav class="nav-group" aria-label="Workspace" i18n-aria-label="@@ui_4ca0a75c2b7f">
+    <button class="nav-item" type="button" [class.active]="path === '/library'" (click)="openTeacherLibrary()">
+      <studio-icon name="docs" /><span>{{ libraryTitle }}</span>
+    </button>
     @for (destination of destinations; track destination.id) {
       <button class="nav-item" type="button"
         [class.active]="currentDestination === destination.id"
@@ -67,7 +70,11 @@
       ><studio-icon name="menu"
     /></button>
     <nav class="breadcrumbs" aria-label="Document navigation" i18n-aria-label="@@documentNavigation">
-      @if (vm.section === 'today') {
+      @if (path === '/library') {
+        <span class="crumb" aria-current="page">{{ libraryTitle }}</span>
+      } @else if (path === '/profile') {
+        <span class="crumb" aria-current="page">{{ authCopy.profile }}</span>
+      } @else if (vm.section === 'today') {
         <span class="crumb" aria-current="page" i18n="@@todayNav">Today</span>
       } @else if (vm.section === 'assessments') {
         <span class="crumb" aria-current="page" i18n="@@assessmentsNav">Assessments</span>
@@ -128,6 +135,7 @@
     }
   </header>
   <main #main class="main-content" id="main-content" tabindex="-1">
+    @if (path === '/library') { <studio-teacher-library-page /> } @else {
     @if (path === '/profile') {
       <section hlmCard class="grid max-w-xl gap-4 p-6">
         <h1 class="text-2xl font-semibold">{{ authCopy.profile }}</h1>
@@ -158,6 +166,7 @@
       <studio-documents-page />
     } @else {
       <studio-document-workspace />
+    }
     }
   </main>
 </div>

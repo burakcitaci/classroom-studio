@@ -13,10 +13,11 @@ import { SourceWorker } from './source-worker';
 import { SourcesController } from './sources.controller';
 import { SourcesService } from './sources.service';
 import { ClassLibraryController } from './class-library.controller';
+import { TeacherLibraryController } from './teacher-library.controller';
 
 @Module({
   imports: [ClassroomsModule, PersistenceModule, ProvidersModule],
-  controllers: [SourcesController, ClassLibraryController],
+  controllers: [SourcesController, ClassLibraryController, TeacherLibraryController],
   providers: [
     SourceWorker,
     {

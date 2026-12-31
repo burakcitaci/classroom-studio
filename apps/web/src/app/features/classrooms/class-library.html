@@ -79,6 +79,7 @@
         <p i18n="@@libraryHelp">Upload teaching materials once and reuse them in documents for this class.</p></div
       >
       @if (!archived()) {
+        <button hlmBtn variant="outline" type="button" (click)="openPicker()" i18n="@@libraryAddExisting">Add from library</button>
         <input
           #files
           class="sr-only"
@@ -89,7 +90,7 @@
           aria-label="Add files"
           (change)="stage(files.files); files.value = ''" />
         <button hlmBtn variant="default" type="button" [disabled]="busy()" (click)="files.click()"
-          ><studio-icon name="upload" /> <span i18n="@@libraryAddFiles">Add files</span></button
+          ><studio-icon name="upload" /> <span i18n="@@libraryAddFiles">Upload new file</span></button
         >
       }
     </div>
@@ -132,6 +133,7 @@
             }
           </div>
           @if (!archived()) {
+            <button hlmBtn variant="outline" size="sm" type="button" (click)="removing.set(material)" i18n="@@libraryUnlink">Remove from class</button>
             <button
               hlmBtn
               variant="outline"
@@ -159,6 +161,25 @@
     </ul>
   }
 </section>
+
+@if (picker()) {
+  <studio-teacher-dialog title="Aus Bibliothek hinzufügen" [busy]="busy()" (closed)="picker.set(false)">
+    <div class="grid gap-3">
+      @for (source of teacherSources(); track source.id) {
+        <div class="flex items-center justify-between gap-3">
+          <span>{{ source.name }}</span>
+          <button hlmBtn type="button" variant="outline" [disabled]="busy() || source.archived || isLinked(source.id)" (click)="linkSource(source.id)">{{ isLinked(source.id) ? alreadyLinked : addLabel }}</button>
+        </div>
+      }
+    </div>
+  </studio-teacher-dialog>
+}
+@if (removing(); as material) {
+  <studio-teacher-dialog title="Aus Klasse entfernen" [busy]="busy()" (closed)="removing.set(null)">
+    <p i18n="@@libraryUnlinkHelp">The source stays in your knowledge base. Existing documents keep their contents.</p>
+    <button hlmBtn type="button" (click)="unlinkSource()" i18n="@@libraryUnlinkConfirm">Remove from class</button>
+  </studio-teacher-dialog>
+}
 
 @if (editingTopic(); as topic) {
   <studio-teacher-dialog

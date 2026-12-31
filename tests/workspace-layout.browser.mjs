@@ -3,12 +3,12 @@ import { seedExam } from './exam-fixture.mjs';
 
 const labels = {
   en: {
-    navigation: ['Today', 'Classes', 'Documents', 'Document types', 'Assessments', 'AI activity'],
+    navigation: ['Knowledge base', 'Today', 'Classes', 'Documents', 'Document types', 'Assessments', 'AI activity'],
     types: 'Document types',
     submissions: 'Submissions'
   },
   de: {
-    navigation: ['Heute', 'Klassen', 'Dokumente', 'Dokumenttypen', 'Leistungsnachweise', 'KI-Aktivität'],
+    navigation: ['Wissensdatenbank', 'Heute', 'Klassen', 'Dokumente', 'Dokumenttypen', 'Leistungsnachweise', 'KI-Aktivität'],
     types: 'Dokumenttypen',
     submissions: 'Abgaben'
   }
@@ -23,7 +23,7 @@ for (const lang of ['en', 'de']) {
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
         const copy = labels[lang];
-        const [today, classes, documents, types, assessments, activity] = copy.navigation;
+        const [, today, classes, documents, types, assessments, activity] = copy.navigation;
         const main = page.getByRole('main');
         const trigger = page.locator('.mobile-menu-trigger');
         const menu = page.getByRole('dialog');

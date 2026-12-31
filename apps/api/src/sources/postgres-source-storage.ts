@@ -140,6 +140,7 @@ export class PostgresSourceStorage implements SourceCommandStorage, SourceProces
   }
 
   async remove(documentId: string, id: string) {
+    await this.store.run('DELETE FROM class_materials WHERE source_id = $1', id);
     await this.store.run('DELETE FROM sources WHERE id = $1 AND doc_id = $2', id, documentId);
   }
 }

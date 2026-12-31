@@ -10,6 +10,7 @@ import { ui } from '../../core/i18n/ui-messages';
 import { Icon } from '../../shared/icon/icon';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
 import { ClassroomsApi } from './classrooms-api';
+import type { TeacherSource } from '../sources/teacher-library-page';
 
 interface PendingFile extends ClassMaterialInput {
   file: File;
@@ -54,6 +55,36 @@ export class ClassLibraryPanel {
   protected readonly error = signal('');
   protected readonly feedback = signal('');
   protected readonly pending = signal<PendingFile[]>([]);
+  protected readonly picker = signal(false);
+  protected readonly teacherSources = signal<TeacherSource[]>([]);
+  protected readonly removing = signal<LibraryMaterial | null>(null);
+  protected readonly alreadyLinked = $localize`:@@teacherLibraryAlreadyLinked:Already linked`;
+  protected readonly addLabel = $localize`:@@libraryLinkAction:Add`;
+  protected isLinked(id: string) { return this.materials().some((item) => item.id === id); }
+
+  protected async openPicker() {
+    this.error.set('');
+    try { this.teacherSources.set(await this.api.teacherSources()); this.picker.set(true); }
+    catch { this.error.set('Die Wissensdatenbank konnte nicht geladen werden.'); }
+  }
+
+  protected async linkSource(id: string) {
+    await this.run(async () => {
+      await this.api.linkSource(this.classId(), id);
+      this.picker.set(false);
+      this.library.reload();
+    });
+  }
+
+  protected async unlinkSource() {
+    const material = this.removing();
+    if (!material) return;
+    await this.run(async () => {
+      await this.api.unlinkSource(this.classId(), material.id);
+      this.removing.set(null);
+      this.library.reload();
+    });
+  }
   protected readonly editingTopic = signal<ClassTopic | null>(null);
   protected readonly editingMaterial = signal<(ClassMaterialInput & { id: string }) | null>(null);
   protected topicTitle = '';

@@ -54,7 +54,7 @@ async function bootstrap() {
   if (existsSync(web)) app.useStaticAssets(web);
   if (existsSync(web)) {
     const express = app.getHttpAdapter().getInstance();
-    for (const route of ['/login', '/register', '/profile']) {
+    for (const route of ['/login', '/register', '/profile', '/library']) {
       express.get(route, (_request: unknown, response: { sendFile(path: string): void }) =>
         response.sendFile(resolve(web, 'index.html')));
     }

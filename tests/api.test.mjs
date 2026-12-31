@@ -55,6 +55,61 @@ before(async () => {
   await start();
   await client.authenticate();
 });
+test('teacher library links only selected classes and rejects foreign owners', async () => {
+  const second = apiClient('http://127.0.0.1:' + port);
+  await second.authenticate();
+  const createClass = (api, title) => api.json('/classes', { method: 'POST', body: { title, subject: 'Geography', grade: '10' } });
+  const [classA, classB, foreignClass] = await Promise.all([
+    createClass(client, 'Library A'), createClass(client, 'Library B'), createClass(second, 'Library foreign'),
+  ]);
+  const file = new FormData();
+  file.set('file', new Blob(['Weather is the state of the atmosphere.']), 'weather.txt');
+  const source = await client.json('/library/upload', { method: 'POST', body: file });
+  await until(async () => (await client.json('/library')).find((item) => item.id === source.id)?.status === 'ready');
+  assert.equal((await client.json('/library')).some((item) => item.id === source.id), true);
+  assert.equal((await second.json('/library')).some((item) => item.id === source.id), false);
+  assert.equal((await client.send('/classes/' + foreignClass.id + '/materials', { method: 'POST', body: { source_id: source.id } })).status, 403);
+  assert.equal((await second.send('/classes/' + classA.id + '/materials', { method: 'POST', body: { source_id: source.id } })).status, 403);
+  assert.equal((await second.send('/classes/' + classA.id + '/materials/' + source.id, { method: 'DELETE' })).status, 403);
+  await client.json('/classes/' + classA.id + '/materials', { method: 'POST', body: { source_id: source.id } });
+  const librarySource = (await client.json('/library')).find((item) => item.id === source.id);
+  assert.equal(librarySource.file_ext, '.txt');
+  assert.equal(typeof librarySource.chunkCount, 'number');
+  assert.ok(librarySource.chunkCount > 0);
+  assert.deepEqual(librarySource.linked_classes, [{
+    class_id: classA.id, class_name: 'Library A', display_name: 'weather.txt', source_id: source.id,
+  }]);
+  assert.equal((await client.json('/classes/' + classB.id + '/library')).materials.some((item) => item.id === source.id), false);
+  const inB = await client.send('/documents', { method: 'POST', body: {
+    kind: 'Exam', context: { classId: classB.id, lessonId: null },
+    selection: { topics: [], materials: [{ id: source.id, role: 'content' }] },
+  } });
+  assert.equal(inB.status, 400);
+  assert.equal((await client.json('/classes/' + classA.id + '/library')).materials.some((item) => item.id === source.id), true);
+  assert.equal((await client.send('/classes/' + classA.id + '/materials', { method: 'POST', body: { source_id: source.id } })).status, 409);
+  const document = await client.json('/documents', { method: 'POST', body: {
+    kind: 'Exam', context: { classId: classA.id, lessonId: null },
+    selection: { topics: [], materials: [{ id: source.id, role: 'content' }] },
+  } });
+  const copiedSource = document.sources.find((item) => item.materialId === source.id);
+  assert.ok(copiedSource);
+  const databaseClient = new Client({ connectionString: database.env.DATABASE_URL,
+    options: '-c search_path=' + database.env.STUDIO_DATABASE_SCHEMA });
+  await databaseClient.connect();
+  const chunkIds = async () => (await databaseClient.query('SELECT id FROM chunks WHERE source_id = $1 ORDER BY ordinal', [copiedSource.id])).rows;
+  const before = await chunkIds();
+  assert.ok(before.length);
+  assert.equal((await client.send('/classes/' + classA.id + '/materials/' + source.id, { method: 'DELETE' })).status, 204);
+  assert.deepEqual(await chunkIds(), before);
+  await databaseClient.end();
+  assert.equal((await client.json('/documents/' + document.id)).sources.some((item) => item.id === copiedSource.id), true);
+  assert.equal((await client.json('/library')).some((item) => item.id === source.id), true);
+  const uploadedDocument = await client.json('/documents', { method: 'POST', body: {
+    kind: 'Exam', context: { classId: classB.id, lessonId: null },
+  } });
+  const documentSource = await client.upload(uploadedDocument.id, 'document-source.txt', Buffer.from('A class source.'));
+  assert.equal((await client.json('/classes/' + classB.id + '/library')).materials.some((item) => item.id === documentSource.id), true);
+});
 test('teacher accounts cannot see or open each other’s workspace resources', async () => {
   const databaseClient = new Client({
     connectionString: database.env.DATABASE_URL,

@@ -40,6 +40,9 @@ Registration offers European countries. In Germany, choose a federal state and s
 
 Each teacher sees only their own classes, documents, sources, and submissions. Data from an unauthenticated installation remains in a reserved legacy workspace and is not shown to newly registered teachers. Teacher queries use a restricted PostgreSQL role so row security applies even when the database login owns the tables. The migration creates that role and requires a database login allowed to create roles. Background grading and generation continue to process work for all teachers without exposing their results across accounts.
 
+**Knowledge base:** Sources belong to a teacher (`sources.owner_id`). Classes reference them through `class_materials`; removing that link leaves the source in the teacher's knowledge base and leaves existing document copies and their chunks intact. A document can select only sources linked to its class. Uploading the same file twice currently creates two sources: content-hash deduplication is not implemented.
+The source schema has no upload timestamp; the knowledge-base cards show file type and passage count without inventing a date. Sources are listed by their existing insertion position, newest first.
+
 | Mode | What writes the draft | Services |
 | --- | --- | --- |
 | **Demo** | Built-in templates and a small sample question bank let you try planning, editing, and exporting without installing AI models, and word matching supports source search. | PostgreSQL |

@@ -15,10 +15,19 @@ import type {
   LibraryMaterial,
 } from '../../../../../../libs/contracts/src';
 import { StudioApi } from '../../core/studio-api';
+import type { TeacherSource } from '../sources/teacher-library-page';
 
 @Injectable({ providedIn: 'root' })
 export class ClassroomsApi {
   private readonly api = inject(StudioApi);
+
+  teacherSources() { return this.api.request<TeacherSource[]>('/library'); }
+  linkSource(classId: string, sourceId: string) {
+    return this.api.request('/classes/' + classId + '/materials', { method: 'POST', body: { source_id: sourceId } });
+  }
+  unlinkSource(classId: string, sourceId: string) {
+    return this.api.request('/classes/' + classId + '/materials/' + sourceId, { method: 'DELETE' });
+  }
 
   chat(input: ClassChatRequest) {
     return this.api.request<ClassChatReply>('/classes/chat', { method: 'POST', body: input });
