@@ -1,5 +1,42 @@
 import { expect, test } from '@playwright/test';
 
+for (const width of [456, 320]) {
+  test('German guidance toast actions share a height at width ' + width, async ({ page }) => {
+    let release;
+    const pending = new Promise((resolve) => { release = resolve; });
+    await page.setViewportSize({ width, height: 900 });
+    await page.route('**/api/library', (route) => route.fulfill({ json: [{
+      id: '00000000-0000-4000-8000-000000000458', name: 'regeln.txt', type: 'file',
+      status: 'ready', archived: false, material_id: null,
+    }] }));
+    await page.route('**/api/document-types/guidance/suggest', async (route) => {
+      await pending;
+      try { await route.fulfill({ json: { guidance: 'Prüfungsregeln.' } }); } catch { /* Request may be canceled. */ }
+    });
+    await page.goto('/?view=types&lang=de');
+    await page.getByRole('button', { name: 'Typ erstellen' }).click();
+    await page.getByLabel('Name des Typs').fill('Abitur');
+    await page.getByRole('button', { name: 'Aus der Wissensdatenbank vorschlagen' }).click();
+    await page.getByRole('dialog', { name: 'Aus der Wissensdatenbank vorschlagen' })
+      .getByRole('combobox', { name: 'Quelle auswählen' }).selectOption('00000000-0000-4000-8000-000000000458');
+    await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Vorgaben aus der ausgewählten Quelle werden erstellt…' });
+    await expect(toast).toBeVisible();
+    const buttons = await toast.evaluate((element) => {
+      const bounds = [...element.querySelectorAll('.toast-action, .toast-cancel')].map((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return { x, y, width, height };
+      });
+      return { bounds, fits: element.scrollWidth <= element.clientWidth };
+    });
+    expect(buttons.bounds).toHaveLength(2);
+    expect(Math.abs(buttons.bounds[0].height - buttons.bounds[1].height)).toBeLessThan(1);
+    expect(buttons.bounds[0].y).toBe(buttons.bounds[1].y);
+    expect(buttons.fits).toBe(true);
+    release();
+  });
+}
+
 for (const width of [1280, 390, 320]) {
   test('German failure toast keeps readable text and actions at width ' + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
