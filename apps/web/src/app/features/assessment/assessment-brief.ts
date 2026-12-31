@@ -9,7 +9,7 @@ import { GenerationApi } from '../generation/generation-api';
 import { WorkspaceStore } from '../workspace/workspace-store';
 import { Icon } from '../../shared/icon/icon';
 import { FormsModule } from '@angular/forms';
-import { abiturTaskExample, defaultInclusions, isLegacyGradingPrompt, afbTargets, modes, topicTextLimit, type RagMode } from '../../../../../../libs/contracts/src';
+import { defaultInclusions, isLegacyGradingPrompt, afbTargets, modes, topicTextLimit, type RagMode } from '../../../../../../libs/contracts/src';
 import { SourceMaterials } from '../sources/source-materials';
 
 @Component({
@@ -71,15 +71,14 @@ export class AssessmentBrief {
     return this.vm.examPlan;
   }
 
-  protected readonly operators = [
-    { level: 'I', description: $localize`:@@examOperatorRecall:Recall and describe` },
-    { level: 'II', description: $localize`:@@examOperatorAnalyze:Analyze and explain` },
-    { level: 'III', description: $localize`:@@examOperatorEvaluate:Discuss and evaluate` },
-  ] as const;
+  protected readonly afbLevels = ['I', 'II', 'III'] as const;
   protected customPreset = false;
   protected readonly generalExample = $localize`:@@examGeneralExample:Describe the tasks the draft should include.`;
-  protected readonly taskExample = abiturTaskExample;
-  protected readonly curriculumLink = 'https://lehrplannavigator.nrw.de/';
+  protected get curriculum() {
+    const config = this.vm.settings.brief.documentType?.curriculum;
+    return config && (config.url || config.materialRequirements || Object.values(config.areas).some((area) =>
+      area.description || area.operators.length || area.percentage !== null)) ? config : undefined;
+  }
 
   protected get taskSequence() {
     const text = this.vm.settings.brief.brief;
@@ -115,14 +114,6 @@ export class AssessmentBrief {
   protected applyPreset(totalPoints: number, duration: number) {
     const brief = this.vm.settings.brief;
     Object.assign(brief, { totalPoints, duration });
-    if (totalPoints === 80 && duration === 240) {
-      if (!brief.grade || /^grade\s+5$/i.test(brief.grade)) brief.grade = 'Abitur (Q-Phase)';
-      if (!this.taskSequence.trim()) {
-        brief.language = 'de';
-        brief.subject ||= 'Geographie';
-        brief.brief = this.taskExample;
-      }
-    }
     this.vm.change();
   }
 

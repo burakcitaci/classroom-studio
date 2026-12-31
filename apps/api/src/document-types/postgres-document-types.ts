@@ -1,9 +1,11 @@
 import type { DocumentType, DocumentTypeInput } from '../../../../libs/contracts/src/index';
-import { StudioStore, now } from '../persistence/studio-store';
+import { StudioStore, decode, encode, now } from '../persistence/studio-store';
 import type { DocumentTypeRepository, DocumentTypeUpdate } from './document-types.service';
+import type { CurriculumChunk } from './curriculum-suggestions';
 
-type Row = Omit<DocumentType, 'archived'> & { archived: number };
-const view = (row: Row): DocumentType => ({ ...row, archived: Boolean(row.archived) });
+type Row = Omit<DocumentType, 'archived' | 'curriculum'> & { archived: number; curriculum: string | null };
+const view = (row: Row): DocumentType => ({ ...row, archived: Boolean(row.archived),
+  curriculum: row.curriculum ? decode(row.curriculum) : undefined });
 
 function duplicateTitle(error: unknown) {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
@@ -23,15 +25,41 @@ export class PostgresDocumentTypes implements DocumentTypeRepository {
     return row && view(row);
   }
 
+  sourceChunks(sourceId: string) {
+    return this.store.all<CurriculumChunk>(
+      `SELECT c.id, c.source_id AS "sourceId", c.ordinal, c.text FROM chunks c
+       JOIN sources s ON s.id = c.source_id
+       WHERE s.id = $1 AND s.owner_id = studio_actor() AND s.status = 'ready' AND NOT s.archived
+       AND s.material_id IS NULL ORDER BY c.ordinal LIMIT 250`, sourceId,
+    );
+  }
+
+  selectedChunks(ids: string[]) {
+    return this.store.all<CurriculumChunk>(
+      `SELECT c.id, c.source_id AS "sourceId", c.ordinal, c.text FROM chunks c
+       JOIN sources s ON s.id = c.source_id
+       WHERE c.id = ANY($1::uuid[]) AND s.owner_id = studio_actor() AND s.status = 'ready'
+       AND NOT s.archived AND s.material_id IS NULL ORDER BY s.position, c.ordinal`, ids,
+    );
+  }
+
+  ownedCitations(ids: string[]) {
+    return this.store.all<{ id: string; sourceId: string }>(
+      `SELECT c.id, c.source_id AS "sourceId" FROM chunks c JOIN sources s ON s.id = c.source_id
+       WHERE c.id = ANY($1::uuid[]) AND s.owner_id = studio_actor()`, ids,
+    );
+  }
+
   async insert(id: string, input: DocumentTypeInput) {
     try {
       await this.store.run(
-        'INSERT INTO document_types (id, title, guidance, audience, updated) VALUES ($1, $2, $3, $4, $5)',
+        'INSERT INTO document_types (id, title, guidance, audience, updated, curriculum) VALUES ($1, $2, $3, $4, $5, $6)',
         id,
         input.title,
         input.guidance,
         input.audience,
         now(),
+        input.curriculum ? encode(input.curriculum) : null,
       );
       return 'created' as const;
     } catch (error) {
@@ -43,12 +71,13 @@ export class PostgresDocumentTypes implements DocumentTypeRepository {
   async update(id: string, input: DocumentTypeUpdate) {
     try {
       const changed = await this.store.run(
-        'UPDATE document_types SET title = $1, guidance = $2, audience = $3, archived = $4, updated = $5, edit = edit + 1 WHERE id = $6 AND edit = $7',
+        'UPDATE document_types SET title = $1, guidance = $2, audience = $3, archived = $4, updated = $5, curriculum = COALESCE($6, curriculum), edit = edit + 1 WHERE id = $7 AND edit = $8',
         input.title,
         input.guidance,
         input.audience,
         Number(input.archived),
         now(),
+        input.curriculum ? encode(input.curriculum) : null,
         id,
         input.edit,
       );

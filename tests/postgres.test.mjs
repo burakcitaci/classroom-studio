@@ -229,7 +229,8 @@ test('deleting a protected document preserves revisions, grades, generation hist
       new LocalSourceFiles((id) => store.file(id)),
       new DemoIndex(),
     );
-    const documents = new DocumentsService(store.documents, new DocumentChanges(store.documents), {}, sources);
+    const documents = new DocumentsService(store.documents, new DocumentChanges(store.documents), {}, sources,
+      { currentSnapshot: async () => { throw new Error('No document type in this fixture.'); } });
     const classId = randomUUID();
     const studentId = randomUUID();
     const document = await store.documents.create(initialSettings());

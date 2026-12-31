@@ -49,7 +49,7 @@ export class DocumentTypesStore {
   }
 
   archive(type: DocumentType) {
-    const { title, guidance, audience } = type;
-    return this.save({ title, guidance, audience }, type, true);
+    const { title, guidance, audience, curriculum } = type;
+    return this.save({ title, guidance, audience, curriculum }, type, true);
   }
 }

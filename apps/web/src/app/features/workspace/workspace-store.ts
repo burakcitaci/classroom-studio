@@ -90,8 +90,8 @@ export class WorkspaceStore implements OnDestroy {
     this.change();
   }
   private typeSnapshot(type: DocumentType) {
-    const { id, edit, title, guidance, audience } = type;
-    return { id, edit, title, guidance, audience };
+    const { id, edit, title, guidance, audience, curriculum } = type;
+    return { id, edit, title, guidance, audience, curriculum };
   }
   private readonly notifications = inject(Notifications);
   private readonly generation = new GenerationTracker(this.notifications, {

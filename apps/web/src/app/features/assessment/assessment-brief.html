@@ -60,7 +60,7 @@
             hlmTextarea
             rows="3"
             maxlength="3500"
-            [placeholder]="examPlan ? taskExample : generalExample"
+            [placeholder]="generalExample"
             [ngModel]="taskSequence"
             (ngModelChange)="setTaskSequence($event)"></textarea>
         </label>
@@ -68,10 +68,10 @@
           <section aria-labelledby="plan-afb-heading">
             <h3 id="plan-afb-heading" i18n="@@examAfbTarget">Target AFB distribution (Anforderungsbereiche)</h3>
             <dl class="exam-afb-grid">
-              @for (operator of operators; track operator.level; let index = $index) {
+              @for (level of afbLevels; track level; let index = $index) {
                 <div>
-                  <dt>AFB {{ operator.level }}</dt>
-                  <dd>{{ operator.description }}</dd>
+                  <dt>AFB {{ level }}</dt>
+                  @if (curriculum?.areas?.[level]?.description; as description) { <dd>{{ description }}</dd> }
                   @if (targetAfb?.areas?.[index]; as area) {
                     <dd>{{ area.points }} {{ ui('pts') }} · {{ area.share }}%</dd>
                   } @else {
@@ -83,17 +83,27 @@
             @if (targetAfb?.valid === false) {
               <p class="message danger" role="alert" i18n="@@examAfbInvalid">AFB targets must match the exam total and assign points to all three areas.</p>
             }
-            <details class="more">
-              <summary i18n="@@examCurriculum">Curriculum link (KLP NRW / Bildungsplan) · Operator set</summary>
-              <a class="link-button" [href]="curriculumLink" target="_blank" rel="noopener noreferrer"
-                i18n="@@examCurriculumLink">Open the NRW curriculum portal</a>
-              <ul>
-                @for (operator of operators; track operator.level) {
-                  <li>AFB {{ operator.level }} · {{ operator.description }}</li>
-                }
-              </ul>
-              <p class="muted" i18n="@@examAfbHelp">Add points or percentages to the task sequence, for example AFB I 25%, AFB II 45%, AFB III 30%.</p>
-            </details>
+            @if (curriculum; as config) {
+              <details class="more">
+                <summary i18n="@@examCurriculumConfigured">Curriculum and operator guidance</summary>
+                @if (config.url) { <a class="link-button" [href]="config.url" target="_blank" rel="noopener noreferrer"
+                  i18n="@@examOpenCurriculum">Open curriculum source</a> }
+                <ul>
+                  @for (level of afbLevels; track level) {
+                    @let area = config.areas[level];
+                    @if (area.description || area.operators.length || area.percentage !== null) {
+                      <li>AFB {{ level }} · {{ area.description }}
+                        @if (area.operators.length) { · {{ area.operators.join(', ') }} }
+                        @if (area.percentage !== null) { · {{ area.percentage }}% }
+                      </li>
+                    }
+                  }
+                </ul>
+                @if (config.materialRequirements) { <p>{{ config.materialRequirements }}</p> }
+              </details>
+            } @else {
+              <p class="form-help" i18n="@@examNoCurriculum">No curriculum guidance is saved for this document type.</p>
+            }
           </section>
         }
         @if (!examPlan || customPreset) {

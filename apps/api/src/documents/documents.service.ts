@@ -52,6 +52,10 @@ interface DocumentMaterials {
   removeDocumentIndex(id: string, sourceIds: readonly string[]): Promise<void>;
 }
 
+interface DocumentTypes {
+  currentSnapshot(id: string): Promise<NonNullable<Brief['documentType']>>;
+}
+
 interface CreateDocumentInput {
   kind: Brief['kind'];
   settings?: Settings;
@@ -65,6 +69,7 @@ export class DocumentsService {
     private readonly changes: DocumentChanges,
     private readonly classrooms: DocumentClassrooms,
     private readonly sources: DocumentMaterials,
+    private readonly types: DocumentTypes,
   ) {}
 
   list() {
@@ -113,6 +118,9 @@ export class DocumentsService {
     if (input.settings?.sources.length)
       throw new ApplicationError('invalid', 'Upload sources after creating the document.');
     const settings = input.settings ?? initialSettings(input.kind);
+    if (settings.brief.documentType) {
+      settings.brief.documentType = await this.types.currentSnapshot(settings.brief.documentType.id);
+    }
     const { context, selection } = input;
     const plannedSettings = context ? await this.classrooms.prefill(settings, context) : settings;
     if (!selection) return this.store.create(plannedSettings, context);

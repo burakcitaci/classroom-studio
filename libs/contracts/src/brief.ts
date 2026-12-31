@@ -20,12 +20,6 @@ export const briefSchema = z.strictObject({
 });
 export type Brief = z.infer<typeof briefSchema>;
 
-export const abiturTaskExample = [
-  'Teilaufgabe 1: Lokalisierung und Beschreibung der sozialräumlichen Entwicklung Berlin-Neukölln anhand M1 (AFB I, 20 Pkt).',
-  'Teilaufgabe 2: Ursachen und Phasen des Gentrifizierungsprozesses mithilfe M2 und M3 analysieren (AFB II, 35 Pkt).',
-  'Teilaufgabe 3: Wirksamkeit kommunaler Gegenmaßnahmen (Milieuschutzsatzung) erörtern (AFB III, 25 Pkt).',
-].join('\n');
-
 export function isExamPlan(brief: Brief) {
   const { kind, documentType } = brief;
   return documentType

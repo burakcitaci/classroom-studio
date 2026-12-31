@@ -5,6 +5,9 @@
         ><div class="exam-step" i18n="@@planMaterialsStep">Step 2 · Source materials</div><h2 id="source-materials-heading" i18n="@@examPrepadb65323c1e6">Source materials & reference horizon</h2
         ><p i18n="@@planMaterialsHelp"
           >Choose which materials the draft should use.</p
+        >@if (vm.settings.brief.documentType?.curriculum?.materialRequirements; as requirements) {
+          <p>{{ requirements }}</p>
+        }
         ></div
       >
       <span hlmBadge i18n="@@examStagedMaterials">{{ vm.selectedSourceCount }} selected</span

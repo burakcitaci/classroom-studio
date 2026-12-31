@@ -7,6 +7,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, output, si
 import { FormsModule } from '@angular/forms';
 import {
   documentTypeInputSchema,
+  emptyCurriculum,
+  type Curriculum,
   type DocumentType,
   type DocumentTypeInput,
 } from '../../../../../../libs/contracts/src';
@@ -19,6 +21,10 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ui } from '../../core/i18n/ui-messages';
 import { designCopy } from '../../shared/studio-ui';
 import { interfaceLocale } from '../../core/i18n/locale';
+import { StudioApi } from '../../core/studio-api';
+import type { TeacherSource } from '../sources/teacher-library-page';
+
+interface CurriculumChunk { id: string; sourceId: string; ordinal: number; text: string }
 
 @Component({
   selector: 'studio-document-types-manager',
@@ -51,10 +57,20 @@ export class DocumentTypesManager implements OnInit {
   protected readonly copy = designCopy;
   protected readonly types = inject(DocumentTypesStore);
   private readonly notifications = inject(Notifications);
+  private readonly api = inject(StudioApi);
   protected current?: DocumentType;
   protected readonly form = signal<DocumentTypeInput | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly curriculumPicker = signal(false);
+  protected readonly curriculumSources = signal<TeacherSource[]>([]);
+  protected readonly curriculumChunks = signal<CurriculumChunk[]>([]);
+  protected readonly chosenChunks = signal<string[]>([]);
+  protected readonly suggestion = signal<Curriculum | null>(null);
+  protected readonly suggestionError = signal('');
+  protected readonly suggestionBusy = signal(false);
+  protected readonly afbLevels = ['I', 'II', 'III'] as const;
+  protected sourceId = '';
   protected readonly query = signal('');
   protected readonly audience = signal<'all' | DocumentType['audience']>('all');
   private readonly table = viewChild(DataTable);
@@ -104,8 +120,9 @@ export class DocumentTypesManager implements OnInit {
     this.error.set('');
     this.form.set(
       type
-        ? { title: type.title, guidance: type.guidance, audience: type.audience }
-        : { title: '', guidance: '', audience: 'student' },
+        ? { title: type.title, guidance: type.guidance, audience: type.audience,
+            curriculum: structuredClone(type.curriculum ?? emptyCurriculum()) }
+        : { title: '', guidance: '', audience: 'student', curriculum: emptyCurriculum() },
     );
   }
   protected example() {
@@ -116,6 +133,7 @@ export class DocumentTypesManager implements OnInit {
       audience: 'teacher',
       guidance:
         'Erstelle einen Erwartungshorizont mit Musterlösungen und transparenter Punkteverteilung für jede Teilaufgabe. Nutze die ausgewählten Aufgaben als Grundlage. Nenne wesentliche Bewertungskriterien und zulässige Lösungsalternativen. Fehlen wichtige Angaben, kennzeichne sie als Prüfhinweis.',
+      curriculum: emptyCurriculum(),
     });
   }
   protected askToDelete(type: DocumentType) {
@@ -129,7 +147,7 @@ export class DocumentTypesManager implements OnInit {
     this.deleteTargets.set(types);
   }
   protected exportSelection(types: readonly DocumentType[]) {
-    const templates = types.map(({ title, guidance, audience }) => ({ title, guidance, audience }));
+    const templates = types.map(({ title, guidance, audience, curriculum }) => ({ title, guidance, audience, curriculum }));
     downloadJson('classroom-studio-document-types.json', templates);
   }
   protected cancelDelete() {
@@ -165,6 +183,59 @@ export class DocumentTypesManager implements OnInit {
     this.current = undefined;
     this.deleteTargets.set([]);
     this.error.set('');
+    this.curriculumPicker.set(false);
+  }
+
+  protected setOperators(curriculum: Curriculum, level: 'I' | 'II' | 'III', value: string) {
+    curriculum.areas[level].operators = value.split(',').map((item) => item.trim()).filter(Boolean);
+    curriculum.areas[level].citations = [];
+  }
+
+  protected async openCurriculumPicker() {
+    this.curriculumPicker.set(true);
+    this.suggestion.set(null);
+    this.suggestionError.set('');
+    this.chosenChunks.set([]);
+    this.curriculumChunks.set([]);
+    this.sourceId = '';
+    this.suggestionBusy.set(true);
+    try { this.curriculumSources.set((await this.api.request<TeacherSource[]>('/library'))
+      .filter((source) => source.status === 'ready' && !source.archived && !source.material_id)); }
+    catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
+    finally { this.suggestionBusy.set(false); }
+  }
+
+  protected async chooseCurriculumSource(id: string) {
+    this.sourceId = id;
+    this.curriculumChunks.set([]);
+    if (!id) return;
+    this.suggestionBusy.set(true);
+    this.suggestionError.set('');
+    try { this.curriculumChunks.set(await this.api.request<CurriculumChunk[]>('/document-types/curriculum/sources/' + id + '/chunks')); }
+    catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
+    finally { this.suggestionBusy.set(false); }
+  }
+
+  protected toggleChunk(id: string, checked: boolean) {
+    this.chosenChunks.update((items) => checked ? [...items, id] : items.filter((item) => item !== id));
+  }
+
+  protected async suggestCurriculum() {
+    this.suggestionBusy.set(true);
+    this.suggestionError.set('');
+    try { this.suggestion.set(await this.api.request<Curriculum>('/document-types/curriculum/suggest',
+      { method: 'POST', body: { chunkIds: this.chosenChunks() } })); }
+    catch (error) { this.suggestionError.set(error instanceof Error ? error.message : String(error)); }
+    finally { this.suggestionBusy.set(false); }
+  }
+
+  protected acceptSuggestion() {
+    const entry = this.form();
+    const suggestion = this.suggestion();
+    if (!entry || !suggestion) return;
+    entry.curriculum = structuredClone(suggestion);
+    this.form.set({ ...entry });
+    this.curriculumPicker.set(false);
   }
   protected async archive() {
     const targets = this.deleteTargets();
