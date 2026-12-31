@@ -1106,9 +1106,11 @@ test('document-type guidance is generated from a ready source without saving the
 
   const suggestion = await client.json('/document-types/guidance/suggest', {
     method: 'POST',
-    body: { sourceId: source.id, title },
+    body: { sourceId: source.id, title, currentGuidance: '**Keep existing requirements.**' },
   });
   assert.match(suggestion.guidance, new RegExp(title));
+  assert.match(suggestion.guidance, /Keep existing requirements/);
+  assert.doesNotMatch(suggestion.guidance, /\*\*/);
   assert.equal((await client.json('/document-types')).some((type) => type.title === title), false);
 });
 

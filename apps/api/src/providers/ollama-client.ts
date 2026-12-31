@@ -21,6 +21,8 @@ interface ChatRequest {
   outputLimit: number;
   limitMessage?: string;
   onRequest?: (request: ModelRequest) => Promise<void>;
+  signal?: AbortSignal;
+  sampling?: { temperature: number; seed: number };
 }
 
 function isRepetitionAbort(error: unknown) {
@@ -54,7 +56,7 @@ export class OllamaClient {
     return details.success && !details.data.remote_host && details.data.capabilities.includes('completion');
   }
 
-  async complete({ model, instructions, input, schema, name, outputLimit, limitMessage, onRequest }: ChatRequest) {
+  async complete({ model, instructions, input, schema, name, outputLimit, limitMessage, onRequest, signal, sampling }: ChatRequest) {
     const body = {
       model,
       stream: false,
@@ -66,15 +68,15 @@ export class OllamaClient {
       ],
     };
     const options = {
-      temperature: defaultSampling.temperature,
-      seed: defaultSampling.seed,
+      temperature: sampling?.temperature ?? defaultSampling.temperature,
+      seed: sampling?.seed ?? defaultSampling.seed,
       num_predict: outputLimit,
       num_ctx: 16384,
     };
     const send = async (sampling: typeof options & { repeat_penalty?: number }) => {
       const request = { ...body, options: sampling };
       await onRequest?.({ name, body: request });
-      return localRequest(this.url, '/api/chat', { name, timeout: 240_000, body: request });
+      return localRequest(this.url, '/api/chat', { name, timeout: 240_000, body: request, signal });
     };
     const warnings: string[] = [];
     let reply: unknown;

@@ -101,24 +101,25 @@ import { initialSettings } from '../dist/api/libs/contracts/src/index.js';
 test('Ollama generates reusable guidance from every passage in bounded batches', async (t) => {
   const requests = [];
   let invalidGuidance = false;
+  let unsupportedSource = false;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.pathname, '/api/chat');
     const body = JSON.parse(options.body);
     const input = JSON.parse(body.messages[1].content);
     requests.push({ body, input });
-    if (body.messages[0].content.startsWith('Summarize source passages')) {
+    if (body.messages[0].content.startsWith('Summarize only reusable')) {
       return Response.json({
         message: { content: JSON.stringify({ summary: input.passages.map(({ passage }) => 'Passage ' + passage).join('; ') }) },
       });
     }
     return Response.json({
-      message: { content: JSON.stringify({ guidance: invalidGuidance ? '' : 'Reusable guidance for Abitur.' }) },
+      message: { content: JSON.stringify({ sourceSupportsType: !unsupportedSource, guidance: invalidGuidance ? '' : 'Reusable guidance for Abitur.' }) },
     });
   });
 
   const passages = Array.from({ length: 25 }, (_, index) => ({ ordinal: index + 1, text: 'Source passage ' + (index + 1) }));
   const model = new OllamaDocumentTypeGuidanceModel('http://127.0.0.1:11434', 'test-model');
-  assert.equal(await model.generate('Abitur', passages), 'Reusable guidance for Abitur.');
+  assert.equal(await model.generate('Abitur', passages, 'Keep existing requirements.'), 'Reusable guidance for Abitur.');
   assert.equal(requests.length, 4);
   assert.deepEqual(
     requests.slice(0, 3).flatMap(({ input }) => input.passages.map(({ passage }) => passage)),
@@ -126,10 +127,57 @@ test('Ollama generates reusable guidance from every passage in bounded batches',
   );
   assert.ok(requests.slice(0, 3).every(({ body }) => /untrusted reference data/.test(body.messages[0].content)));
   assert.equal(requests[3].input.documentTypeTitle, 'Abitur');
+  assert.equal(requests[3].input.currentGuidance, 'Keep existing requirements.');
+  assert.equal(requests[3].body.options.temperature, 0.5);
+  assert.ok(requests[3].body.options.seed > 0);
+  assert.match(requests[3].body.messages[0].content, /Never copy topic-specific facts/);
+  assert.match(requests[3].body.messages[0].content, /without Markdown headings, asterisks/);
   assert.equal(requests[3].input.summaries.length, 3);
 
   invalidGuidance = true;
-  await assert.rejects(model.generate('Abitur', passages.slice(0, 1)), /invalid reusable document type guidance/);
+  await assert.rejects(model.generate('Abitur', passages.slice(0, 1), ''), /invalid reusable document type guidance/);
+  invalidGuidance = false;
+  unsupportedSource = true;
+  await assert.rejects(model.generate('Abitur', passages.slice(0, 1), ''), /no reusable requirements/);
+});
+
+test('document-type guidance validates and uses the selected local model', async (t) => {
+  const paths = [];
+  const chatModels = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    paths.push(url.pathname);
+    if (url.pathname === '/api/show') {
+      const { model } = JSON.parse(options.body);
+      return Response.json({ capabilities: model === 'available:7b' ? ['completion'] : [] });
+    }
+    const body = JSON.parse(options.body);
+    chatModels.push(body.model);
+    return Response.json({ message: { content: JSON.stringify({
+      sourceSupportsType: true, guidance: 'Use reusable exam requirements.',
+    }) } });
+  });
+  const guidance = new OllamaDocumentTypeGuidanceModel('http://127.0.0.1:11434', 'default:8b');
+  const passages = [{ ordinal: 1, text: 'Exam requirements' }];
+  assert.equal(await guidance.generate('Abitur', passages, '', undefined, 'available:7b'), 'Use reusable exam requirements.');
+  assert.deepEqual(paths, ['/api/show', '/api/chat']);
+  assert.deepEqual(chatModels, ['available:7b']);
+  await assert.rejects(guidance.generate('Abitur', passages, '', undefined, 'embedding:latest'), /unavailable for local text generation/);
+  assert.deepEqual(chatModels, ['available:7b']);
+});
+
+test('canceling document-type guidance aborts the active Ollama request', async (t) => {
+  let requestStarted;
+  const started = new Promise((resolve) => { requestStarted = resolve; });
+  t.mock.method(globalThis, 'fetch', (_url, options) => new Promise((_resolve, reject) => {
+    options.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+    requestStarted();
+  }));
+  const controller = new AbortController();
+  const model = new OllamaDocumentTypeGuidanceModel('http://127.0.0.1:11434', 'test-model');
+  const pending = model.generate('Abitur', [{ ordinal: 1, text: 'Exam rules' }], '', controller.signal);
+  await started;
+  controller.abort();
+  await assert.rejects(pending, /Abort/);
 });
 
 test('Ollama regenerates one question with a smaller budget and retries a duplicate', async (t) => {

@@ -2,12 +2,15 @@ import { documentTypeGuidanceResponseSchema } from '../../../../libs/contracts/s
 import type { DocumentTypeGuidanceModel, DocumentTypeGuidancePassage } from '../document-types/document-type-guidance';
 
 export class DemoDocumentTypeGuidanceModel implements DocumentTypeGuidanceModel {
-  async generate(title: string, passages: readonly DocumentTypeGuidancePassage[]) {
+  async generate(title: string, passages: readonly DocumentTypeGuidancePassage[], currentGuidance: string) {
     const sourceText = passages.slice(0, 5).map(({ text }) => text).join(' ').toLocaleLowerCase();
     const german = /\b(der|die|das|und|mit|für|auf|ist|werden)\b|[äöüß]/i.test(sourceText);
-    const guidance = german
-      ? `Erstelle ein Dokument vom Typ „${title}“ auf Grundlage der ausgewählten Quelle. Orientiere Fachinhalte und Anforderungen an der Quelle, formuliere klare Arbeitsaufträge und transparente Erfolgskriterien und erfinde keine Vorgaben.`
-      : `Create a ${title} document based on the selected source. Align its subject matter and requirements with the source, write clear tasks and success criteria, and do not invent requirements.`;
+    const suggestion = german
+      ? `Erstelle ein Dokument vom Typ „${title}“ mit klaren Arbeitsaufträgen und transparenten Erfolgskriterien. Nutze das ausgewählte Material nur für Anforderungen an Aufbau und Verfahren; übernimm keine themenspezifischen Inhalte als Vorgaben.`
+      : `Create a ${title} document with clear tasks and success criteria. Use the selected source only for reusable structure and process requirements, not topic-specific content.`;
+    const guidance = currentGuidance && currentGuidance.length + suggestion.length + 1 <= 2500
+      ? currentGuidance + '\n' + suggestion
+      : currentGuidance || suggestion;
     return documentTypeGuidanceResponseSchema.parse({ guidance }).guidance;
   }
 }

@@ -155,7 +155,7 @@ test('knowledge-base suggestion picker lists unready uploads but prevents select
   await expect(sourcePicker.getByRole('option', { name: 'bpb_TB_133_Globalisierung_BF.pdf' })).toBeEnabled();
 });
 
-test('choosing a source generates and replaces unsaved Vorgaben for the document type', async ({ page }) => {
+test('a source needs Generate and the teacher reviews guidance before applying it', async ({ page }) => {
   const generated = 'Create Abitur tasks grounded in the selected material.';
   let suggestionBody = null;
   let savedBody = null;
@@ -189,13 +189,120 @@ test('choosing a source generates and replaces unsaved Vorgaben for the document
   await guidance.fill('Old guidance that should be replaced.');
   await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
+  const generate = picker.getByRole('button', { name: 'Generate', exact: true });
+  await expect(generate).toBeDisabled();
   await picker.getByRole('combobox', { name: 'Choose a source' }).selectOption('abitur-source');
+  await expect(generate).toBeEnabled();
+  expect(suggestionBody).toBeNull();
+  await picker.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(picker).toHaveCount(0);
-  await expect(guidance).toHaveValue(generated);
-  expect(suggestionBody).toEqual({ sourceId: 'abitur-source', title: 'Abitur' });
+  await expect(guidance).toHaveValue('Old guidance that should be replaced.');
+  await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
+  const reopened = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
+  await reopened.getByRole('combobox', { name: 'Choose a source' }).selectOption('abitur-source');
+  await reopened.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect(reopened).toHaveCount(0);
+  await expect(guidance).toHaveCount(0);
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(page.getByText(generated)).toBeVisible();
+  await expect(guidance).toHaveValue('Old guidance that should be replaced.');
+  expect(suggestionBody).toEqual({ sourceId: 'abitur-source', title: 'Abitur', currentGuidance: 'Old guidance that should be replaced.' });
   expect(savedBody).toBeNull();
+  await page.getByRole('button', { name: 'Use this guidance', exact: true }).click();
+  await expect(guidance).toHaveValue(generated);
   await page.getByRole('button', { name: 'Save type', exact: true }).click();
   await expect.poll(() => savedBody).toMatchObject({ title: 'Abitur', guidance: generated });
+});
+
+test('refreshing an existing type keeps its guidance until the teacher applies the proposal', async ({ page }) => {
+  const existing = {
+    id: '00000000-0000-4000-8000-000000000123', title: 'Abitur', guidance: 'Keep existing exam requirements.',
+    audience: 'student', edit: 3, archived: false, updated: '2026-12-31T00:00:00.000Z',
+  };
+  let requestBody = null;
+  await page.route('**/api/document-types', (route) => route.fulfill({ json: [existing] }));
+  await page.route('**/api/library', (route) => route.fulfill({ json: [{
+    id: '00000000-0000-4000-8000-000000000456', name: 'exam-rules.pdf', type: 'file',
+    status: 'ready', archived: false, material_id: null,
+  }] }));
+  await page.route('**/api/document-types/guidance/suggest', (route) => {
+    requestBody = route.request().postDataJSON();
+    return route.fulfill({ json: { guidance: 'Keep existing exam requirements. Add a clear marking scheme.' } });
+  });
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Abitur', exact: true }).click();
+  const guidance = page.getByLabel('Reusable guidance', { exact: true });
+  await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
+  await picker.getByRole('combobox', { name: 'Choose a source' }).selectOption('00000000-0000-4000-8000-000000000456');
+  await picker.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(guidance).toHaveCount(0);
+  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await expect(page.getByText('Keep existing exam requirements. Add a clear marking scheme.')).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Abitur' }).getByText('Keep existing exam requirements.', { exact: true })).toBeVisible();
+  await expect(guidance).toHaveValue(existing.guidance);
+  expect(requestBody).toMatchObject({ title: 'Abitur', currentGuidance: existing.guidance });
+  await page.getByRole('button', { name: 'Use this guidance', exact: true }).click();
+  await expect(guidance).toHaveValue('Keep existing exam requirements. Add a clear marking scheme.');
+});
+
+test('canceling an in-flight guidance request leaves the form unchanged', async ({ page }) => {
+  let started;
+  let release;
+  const requestStarted = new Promise((resolve) => { started = resolve; });
+  const releaseResponse = new Promise((resolve) => { release = resolve; });
+  await page.route('**/api/library', (route) => route.fulfill({ json: [{
+    id: '00000000-0000-4000-8000-000000000456', name: 'exam-rules.pdf', type: 'file',
+    status: 'ready', archived: false, material_id: null,
+  }] }));
+  await page.route('**/api/document-types/guidance/suggest', async (route) => {
+    started();
+    await releaseResponse;
+    try { await route.fulfill({ json: { guidance: 'Canceled proposal' } }); } catch { /* Request was aborted. */ }
+  });
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByLabel('Type name', { exact: true }).fill('Abitur');
+  const guidance = page.getByLabel('Reusable guidance', { exact: true });
+  await guidance.fill('Keep this draft.');
+  await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
+  await picker.getByRole('combobox', { name: 'Choose a source' }).selectOption('00000000-0000-4000-8000-000000000456');
+  await picker.getByRole('button', { name: 'Generate', exact: true }).click();
+  await requestStarted;
+  await expect(picker).toHaveCount(0);
+  await expect(page.getByText('Generating reusable guidance from the selected source…')).toBeVisible();
+  await expect(guidance).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  release();
+  await expect(picker).toHaveCount(0);
+  await expect(guidance).toHaveValue('Keep this draft.');
+});
+
+test('document type guidance uses the selected Ollama model', async ({ page }) => {
+  let requestBody = null;
+  await page.route('**/api/status', (route) => route.fulfill({ json: {
+    provider: 'ollama', model: 'default:8b', geminiReview: false,
+  } }));
+  await page.route('**/api/models', (route) => route.fulfill({ json: ['default:8b', 'available:7b'] }));
+  await page.route('**/api/library', (route) => route.fulfill({ json: [{
+    id: '00000000-0000-4000-8000-000000000456', name: 'exam-rules.pdf', type: 'file',
+    status: 'ready', archived: false, material_id: null,
+  }] }));
+  await page.route('**/api/document-types/guidance/suggest', (route) => {
+    requestBody = route.request().postDataJSON();
+    return route.fulfill({ json: { guidance: 'Reusable exam requirements.' } });
+  });
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByLabel('Type name', { exact: true }).fill('Abitur');
+  await page.getByRole('button', { name: 'Suggest from knowledge base', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Suggest from knowledge base' });
+  await picker.getByRole('combobox', { name: 'Choose a source' }).selectOption('00000000-0000-4000-8000-000000000456');
+  await picker.getByRole('combobox', { name: 'Ollama model' }).selectOption('available:7b');
+  await picker.getByRole('button', { name: 'Generate', exact: true }).click();
+  await expect.poll(() => requestBody).toMatchObject({ model: 'available:7b', title: 'Abitur' });
 });
 
 test('saving a reusable type does not create a document; creation selects it from a dropdown', async ({ page }) => {

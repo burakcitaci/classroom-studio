@@ -9,7 +9,7 @@ import {
 } from '../../../../libs/contracts/src/index';
 import { ApplicationError } from '../application-error';
 import { suggestCurriculum, type CurriculumChunk } from './curriculum-suggestions';
-import type { DocumentTypeGuidanceModel } from './document-type-guidance';
+import { plainGuidance, type DocumentTypeGuidanceModel } from './document-type-guidance';
 
 export type DocumentTypeUpdate = DocumentTypeInput & { edit: number; archived: boolean };
 
@@ -80,14 +80,19 @@ export class DocumentTypesService {
     return suggestCurriculum(chunks);
   }
 
-  async suggestGuidance(sourceId: string, title: string) {
+  async suggestGuidance(
+    sourceId: string, title: string, currentGuidance = '', signal?: AbortSignal, model?: string,
+  ) {
     const chunks = await this.sourceChunks(sourceId);
     if (!chunks.length) throw new ApplicationError('invalid', 'Choose a ready source with readable content.');
     const response = documentTypeGuidanceResponseSchema.safeParse({
-      guidance: await this.guidance.generate(
+      guidance: plainGuidance(await this.guidance.generate(
         title,
         chunks.map(({ ordinal, text }) => ({ ordinal: ordinal + 1, text })),
-      ),
+        currentGuidance,
+        signal,
+        model,
+      )),
     });
     if (!response.success)
       throw new ApplicationError('unavailable', 'The model returned invalid reusable guidance. Try again.');

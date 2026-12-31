@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { z } from 'zod';
 import { documentTypeGuidanceRequestSchema, documentTypeInputSchema } from '../../../../libs/contracts/src/index';
 import { check } from '../http/validation';
@@ -25,9 +26,18 @@ export class DocumentTypesController {
   @Post('curriculum/suggest') suggest(@Body() body: unknown) {
     return this.types.suggest(check(suggestionSchema, body).chunkIds);
   }
-  @Post('guidance/suggest') suggestGuidance(@Body() body: unknown) {
+  @Post('guidance/suggest') async suggestGuidance(@Body() body: unknown, @Res({ passthrough: true }) response: Response) {
     const request = check(documentTypeGuidanceRequestSchema, body);
-    return this.types.suggestGuidance(request.sourceId, request.title);
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    response.once('close', abort);
+    try {
+      return await this.types.suggestGuidance(
+        request.sourceId, request.title, request.currentGuidance, controller.signal, request.model,
+      );
+    } finally {
+      response.off('close', abort);
+    }
   }
   @Patch(':id') update(@Param('id') id: string, @Body() body: unknown) {
     return this.types.update(id, check(updateSchema, body));

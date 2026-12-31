@@ -31,6 +31,8 @@ export const documentTypeInputSchema = z.strictObject({
 export const documentTypeGuidanceRequestSchema = z.strictObject({
   sourceId: z.uuid(),
   title: z.string().trim().min(1).max(100),
+  currentGuidance: z.string().trim().max(2500).default(''),
+  model: z.string().trim().min(1).max(240).optional(),
 });
 export const documentTypeGuidanceResponseSchema = z.strictObject({
   guidance: z.string().trim().min(1).max(2500),

@@ -1,7 +1,7 @@
 import { ui } from './i18n/ui-messages';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, fromEvent, takeUntil } from 'rxjs';
 
 export class ApiError extends Error {
   constructor(
@@ -16,6 +16,7 @@ interface RequestOptions {
   method?: string;
   body?: unknown;
   key?: string;
+  signal?: AbortSignal;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -28,13 +29,16 @@ export class StudioApi {
 
   async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
     try {
+      if (options.signal?.aborted) throw new DOMException('The request was canceled.', 'AbortError');
+      const request = this.http.request<T>(options.method ?? 'GET', '/api' + path, {
+        body: options.body,
+        headers: options.key ? { 'Idempotency-Key': options.key } : undefined,
+      });
       return await firstValueFrom(
-        this.http.request<T>(options.method ?? 'GET', '/api' + path, {
-          body: options.body,
-          headers: options.key ? { 'Idempotency-Key': options.key } : undefined,
-        }),
+        options.signal ? request.pipe(takeUntil(fromEvent(options.signal, 'abort'))) : request,
       );
     } catch (error) {
+      if (options.signal?.aborted) throw new DOMException('The request was canceled.', 'AbortError');
       if (error instanceof HttpErrorResponse) {
         const message =
           typeof error.error?.message === 'string'

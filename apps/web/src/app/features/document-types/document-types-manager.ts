@@ -3,7 +3,7 @@ import { downloadJson } from '../../shared/data-table/download-json';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput, HlmNativeSelect, HlmTextarea } from '../../shared/helm/hlm-field';
 import { HlmBadge } from '../../shared/helm/hlm-badge';
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild, type OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal, viewChild, type OnDestroy, type OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   documentTypeInputSchema,
@@ -43,14 +43,14 @@ import type { TeacherSource } from '../sources/teacher-library-page';
   templateUrl: './document-types-manager.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DocumentTypesManager implements OnInit {
+export class DocumentTypesManager implements OnInit, OnDestroy {
   readonly closed = output<void>();
   readonly embedded = input(false);
   protected readonly ui = ui;
   protected readonly deleteTargets = signal<readonly DocumentType[]>([]);
   protected readonly deleteSelectedLabel = $localize`:@@typeDeleteSelected:Delete selected types`;
   protected closeSheet() {
-    if (!this.busy()) this.resetSheet();
+    if (!this.busy() && !this.guidancePicker()) this.resetSheet();
   }
   protected readonly copy = designCopy;
   protected readonly types = inject(DocumentTypesStore);
@@ -58,16 +58,24 @@ export class DocumentTypesManager implements OnInit {
   private readonly api = inject(StudioApi);
   protected current?: DocumentType;
   protected readonly form = signal<DocumentTypeInput | null>(null);
+  protected readonly sheetVisible = signal(true);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly guidancePicker = signal(false);
   protected readonly guidanceSources = signal<TeacherSource[]>([]);
+  protected readonly guidanceProvider = signal<'demo' | 'ollama' | null>(null);
+  protected readonly guidanceModels = signal<string[]>([]);
+  protected readonly guidanceModelError = signal('');
+  protected guidanceModel = '';
   protected readonly sourceNeedsAttention = $localize`:@@teacherLibraryError:Needs attention`;
   protected readonly sourceProcessing = $localize`:@@teacherLibraryProcessing:Processing file…`;
   protected readonly guidanceError = signal('');
   protected readonly guidanceBusy = signal(false);
-  protected readonly guidancePickerDescription = $localize`:@@typeGuidanceSourceHelp:Choosing a source replaces the current guidance in this form. Review it and save the type to keep the change.`;
+  protected readonly guidanceProposal = signal<string | null>(null);
+  protected readonly guidancePickerDescription = $localize`:@@typeGuidanceSourceHelp:Choose a source, then generate a proposal. Review it before replacing the current guidance and saving the type.`;
   protected sourceId = '';
+  private guidanceSession = 0;
+  private guidanceRequest?: AbortController;
   protected readonly query = signal('');
   protected readonly audience = signal<'all' | DocumentType['audience']>('all');
   private readonly table = viewChild(DataTable);
@@ -111,7 +119,12 @@ export class DocumentTypesManager implements OnInit {
   ngOnInit() {
     void this.types.load();
   }
+  ngOnDestroy() {
+    this.cancelGuidance();
+  }
   protected edit(type?: DocumentType) {
+    this.cancelGuidance();
+    this.sheetVisible.set(true);
     this.deleteTargets.set([]);
     this.current = type;
     this.error.set('');
@@ -123,6 +136,8 @@ export class DocumentTypesManager implements OnInit {
     );
   }
   protected example() {
+    this.cancelGuidance();
+    this.sheetVisible.set(true);
     this.current = undefined;
     this.error.set('');
     this.form.set({
@@ -155,7 +170,7 @@ export class DocumentTypesManager implements OnInit {
     }
   }
   protected async save() {
-    if (this.busy()) return;
+    if (this.busy() || this.guidanceBusy() || this.guidancePicker()) return;
     const parsed = documentTypeInputSchema.safeParse(this.form());
     if (!parsed.success) {
       this.error.set($localize`:@@typeFieldsRequired:Enter a name and reusable guidance for this type.`);
@@ -176,46 +191,148 @@ export class DocumentTypesManager implements OnInit {
     }
   }
   private resetSheet() {
+    this.cancelGuidance();
+    this.sheetVisible.set(true);
     this.form.set(null);
     this.current = undefined;
     this.deleteTargets.set([]);
     this.error.set('');
-    this.guidancePicker.set(false);
   }
 
   protected async openGuidancePicker() {
+    const session = ++this.guidanceSession;
     this.guidancePicker.set(true);
     this.guidanceError.set('');
+    this.guidanceProposal.set(null);
     this.sourceId = '';
+    this.guidanceProvider.set(null);
+    this.guidanceModels.set([]);
+    this.guidanceModelError.set('');
+    this.guidanceModel = '';
     this.guidanceBusy.set(true);
-    try { this.guidanceSources.set((await this.api.request<TeacherSource[]>('/library'))
-      .filter((source) => !source.archived && !source.material_id)); }
-    catch (error) { this.guidanceError.set(error instanceof Error ? error.message : String(error)); }
-    finally { this.guidanceBusy.set(false); }
+    try {
+      const [sources, status] = await Promise.all([
+        this.api.request<TeacherSource[]>('/library'),
+        this.api.request<{ provider: 'demo' | 'ollama'; model: string }>('/status'),
+      ]);
+      if (session === this.guidanceSession) {
+        this.guidanceSources.set(sources.filter((source) => !source.archived && !source.material_id));
+        this.guidanceProvider.set(status.provider);
+        if (status.provider === 'ollama') await this.loadGuidanceModels(status.model);
+      }
+    } catch (error) {
+      if (session === this.guidanceSession)
+        this.guidanceError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (session === this.guidanceSession) this.guidanceBusy.set(false);
+    }
   }
 
-  protected async chooseGuidanceSource(id: string) {
-    this.sourceId = id;
-    this.guidanceError.set('');
-    if (!id) return;
-    const entry = this.form();
-    if (!entry) return;
+  protected async loadGuidanceModels(preferred = '') {
+    const session = this.guidanceSession;
     this.guidanceBusy.set(true);
+    this.guidanceModelError.set('');
+    try {
+      const models = await this.api.request<string[]>('/models');
+      if (session !== this.guidanceSession) return;
+      this.guidanceModels.set(models);
+      this.guidanceModel = models.includes(this.guidanceModel)
+        ? this.guidanceModel
+        : models.includes(preferred) ? preferred : models[0] ?? '';
+      if (!models.length)
+        this.guidanceModelError.set($localize`:@@typeGuidanceNoModels:No local text generation models found in Ollama.`);
+    } catch (error) {
+      if (session === this.guidanceSession)
+        this.guidanceModelError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (session === this.guidanceSession) this.guidanceBusy.set(false);
+    }
+  }
+
+  protected chooseGuidanceSource(id: string) {
+    this.sourceId = id;
+    this.guidanceProposal.set(null);
+    this.guidanceError.set('');
+  }
+
+  protected async generateGuidance() {
+    const id = this.sourceId;
+    const entry = this.form();
+    if (!id || !entry || this.guidanceBusy() || !this.guidanceProvider() ||
+      (this.guidanceProvider() === 'ollama' && !this.guidanceModels().includes(this.guidanceModel))) return;
+    const title = entry.title;
+    const currentGuidance = entry.guidance;
+    const session = this.guidanceSession;
+    const request = new AbortController();
+    this.guidanceRequest = request;
+    this.guidanceBusy.set(true);
+    this.guidanceError.set('');
+    this.guidancePicker.set(false);
+    this.sheetVisible.set(false);
+    this.notifications.loading($localize`:@@typeGuidanceGenerating:Generating reusable guidance from the selected source…`, {
+      id: 'document-type-guidance',
+      cancel: { label: ui('Cancel'), onClick: () => this.cancelGuidance() },
+    });
     try {
       const response = await this.api.request<DocumentTypeGuidanceResponse>('/document-types/guidance/suggest', {
         method: 'POST',
-        body: { sourceId: id, title: entry.title },
+        body: { sourceId: id, title, currentGuidance,
+          ...(this.guidanceProvider() === 'ollama' ? { model: this.guidanceModel } : {}) },
+        signal: request.signal,
       });
-      const current = this.form();
-      if (!current) return;
-      this.form.set({ ...current, guidance: response.guidance });
-      this.guidancePicker.set(false);
+      if (session === this.guidanceSession && this.form() === entry) {
+        if (entry.title !== title || entry.guidance !== currentGuidance) {
+          this.notifications.error($localize`:@@typeGuidanceDraftChanged:The type changed during generation. Generate a new proposal.`, {
+            id: 'document-type-guidance',
+          });
+        } else {
+          this.guidanceProposal.set(response.guidance);
+          this.notifications.success($localize`:@@typeGuidanceReady:Guidance proposal ready to review.`, {
+            id: 'document-type-guidance',
+            duration: Infinity,
+            action: {
+              label: $localize`:@@typeGuidanceReviewAction:Review`,
+              onClick: () => this.sheetVisible.set(true),
+            },
+          });
+        }
+      }
     } catch (error) {
-      this.sourceId = '';
-      this.guidanceError.set(error instanceof Error ? error.message : String(error));
+      if (session === this.guidanceSession && !request.signal.aborted) {
+        this.notifications.error($localize`:@@typeGuidanceFailed:Could not generate guidance from this source.`, {
+          id: 'document-type-guidance',
+          description: error instanceof Error ? error.message : String(error),
+          action: {
+            label: $localize`:@@typeGuidanceReturn:Return to type`,
+            onClick: () => this.sheetVisible.set(true),
+          },
+        });
+      }
     } finally {
-      this.guidanceBusy.set(false);
+      if (session === this.guidanceSession) {
+        this.guidanceRequest = undefined;
+        this.guidanceBusy.set(false);
+      }
     }
+  }
+
+  protected applyGuidance() {
+    const entry = this.form();
+    const proposal = this.guidanceProposal();
+    if (!entry || !proposal || this.guidanceBusy()) return;
+    this.form.set({ ...entry, guidance: proposal });
+    this.cancelGuidance();
+  }
+
+  protected cancelGuidance() {
+    ++this.guidanceSession;
+    this.guidanceRequest?.abort();
+    this.notifications.dismiss('document-type-guidance');
+    this.guidanceRequest = undefined;
+    this.guidanceBusy.set(false);
+    this.guidanceProposal.set(null);
+    this.guidancePicker.set(false);
+    this.sheetVisible.set(true);
   }
 
   protected guidanceSourceLabel(source: TeacherSource) {
