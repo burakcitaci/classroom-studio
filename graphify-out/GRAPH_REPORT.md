@@ -1,17 +1,17 @@
 # Graph Report - classroom-studio  (2026-12-31)
 
 ## Corpus Check
-- 266 files · ~184,260 words
+- 268 files · ~185,752 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 6, .toml 1, .example 1)
 
 ## Summary
-- 2647 nodes · 6952 edges · 124 communities (71 shown, 53 thin omitted)
-- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 447 edges (avg confidence: 0.86)
+- 2682 nodes · 7043 edges · 128 communities (74 shown, 54 thin omitted)
+- Extraction: 94% EXTRACTED · 6% INFERRED · 0% AMBIGUOUS · INFERRED: 456 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `9cb98f8b`
+- Built from commit: `14047451`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - DocumentContextInput
 - WorkspaceStore
 - GradingController
-- document-workspace.ts
+- workspace-store.ts
 - package.json
 - DataTable
 - Documented Teacher Workflow
@@ -41,37 +41,36 @@
 - ref_node_crypto
 - postgres
 - check
-- ClassLibraryPanel
+- ClassMaterialInput
 - app.module.ts
 - scripts Configuration
 - 3. Implement in order
 - assessment-validation.ts
-- studio-telemetry.ts
+- assessments-page.ts
 - zod
 - classrooms.ts
 - AssessmentEditor
-- Revision
 - ollama-adapters.test.mjs
 - api.test.mjs
 - GradingStore
-- generation.service.ts
+- Settings
 - .flush
-- qdrant-index.ts
-- documents.service.ts
+- documents.controller.ts
+- ClassLibraryPanel
 - dependencies
-- SourceCommandStorage
+- .constructor
 - QuestionCard
 - DocumentsApi
 - grading.test.mjs
 - studio-backup.mjs
 - GradingPanel
-- ClassroomsApi
-- src/index.ts
+- classrooms-api.ts
+- DocumentsService
 - CreateDocument
 - SourceMaterials
 - ClassroomsPage
 - .run
-- .constructor
+- SourcesService
 - retrieval.ts
 - Settings
 - ollama-generator.ts
@@ -88,63 +87,65 @@
 - extract-text.ts
 - .change
 - assessment-export.ts
-- postgres-audit-records.ts
-- assessment-brief.ts
+- AuditController
+- assessment-editor.ts
 - Settings
 - Classroom
-- generation-sources.ts
+- AuditDetailSheet
 - .enqueue
-- documents.controller.ts
+- Revision
 - ProviderError
-- StudioStore
+- GenerationWorker
 - AuditPage
-- postgres-documents.ts
+- StudioStore
 - DocumentHeader
 - TeacherLibraryPage
-- .storeFile
-- studio-store.ts
+- generation-sources.ts
+- postgres-database.ts
 - DocumentTypesManager
-- grading.ts
-- ref_node_fs
+- LessonInput
+- DocumentTypesController
+- audit.ts
 - App
-- source-storage.ts
-- @angular/core
+- grading.module.ts
+- Notifications
 - app.ts
-- .create
+- exports.controller.ts
 - grading.service.ts
 - compare-versions.ts
-- gemini-client.ts
-- TeacherAuthController
+- GenerationAudit
 - exam-grading-implementation-plan.md
 - build.mjs
 - @angular/core
+- .one
 - grading.service.ts
-- .transaction
-- Settings
+- VersionComparison
+- .read
 - GenerationApi
-- LessonInput
+- workspace-layout.browser.mjs
 - postgres-teacher-auth.ts
 - policy.ts
-- createLogger
 - Question
-- .export
 - Classroom Studio design system
 - TeacherAuthPage
-- brief.ts
-- StudioTelemetry
-- renumberTaskWarning
-- .list
+- src/index.ts
+- postgres-audit-records.ts
+- ReadinessIssue
+- AuditApi
+- StudioToaster
+- examStudentInstructions
+- fflate
 
 ## God Nodes (most connected - your core abstractions)
 1. `WorkspaceStore` - 154 edges
-2. `check()` - 60 edges
+2. `check()` - 61 edges
 3. `@angular/core` - 57 edges
 4. `Job` - 51 edges
 5. `ui()` - 51 edges
 6. `StudioStore` - 50 edges
 7. `AssessmentEditor` - 41 edges
-8. `GradingPanel` - 39 edges
-9. `Settings` - 39 edges
+8. `Settings` - 39 edges
+9. `GradingPanel` - 39 edges
 10. `Revision` - 38 edges
 
 ## Surprising Connections (you probably didn't know these)
@@ -152,61 +153,65 @@
   docs/exam-grading-implementation-plan.md → apps/api/src/persistence/studio-store.ts
 - `7 · Build the teacher workflow` --references--> `WorkspaceAutosave`  [INFERRED]
   docs/exam-grading-implementation-plan.md → apps/web/src/app/features/workspace/workspace-autosave.ts
+- `3. Separate classroom, source, and retrieval responsibilities` --references--> `BackgroundQueue`  [INFERRED]
+  docs/backend-clean-architecture-plan.md → apps/api/src/persistence/background-queue.ts
 - `3 · Extract typed answers and require teacher confirmation` --references--> `splitText()`  [INFERRED]
   docs/exam-grading-implementation-plan.md → apps/api/src/sources/source-text.ts
 - `Responsibilities and dependencies` --references--> `PostgresDatabase`  [INFERRED]
   AGENTS.md → apps/api/src/persistence/postgres-database.ts
-- `Responsibilities and dependencies` --references--> `WorkspaceStore`  [INFERRED]
-  AGENTS.md → apps/web/src/app/features/workspace/workspace-store.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (124 total, 53 thin omitted)
+## Communities (128 total, 54 thin omitted)
 
 ### Community 0 - "DocumentContextInput"
-Cohesion: 0.13
-Nodes (3): DocumentsService, DocumentWorkspace, StudioDocument
+Cohesion: 0.19
+Nodes (3): DocumentWorkspace, DocumentContextInput, StudioDocument
 
-### Community 3 - "document-workspace.ts"
-Cohesion: 0.15
-Nodes (6): generationAuditTitle, DocumentTabs, DocumentWorkspace, documentTabs, workspaceTabs, HlmSheet
+### Community 3 - "workspace-store.ts"
+Cohesion: 0.09
+Nodes (11): Submissions, generationAuditTitle, DocumentTabs, DocumentWorkspace, Copy, LibrarySection, ReviewMode, documentTabs (+3 more)
 
 ### Community 4 - "package.json"
-Cohesion: 0.06
-Nodes (45): devDependencies, @angular/build@22.2.6, @angular/compiler-cli@22.2.5, @angular-devkit/core@22.2.6, @angular-devkit/schematics@22.2.6, concurrently@10.0.7, nx@24.0.5, @nx/angular@24.0.5 (+37 more)
+Cohesion: 0.07
+Nodes (41): devDependencies, @angular/build@22.2.6, @angular/compiler-cli@22.2.5, @angular-devkit/core@22.2.6, @angular-devkit/schematics@22.2.6, concurrently@10.0.7, nx@24.0.5, @nx/angular@24.0.5 (+33 more)
 
 ### Community 6 - "Documented Teacher Workflow"
 Cohesion: 0.09
 Nodes (25): Workspace Shell, Assessment Brief, Retrieval Mode Selection, Assessment Editor, Question Regeneration Preview, Documents Page, Try a Sample Exam, Generation Audit (+17 more)
 
 ### Community 7 - "ClassroomsService"
-Cohesion: 0.12
-Nodes (4): ClassroomRepository, ClassroomsService, Classroom, Lesson
+Cohesion: 0.13
+Nodes (3): ClassroomRepository, ClassroomsService, Classroom
 
 ### Community 9 - "assessment-validation.ts"
-Cohesion: 0.16
-Nodes (20): assessmentDraftInstructions, assessmentDraftRequest(), assessmentRevisionInstructions, formatPatterns, taskInstruction(), afbAreas, assessmentRequirements(), requestedTaskCount() (+12 more)
+Cohesion: 0.18
+Nodes (18): assessmentDraftRequest(), formatPatterns, taskInstruction(), afbAreas, assessmentRequirements(), atlasPlaceholder(), requestedTaskCount(), abiturTaskSlots() (+10 more)
 
 ### Community 10 - "StudioController"
-Cohesion: 0.12
-Nodes (6): geminiSetup, sampleSchema, StudioController, StudioGemini, StudioModels, 5. Finish composition and enforce dependencies
+Cohesion: 0.13
+Nodes (5): geminiSetup, sampleSchema, StudioController, StudioModels, 5. Finish composition and enforce dependencies
 
 ### Community 11 - "hlm.ts"
-Cohesion: 0.10
-Nodes (27): classes(), updateClasses(), ClassesOptions, classListCache, cleanupManager(), ElementClassManager, elementClassManagers, hlm() (+19 more)
+Cohesion: 0.12
+Nodes (23): classes(), updateClasses(), ClassesOptions, classListCache, cleanupManager(), ElementClassManager, elementClassManagers, hlm() (+15 more)
 
 ### Community 12 - "PostgresClassrooms"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (3): classroomView(), lessonView(), PostgresClassrooms
 
 ### Community 13 - "classrooms-page.ts"
-Cohesion: 0.08
-Nodes (23): isAssessment(), ClassDocuments, ClassStudents, StudentRow, emptyClass, example, Form, TeacherSourceClass (+15 more)
+Cohesion: 0.12
+Nodes (16): ApiError, RequestOptions, StudioApi, ClassDocuments, emptyClass, example, Form, CurriculumChunk (+8 more)
+
+### Community 14 - "PostgresGenerationJobs"
+Cohesion: 0.15
+Nodes (3): jobFromRow(), PostgresGenerationJobs, decode()
 
 ### Community 15 - "api/src/main.ts"
-Cohesion: 0.15
-Nodes (13): AppModule, sessionToken(), localOnly(), bootstrap(), logger, logger, watchParentProcess(), severity (+5 more)
+Cohesion: 0.07
+Nodes (23): AppModule, sessionToken(), generationObserver, generationTracer, logger, localOnly(), bootstrap(), logger (+15 more)
 
 ### Community 16 - "verify Configuration"
 Cohesion: 0.09
@@ -221,28 +226,24 @@ Cohesion: 0.17
 Nodes (11): analytics, cache, defaultBase, cache, neverConnectToCloud, $schema, targetDefaults, build (+3 more)
 
 ### Community 20 - "Job"
-Cohesion: 0.09
-Nodes (5): GenerationJob, GenerationJobs, JobRow, GenerationAudit, Job
+Cohesion: 0.10
+Nodes (13): GenerationInput, GenerationJob, GenerationJobs, JobClaim, addUsage(), reviewDraft(), reviewPass(), briefLimits() (+5 more)
 
 ### Community 21 - "postgres-document-types.ts"
-Cohesion: 0.10
-Nodes (9): DocumentTypesController, DocumentTypeRepository, DocumentTypesService, DocumentTypeUpdate, duplicateTitle(), PostgresDocumentTypes, Row, view() (+1 more)
-
-### Community 22 - "ref_node_crypto"
-Cohesion: 0.11
-Nodes (3): @playwright/test, seedExam(), labels
+Cohesion: 0.13
+Nodes (14): cited(), CurriculumChunk, levels, suggestCurriculum(), DocumentTypeUpdate, duplicateTitle(), PostgresDocumentTypes, Row (+6 more)
 
 ### Community 23 - "postgres"
 Cohesion: 0.08
 Nodes (24): POSTGRES_DB, POSTGRES_PASSWORD, POSTGRES_USER, QDRANT__TELEMETRY_DISABLED, interval, retries, test, timeout (+16 more)
 
-### Community 25 - "ClassLibraryPanel"
-Cohesion: 0.07
-Nodes (7): PositionedTopic, LibraryClassrooms, ClassLibraryPanel, PendingFile, ClassLibrary, ClassMaterialInput, ClassTopic
+### Community 25 - "ClassMaterialInput"
+Cohesion: 0.14
+Nodes (3): ClassLibrary, ClassLibraryController, LibraryClassrooms
 
 ### Community 26 - "app.module.ts"
-Cohesion: 0.13
-Nodes (17): TeacherAuthModule, ClassroomsModule, StudioConfigModule, StudioConfig, DocumentTypesModule, DocumentsModule, ExportsModule, GenerationModule (+9 more)
+Cohesion: 0.16
+Nodes (11): AuditModule, StudioConfigModule, StudioConfig, DocumentsModule, ExportsModule, GenerationModule, ConfiguredGemini, GENERATOR (+3 more)
 
 ### Community 27 - "scripts Configuration"
 Cohesion: 0.18
@@ -253,68 +254,84 @@ Cohesion: 0.15
 Nodes (13): 0 · Prepare the branch, 1. Start with this acceptance test, 2. Boundaries in the current code, 2 · Persist grading separately from exam editing, 3 · Extract typed answers and require teacher confirmation, 3. Implement in order, 4 · Implement a manual grading path and the HTTP surface, 4. Release checks for grading quality and privacy (+5 more)
 
 ### Community 29 - "assessment-validation.ts"
-Cohesion: 0.18
-Nodes (21): atlasPlaceholder(), addressesTopic(), genericTitleWords, sourceCoverageIssues(), titleTopics(), words(), copiesTeacherGuidance(), draftIssue() (+13 more)
+Cohesion: 0.19
+Nodes (20): addressesTopic(), genericTitleWords, sourceCoverageIssues(), titleTopics(), words(), copiesTeacherGuidance(), draftIssue(), InvalidAssessmentError (+12 more)
 
-### Community 30 - "studio-telemetry.ts"
-Cohesion: 0.13
-Nodes (13): generationObserver, generationTracer, logger, requestLogger, requestTracer, sdkLogger, createTracer(), @opentelemetry/api@1.9.0 (+5 more)
+### Community 30 - "assessments-page.ts"
+Cohesion: 0.15
+Nodes (13): isAssessment(), DocumentExport, BulkDelete, RemoteTablePage, SortDirection, TableColumn, TableMenuAction, TablePageRequest (+5 more)
 
 ### Community 31 - "zod"
-Cohesion: 0.12
-Nodes (17): updateSchema, enqueueSchema, Params, PrivateResponse, editSchema, ClassLibrary, ClassLibraryController, uploadSchema (+9 more)
+Cohesion: 0.14
+Nodes (17): suggestionSchema, updateSchema, enqueueSchema, Params, PrivateResponse, editSchema, uploadSchema, MAX_UPLOAD (+9 more)
 
 ### Community 32 - "classrooms.ts"
-Cohesion: 0.14
-Nodes (16): classChanges, ClassChat, demoChanges(), isClassRequest(), missingFields(), archiveSchema, ClassChatReply, ClassChatRequest (+8 more)
-
-### Community 34 - "Revision"
-Cohesion: 0.14
-Nodes (3): RevisionRow, VersionHistory, Revision
+Cohesion: 0.11
+Nodes (21): classChanges, ClassChat, demoChanges(), isClassRequest(), missingFields(), archiveSchema, ClassChatReply, ClassChatRequest (+13 more)
 
 ### Community 37 - "api.test.mjs"
-Cohesion: 0.12
-Nodes (16): docx@9.15.3, docx, client, start(), terminalJob(), apiClient(), authenticate(), json() (+8 more)
+Cohesion: 0.17
+Nodes (14): docx, client, start(), terminalJob(), apiClient(), authenticate(), json(), send() (+6 more)
 
 ### Community 38 - "GradingStore"
 Cohesion: 0.08
 Nodes (3): GradingApi, GradingStore, Paper
 
-### Community 39 - "generation.service.ts"
-Cohesion: 0.10
-Nodes (19): ModelAssessment, generationPromptVersion(), PROMPT_VERSION, Generator, GenerationRequests, addUsage(), DraftReview, ReviewDependencies (+11 more)
+### Community 39 - "Settings"
+Cohesion: 0.14
+Nodes (8): CreateDocumentInput, DocumentClassrooms, DocumentMaterials, DocumentTypes, ClassLibrary, countWordingChanges(), readinessIssues(), Settings
 
-### Community 43 - "qdrant-index.ts"
-Cohesion: 0.21
-Nodes (7): countResponse, deleteResponse, embeddingResponse, hitsResponse, QdrantIndex, Hit, Passage
+### Community 43 - "documents.controller.ts"
+Cohesion: 0.14
+Nodes (13): commitSchema, createSchema, duplicateSchema, fileSchema, logger, renameSchema, restoreSchema, saveWorkingSchema (+5 more)
 
-### Community 44 - "documents.service.ts"
-Cohesion: 0.21
-Nodes (6): CreateDocumentInput, ClassDocumentSelection, DocumentContextInput, DocumentPage, DocumentSearch, countWordingChanges()
+### Community 44 - "ClassLibraryPanel"
+Cohesion: 0.13
+Nodes (3): PositionedTopic, ClassLibraryPanel, ClassTopic
 
 ### Community 45 - "dependencies"
-Cohesion: 0.07
-Nodes (28): dependencies, @angular/cdk@22.2.6, @angular/common@22.2.5, @angular/compiler@22.2.5, @angular/core@22.2.5, @angular/forms@22.2.5, @angular/localize@22.2.5, @angular/platform-browser@22.2.5 (+20 more)
+Cohesion: 0.05
+Nodes (39): dependencies, @angular/cdk@22.2.6, @angular/common@22.2.5, @angular/compiler@22.2.5, @angular/core@22.2.5, @angular/forms@22.2.5, @angular/localize@22.2.5, @angular/platform-browser@22.2.5 (+31 more)
 
 ### Community 50 - "studio-backup.mjs"
 Cohesion: 0.18
 Nodes (11): config, create(), inspect(), optionalTables, originals(), positioned, restore(), restoreRecords() (+3 more)
 
-### Community 53 - "src/index.ts"
-Cohesion: 0.08
-Nodes (30): Section, applyQuestionPreview(), evidenceFor(), Section, AfbLevel, operators, questionOperator(), Copy (+22 more)
+### Community 52 - "classrooms-api.ts"
+Cohesion: 0.07
+Nodes (4): ClassStudents, ClassroomsApi, PaperStudent, Student
+
+### Community 53 - "DocumentsService"
+Cohesion: 0.16
+Nodes (4): DocumentChanges, DocumentsService, DocumentSearch, DocumentActivity
 
 ### Community 56 - "ClassroomsPage"
 Cohesion: 0.05
 Nodes (4): AssessmentsPage, ClassroomsPage, DocumentsPage, DocumentSummary
 
+### Community 58 - "SourcesService"
+Cohesion: 0.09
+Nodes (8): Chunk, SourceRow, SourceCommandStorage, Upload, SourcesService, PendingFile, Review findings, ClassMaterialInput
+
 ### Community 59 - "retrieval.ts"
-Cohesion: 0.20
-Nodes (15): closeText(), cosine(), DemoIndex, formatId(), isReferenceBoilerplate(), isTaskOnlyPassage(), keywordRank(), retrieve() (+7 more)
+Cohesion: 0.06
+Nodes (31): countResponse, deleteResponse, embeddingResponse, hitsResponse, QdrantIndex, closeText(), cosine(), DemoIndex (+23 more)
+
+### Community 60 - "Settings"
+Cohesion: 0.13
+Nodes (4): contextView(), PostgresDocuments, encode(), now()
 
 ### Community 61 - "ollama-generator.ts"
-Cohesion: 0.11
-Nodes (24): modelAssessmentSchema, modelQuestion, ModelQuestion, replacementQuestionSchema, DemoGenerator, ecosystem, localization, pastExamFactInstructions (+16 more)
+Cohesion: 0.10
+Nodes (23): ModelAssessment, modelAssessmentSchema, modelQuestion, ModelQuestion, replacementQuestionSchema, DemoGenerator, ecosystem, localization (+15 more)
+
+### Community 63 - "TeacherAuthController"
+Cohesion: 0.15
+Nodes (3): PostgresTeacherAuth, scrypt, TeacherAuthController
+
+### Community 64 - "Notifications"
+Cohesion: 0.19
+Nodes (3): GenerationTracker, isActive(), JobSummary
 
 ### Community 65 - ".prettierrc.json"
 Cohesion: 0.29
@@ -325,7 +342,7 @@ Cohesion: 0.40
 Nodes (4): Answer, Outcome, Q: please analyze my repo backend and frontend: what could you improve? usability, new features, simplicity, consistency?, Source Nodes
 
 ### Community 70 - "Scope"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (9): ListRecord, RecordData, Scope, PostgresGradingStore, NewPaper, PaperHeader, PaperIdentity, PaperReview (+1 more)
 
 ### Community 71 - "smoke-ollama.mjs"
@@ -337,136 +354,132 @@ Cohesion: 0.14
 Nodes (17): extractText(), MAX_TEXT, readEntry(), readZip(), submissionPdf(), wordText(), run(), normalize() (+9 more)
 
 ### Community 74 - "assessment-export.ts"
+Cohesion: 0.25
+Nodes (12): Copy, escape(), exportDocx(), exportPrint(), lines(), paragraph(), presentation(), printContent() (+4 more)
+
+### Community 76 - "assessment-editor.ts"
+Cohesion: 0.15
+Nodes (20): Section, evidenceFor(), Section, AfbLevel, operators, questionOperator(), stateNames, GenerationControls (+12 more)
+
+### Community 81 - "Revision"
 Cohesion: 0.18
-Nodes (14): Copy, escape(), exportDocx(), exportPrint(), lines(), paragraph(), presentation(), printContent() (+6 more)
+Nodes (3): RevisionRow, VersionHistory, Revision
 
-### Community 75 - "postgres-audit-records.ts"
-Cohesion: 0.14
-Nodes (7): AuditController, AuditModule, AuditRecords, AuditService, AuditResult, AuditRow, orderBy
+### Community 82 - "ProviderError"
+Cohesion: 0.08
+Nodes (31): ProviderError, assessmentDraftInstructions, assessmentRevisionInstructions, pastExamFactInstructions, pastExamFactSchema, quotedExamEvidence(), simplerWordingInstructions, simplerWordingSchema (+23 more)
 
-### Community 76 - "assessment-brief.ts"
-Cohesion: 0.26
-Nodes (10): authCopy, stateNames, GenerationControls, HlmCheckbox, HlmField, HlmInput, HlmNativeSelect, HlmRadio (+2 more)
+### Community 83 - "GenerationWorker"
+Cohesion: 0.15
+Nodes (3): GenerationWorker, BackgroundQueue, SourceWorker
 
-### Community 79 - "generation-sources.ts"
+### Community 85 - "StudioStore"
+Cohesion: 0.17
+Nodes (11): ApplicationError, ClassroomsModule, ClassroomRow, DocumentTypesModule, PersistenceModule, ContextRow, DocumentRow, StudioStore (+3 more)
+
+### Community 88 - "generation-sources.ts"
 Cohesion: 0.24
 Nodes (9): factPassages(), isExamReference(), GenerationSource, GenerationSourceReader, prepareGenerationSources(), chunksForSource(), sourceText(), SourceRequest (+1 more)
 
-### Community 81 - "documents.controller.ts"
-Cohesion: 0.14
-Nodes (13): commitSchema, createSchema, duplicateSchema, fileSchema, logger, renameSchema, restoreSchema, saveWorkingSchema (+5 more)
-
-### Community 82 - "ProviderError"
-Cohesion: 0.15
-Nodes (13): ProviderError, defaultSampling, generationParameters(), ChatRequest, chatResponse, installedModels, isRepetitionAbort(), modelInfo (+5 more)
-
-### Community 83 - "StudioStore"
-Cohesion: 0.09
-Nodes (11): Responsibilities and dependencies, GenerationService, GenerationWorker, BackgroundQueue, logger, retryDelays, StudioStore, SourceProcessor (+3 more)
-
-### Community 84 - "AuditPage"
-Cohesion: 0.05
-Nodes (11): AuditApi, AuditDetailSheet, AuditPage, AuditPage, AuditRecord, AuditReviewPass, AuditSearch, auditSearchSchema (+3 more)
-
-### Community 85 - "postgres-documents.ts"
-Cohesion: 0.15
-Nodes (7): ContextRow, contextView(), DocumentRow, decode(), documentKind(), canRepairDraft(), DocumentActivity
-
-### Community 89 - "studio-store.ts"
-Cohesion: 0.09
-Nodes (18): ClassroomRow, ExportDocument, copySchema, ExportsController, formatSchema, logger, migrationDirectory, migrationFiles() (+10 more)
+### Community 89 - "postgres-database.ts"
+Cohesion: 0.17
+Nodes (11): JobRow, migrationFiles(), 0. Establish the baseline, 1. Pilot with document types, 2. Establish the document and export boundary, 3. Separate classroom, source, and retrieval responsibilities, 4. Separate the generation workflow from its worker and adapters, Backend Clean Architecture execution plan (+3 more)
 
 ### Community 90 - "DocumentTypesManager"
-Cohesion: 0.15
+Cohesion: 0.11
 Nodes (3): DocumentTypesManager, DocumentTypesStore, DocumentType
 
-### Community 92 - "grading.ts"
-Cohesion: 0.18
-Nodes (9): answers, createPaperSchema, edit, paperHeaderSchema, paperIdentitySchema, reviewSchema, scaleSchema, studentSchema (+1 more)
+### Community 93 - "audit.ts"
+Cohesion: 0.33
+Nodes (5): AuditReviewPass, auditSearchSchema, auditSorts, AuditStage, auditStages
 
-### Community 93 - "ref_node_fs"
-Cohesion: 0.32
-Nodes (3): extractFile(), LocalSourceFiles, readSubmission()
-
-### Community 96 - "source-storage.ts"
-Cohesion: 0.12
-Nodes (8): ExtractedText, PendingSource, SourceFiles, SourceProcessingStorage, SourceToCopy, SourceTransactions, LibraryMaterial, ClassMaterial
-
-### Community 97 - "@angular/core"
-Cohesion: 0.16
-Nodes (8): Notifications, ApiError, RequestOptions, StudioApi, DocumentExport, Copy, downloadJson(), @angular/core
+### Community 96 - "grading.module.ts"
+Cohesion: 0.21
+Nodes (5): GradingModule, GRADING_PROVIDER, extractFile(), LocalSourceFiles, readSubmission()
 
 ### Community 98 - "app.ts"
 Cohesion: 0.13
-Nodes (27): TeacherProfile, initializeLocale(), InterfaceLocale, interfaceLocale, rememberLocale(), requested, labels, ui() (+19 more)
+Nodes (21): TeacherProfile, initializeLocale(), InterfaceLocale, interfaceLocale, rememberLocale(), requested, labels, ui() (+13 more)
+
+### Community 99 - "exports.controller.ts"
+Cohesion: 0.22
+Nodes (6): ExportData, ExportDocument, StudentMaterial, copySchema, ExportsController, formatSchema
 
 ### Community 100 - "grading.service.ts"
-Cohesion: 0.19
+Cohesion: 0.20
 Nodes (8): checkMapping(), conflict(), empty(), GradingService, GradingStore, requireValid(), rubric(), validateReview()
 
 ### Community 101 - "compare-versions.ts"
-Cohesion: 0.17
-Nodes (8): compare(), settings(), fields, locate(), Located, orderAmongShared(), VersionComparison, describe()
-
-### Community 102 - "gemini-client.ts"
-Cohesion: 0.28
-Nodes (6): canReviewWithGemini(), modelEndpoint(), responseSchema, reviewWithGemini(), { $schema: _dialect, ...geminiResponseSchema }, reviewOutputSchema
+Cohesion: 0.32
+Nodes (6): compare(), settings(), fields, locate(), Located, orderAmongShared()
 
 ### Community 104 - "exam-grading-implementation-plan.md"
-Cohesion: 0.13
-Nodes (10): Classroom Studio engineering guide, Code and refactoring, Definition of done and continuous improvement, Reliability and security, Testing and quality gates, Working in this repository, ApplicationError, ApplicationErrorFilter (+2 more)
+Cohesion: 0.15
+Nodes (5): ApplicationErrorFilter, statusByKind, logger, retryDelays, @nestjs/core
 
 ### Community 105 - "build.mjs"
-Cohesion: 0.22
-Nodes (8): config, configPath, diagnostics, nodeImports(), runtimePath(), visit(), parsed, program
+Cohesion: 0.18
+Nodes (10): config, configPath, diagnostics, nodeImports(), runtimePath(), visit(), parsed, program (+2 more)
 
 ### Community 106 - "@angular/core"
-Cohesion: 0.11
-Nodes (11): AssessmentProgress, studentCopy, gradingCopy, PaperRow, PaperStudent, approvedVersions(), finalizedScores(), Submissions (+3 more)
+Cohesion: 0.17
+Nodes (13): AssessmentProgress, StudentRow, studentCopy, gradingCopy, PaperRow, approvedVersions(), finalizedScores(), HlmButton (+5 more)
 
 ### Community 108 - "grading.service.ts"
-Cohesion: 0.17
-Nodes (14): Change, Grader, paperHeader(), asksToChangeGrading(), DemoGrader, OllamaGrader, schema, 1 · Define the grading contract and deterministic rules (+6 more)
+Cohesion: 0.11
+Nodes (20): Grader, asksToChangeGrading(), DemoGrader, OllamaGrader, schema, 1 · Define the grading contract and deterministic rules, 5 · Add a narrow, local grading provider, answers (+12 more)
 
-### Community 110 - "Settings"
-Cohesion: 0.24
-Nodes (7): ExportData, GenerationInput, JobClaim, encode(), Side, Assessment, Settings
+### Community 109 - "VersionComparison"
+Cohesion: 0.32
+Nodes (3): Side, VersionComparison, describe()
+
+### Community 111 - "GenerationApi"
+Cohesion: 0.12
+Nodes (8): Classroom Studio engineering guide, Code and refactoring, Definition of done and continuous improvement, Reliability and security, Responsibilities and dependencies, Testing and quality gates, Working in this repository, GenerationApi
 
 ### Community 113 - "postgres-teacher-auth.ts"
-Cohesion: 0.31
-Nodes (6): loginSchema, registerSchema, Teacher, berlinSchools, countries, federalStates
+Cohesion: 0.21
+Nodes (7): loginSchema, registerSchema, Teacher, TeacherAuthModule, berlinSchools, countries, federalStates
 
 ### Community 114 - "policy.ts"
-Cohesion: 0.36
-Nodes (5): aiScores(), mapAnswers(), score(), Criterion, gradeFromPoints()
+Cohesion: 0.27
+Nodes (7): Change, paperHeader(), aiScores(), mapAnswers(), score(), Criterion, gradeFromPoints()
 
 ### Community 118 - "Classroom Studio design system"
 Cohesion: 0.33
 Nodes (6): Classroom Studio design system, Foundation, Frontend checks, Page layout and tables, Shared Angular components, Status and feedback
 
-### Community 120 - "brief.ts"
-Cohesion: 0.21
-Nodes (9): abiturTaskExample, kinds, singleTaskReference(), topicTextLimit, warningLengthLimit, warningTaskNumber(), documentTypeInputSchema, DocumentTypeSnapshot (+1 more)
+### Community 120 - "src/index.ts"
+Cohesion: 0.08
+Nodes (29): applyQuestionPreview(), Brief, briefSchema, examQualityCheck(), singleTaskReference(), topicTextLimit, warningLengthLimit, warningTaskNumber() (+21 more)
+
+### Community 121 - "postgres-audit-records.ts"
+Cohesion: 0.23
+Nodes (8): AuditRecords, AuditService, AuditResult, AuditRow, orderBy, PostgresAuditRecords, AuditPage, AuditSearch
+
+### Community 129 - "fflate"
+Cohesion: 0.33
+Nodes (4): fflate@0.8.3, engines, node, fflate
 
 ## Knowledge Gaps
 - **10 isolated node(s):** `Question Regeneration Preview`, `Source Materials`, `Demo Mode`, `Shared Contract Schemas`, `Studio HTTP Client` (+5 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 793 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **53 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 802 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **54 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `WorkspaceStore` connect `WorkspaceStore` to `DocumentContextInput`, `document-workspace.ts`, `assessment-validation.ts`, `classrooms-page.ts`, `Revision`, `.publish`, `.flush`, `src/index.ts`, `Notifications`, `.change`, `.change`, `assessment-brief.ts`, `StudioStore`, `.saveQuestion`, `app.ts`, `@angular/core`, `Settings`, `Question`?**
-  _High betweenness centrality (0.113) - this node is a cross-community bridge._
+- **Why does `WorkspaceStore` connect `WorkspaceStore` to `DocumentContextInput`, `workspace-store.ts`, `classrooms-page.ts`, `Job`, `assessments-page.ts`, `.saveQuestion`, `.publish`, `Settings`, `.flush`, `Notifications`, `.change`, `.change`, `assessment-editor.ts`, `Revision`, `app.ts`, `@angular/core`, `GenerationApi`, `Question`, `src/index.ts`?**
+  _High betweenness centrality (0.107) - this node is a cross-community bridge._
 - **What connects `Question Regeneration Preview`, `Source Materials`, `Demo Mode` to the rest of the system?**
   _10 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `DocumentContextInput` be split into smaller, more focused modules?**
-  _Cohesion score 0.12903225806451613 - nodes in this community are weakly interconnected._
-- **Why does `GradingPanel` connect `GradingPanel` to `classrooms-page.ts`, `@angular/core`?**
-  _High betweenness centrality (0.050) - this node is a cross-community bridge._
 - **Should `WorkspaceStore` be split into smaller, more focused modules?**
-  _Cohesion score 0.047474747474747475 - nodes in this community are weakly interconnected._
-- **Why does `@angular/core` connect `@angular/core` to `document-workspace.ts`, `package.json`, `hlm.ts`, `classrooms-page.ts`, `dependencies`, `src/index.ts`, `assessment-brief.ts`, `app.ts`, `@angular/core`?**
-  _High betweenness centrality (0.046) - this node is a cross-community bridge._
-- **Should `document-workspace.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.14705882352941177 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.04251700680272109 - nodes in this community are weakly interconnected._
+- **Why does `check()` connect `check` to `GradingController`, `StudioController`, `ClassMaterialInput`, `zod`, `classrooms.ts`, `documents.controller.ts`, `SourcesController`, `TeacherAuthController`, `DocumentsController`, `AuditController`, `.enqueue`, `DocumentTypesController`, `exports.controller.ts`, `.one`, `postgres-teacher-auth.ts`, `.export`?**
+  _High betweenness centrality (0.065) - this node is a cross-community bridge._
+- **Should `workspace-store.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.09259259259259259 - nodes in this community are weakly interconnected._
+- **Why does `@angular/core` connect `classrooms-page.ts` to `workspace-store.ts`, `package.json`, `hlm.ts`, `assessments-page.ts`, `dependencies`, `assessment-editor.ts`, `app.ts`, `@angular/core`?**
+  _High betweenness centrality (0.050) - this node is a cross-community bridge._
+- **Should `package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.06533776301218161 - nodes in this community are weakly interconnected._

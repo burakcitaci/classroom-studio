@@ -55,7 +55,7 @@ export class App implements OnInit {
   private readonly workspace = inject(WorkspaceStore);
   private readonly api = inject(StudioApi);
   protected readonly authState = signal<'checking' | 'auth' | 'ready'>('checking');
-  protected readonly path = location.pathname;
+  protected get path() { return location.pathname; }
   protected readonly libraryTitle = $localize`:@@teacherLibraryNav:Knowledge base`;
   protected readonly authCopy = authCopy;
   protected readonly teacher = signal<TeacherProfile | null>(null);
@@ -80,6 +80,7 @@ export class App implements OnInit {
   ] as const;
 
   protected get currentDestination() {
+    if (this.path === '/library') return null;
     if (this.vm.doc && this.vm.tab === 'submissions') return 'assessments';
     return this.vm.section;
   }
@@ -90,7 +91,10 @@ export class App implements OnInit {
     if (section === 'documents') void this.vm.open(undefined, 'brief', true);
     else void this.vm.openLibrary(section, true);
   }
-  protected openTeacherLibrary() { location.assign('/library'); }
+  protected openTeacherLibrary() {
+    this.mobileMenu.set(false);
+    history.pushState(null, '', '/library?lang=' + this.locale);
+  }
   protected async signOut() {
     try { await this.api.request('/auth/logout', { method: 'POST' }); }
     finally { location.assign('/login'); }

@@ -4,7 +4,8 @@
 <a href="#main-content" (click)="$event.preventDefault(); main.focus()" class="skip-link" i18n="@@skipMain">Skip to content</a>
 <ng-template #navigation let-mobile="mobile">
   <nav class="nav-group" aria-label="Workspace" i18n-aria-label="@@ui_4ca0a75c2b7f">
-    <button class="nav-item" type="button" [class.active]="path === '/library'" (click)="openTeacherLibrary()">
+    <button class="nav-item" type="button" [class.active]="path === '/library'"
+      [attr.aria-current]="path === '/library' ? 'page' : null" (click)="openTeacherLibrary()">
       <studio-icon name="docs" /><span>{{ libraryTitle }}</span>
     </button>
     @for (destination of destinations; track destination.id) {

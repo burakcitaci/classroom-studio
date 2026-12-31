@@ -1,5 +1,28 @@
 import { test, expect } from '@playwright/test';
 
+test('opening the knowledge base does not reload the app or keep another destination active', async ({ page }) => {
+  await page.goto('/?lang=de');
+  const sidebar = page.locator('.sidebar');
+  const classes = sidebar.getByRole('button', { name: 'Klassen', exact: true });
+  const knowledgeBase = sidebar.getByRole('button', { name: 'Wissensdatenbank', exact: true });
+  await expect(classes).toHaveAttribute('aria-current', 'page');
+  let reloaded = false;
+  page.once('load', () => { reloaded = true; });
+  await knowledgeBase.click();
+  await expect(page.getByRole('heading', { name: 'Meine Wissensdatenbank' })).toBeVisible();
+  await expect(knowledgeBase).toHaveAttribute('aria-current', 'page');
+  await expect(classes).not.toHaveAttribute('aria-current', 'page');
+  expect(reloaded).toBe(false);
+});
+
+test('sidebar navigation leaves the knowledge base page', async ({ page }) => {
+  await page.goto('/library?lang=de');
+  await expect(page.getByRole('heading', { name: 'Meine Wissensdatenbank' })).toBeVisible();
+  await page.locator('.sidebar').getByRole('button', { name: 'Klassen', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Klassen', exact: true })).toBeVisible();
+  await expect(page).not.toHaveURL(/\/library/);
+});
+
 test('teacher knowledge base uploads a file and links it to a class', async ({ page }) => {
   const classroom = await (await page.request.post('/api/classes', {
     data: { title: 'Library class', subject: 'Geography', grade: '10' },
