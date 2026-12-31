@@ -200,6 +200,55 @@ test('plans a class and a lesson, reuses lesson context and finds the document a
   await expect(page.getByRole('button', { name: 'Create document', exact: true })).toBeVisible();
 });
 
+test('a document can choose existing teacher sources and deselect them without unlinking', async ({ page }) => {
+  const classroom = await (await page.request.post('/api/classes', {
+    data: { title: 'Source picker class', subject: 'Geography', grade: '10' },
+  })).json();
+  const document = await (await page.request.post('/api/documents', {
+    data: { kind: 'Worksheet', context: { classId: classroom.id, lessonId: null } },
+  })).json();
+  const upload = await (await page.request.post('/api/library/upload', { multipart: {
+    file: { name: 'weather-map.txt', mimeType: 'text/plain', buffer: Buffer.from('Weather maps show pressure and wind.') },
+  } })).json();
+  const second = await (await page.request.post('/api/library/upload', { multipart: {
+    file: { name: 'cloud-map.txt', mimeType: 'text/plain', buffer: Buffer.from('Cloud maps show the weather.') },
+  } })).json();
+  expect(upload.id).toBeTruthy();
+  await expect.poll(async () => {
+    const sources = await (await page.request.get('/api/library')).json();
+    return [upload.id, second.id].every((id) => sources.find((item) => item.id === id)?.status === 'ready');
+  }).toBe(true);
+  await page.goto('/?document=' + document.id + '&view=brief&lang=en');
+  const choose = page.getByRole('button', { name: 'Choose from knowledge base', exact: true });
+  await expect(choose).toBeVisible();
+  await choose.click();
+  const picker = page.getByRole('dialog', { name: 'Choose from knowledge base' });
+  await picker.getByRole('checkbox').nth(0).check();
+  await picker.getByRole('checkbox').nth(1).check();
+  await picker.getByRole('button', { name: 'Add selected materials' }).click();
+  await expect(page.getByText('2 selected')).toBeVisible();
+  await expect(page.getByText('weather-map.txt', { exact: true }).first()).toBeVisible();
+  const removedName = await page.getByRole('button', { name: 'Remove from selection' }).first().locator('..').locator('span').textContent();
+  expect(removedName).toBeTruthy();
+  await page.getByRole('button', { name: 'Remove from selection' }).first().click();
+  await expect(page.getByText('1 selected')).toBeVisible();
+  await choose.click();
+  await picker.getByRole('checkbox', { name: new RegExp(removedName.trim()) }).check();
+  await picker.getByRole('button', { name: 'Add selected materials' }).click();
+  await expect(page.getByText('2 selected')).toBeVisible();
+  await page.getByRole('button', { name: 'Remove from selection' }).first().click();
+  await expect(page.getByText('1 selected')).toBeVisible();
+  const classLibrary = await (await page.request.get('/api/classes/' + classroom.id + '/library')).json();
+  expect([upload.id, second.id].every((id) => classLibrary.materials.some((item) => item.id === id))).toBe(true);
+  await page.getByLabel('Upload source files').setInputFiles({
+    name: 'new-source.txt', mimeType: 'text/plain', buffer: Buffer.from('A new source for this document.'),
+  });
+  await expect(page.getByText('2 selected')).toBeVisible();
+  const teacherLibrary = await (await page.request.get('/api/library')).json();
+  expect(teacherLibrary.some((item) => item.name === 'new-source' && item.file_ext === '.txt' &&
+    item.linked_classes.some((link) => link.class_id === classroom.id))).toBe(true);
+});
+
 test('class materials and duplicates can be reused from a filed document', async ({ page }) => {
   const createdClass = await (
     await page.request.post('/api/classes', { data: { title: 'Reusable geography', subject: 'Geography', grade: '7' } })

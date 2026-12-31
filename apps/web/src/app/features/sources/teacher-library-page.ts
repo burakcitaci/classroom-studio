@@ -18,6 +18,7 @@ export interface TeacherSource {
   extension?: string | null;
   chunk_count?: number | null;
   chunkCount?: number | null;
+  material_id?: string | null;
   linked_classes?: TeacherSourceClass[] | string | null;
 }
 

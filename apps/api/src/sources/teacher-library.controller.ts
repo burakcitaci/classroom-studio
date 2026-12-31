@@ -17,7 +17,7 @@ export class TeacherLibraryController {
   @Get('library')
   list() {
     return this.store.all(
-      `SELECT s.id, s.name, s.type, s.file_ext, s.status, s.position, s.archived,
+      `SELECT s.id, s.name, s.type, s.file_ext, s.status, s.position, s.archived, s.material_id,
         (SELECT count(*)::int FROM chunks WHERE source_id = s.id) AS chunk_count,
         (SELECT count(*)::int FROM chunks WHERE source_id = s.id) AS "chunkCount",
         (s.doc_id IS NULL AND s.status IN ('ready', 'error') AND count(m.source_id) = 0 AND NOT EXISTS

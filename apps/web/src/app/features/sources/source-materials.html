@@ -37,7 +37,26 @@
         i18n="@@ui_524932e050e3"
         >Browse files</button
       >
+      <button hlmBtn variant="outline" size="sm" type="button"
+        [disabled]="!doc.context || vm.busy || vm.uploading"
+        (click)="openLibraryPicker()" i18n="@@sourceChooseFromLibrary"
+        >Choose from knowledge base</button>
     </div>
+    @if (!doc.context) {
+      <p class="form-help" i18n="@@sourceLibraryNeedsClass">Assign this document to a class to use sources from your knowledge base.</p>
+    }
+    @if (selectedMaterials().length) {
+      <div class="grid gap-2 mt-3">
+        <h3 class="font-medium" i18n="@@sourceSelectedMaterials">Selected materials</h3>
+        @for (source of selectedMaterials(); track source.id) {
+          <div class="flex items-center justify-between gap-2">
+            <span>{{ source.name }}</span>
+            <button hlmBtn variant="ghost" size="sm" type="button" (click)="vm.selectSource(source, false)"
+              i18n="@@sourceDeselectMaterial">Remove from selection</button>
+          </div>
+        }
+      </div>
+    }
     <div class="source-list">
       @for (source of vm.activeSources; track source.id) {
         <div class="source-card">
@@ -187,4 +206,30 @@
     }
     </details>
   </section>
+  @if (libraryPickerOpen()) {
+    <studio-teacher-dialog i18n-title="@@sourceLibraryPickerTitle" title="Choose from knowledge base"
+      [busy]="libraryBusy()" (closed)="libraryPickerOpen.set(false)">
+      <label hlmField>
+        <span i18n="@@sourceLibrarySearch">Search sources</span>
+        <input hlmInput type="search" [ngModel]="librarySearch()" (ngModelChange)="librarySearch.set($event)" />
+      </label>
+      @if (libraryError()) { <p role="alert" class="text-destructive">{{ libraryError() }}</p> }
+      <div class="grid gap-2 mt-3">
+        @for (source of libraryMatches(); track source.id) {
+          <label class="flex items-center gap-2">
+            <input hlmCheckbox type="checkbox" [checked]="libraryChoices().includes(source.id)"
+              [disabled]="source.status !== 'ready' || source.archived || libraryBusy() || alreadyAttached(source)"
+              (change)="toggleLibraryChoice(source.id, $any($event.target).checked)" />
+            <span class="flex-1">{{ source.name }}</span>
+            <span class="text-sm text-muted-foreground">{{ sourceType(source) }}
+              @if (source.chunk_count ?? source.chunkCount; as count) { · {{ count }} Chunks }
+            </span>
+            @if (linkedToClass(source)) { <span hlmBadge i18n="@@sourceAlreadyInClass">Already in class</span> }
+          </label>
+        } @empty { <p i18n="@@sourceLibraryNoMatches">No matching sources.</p> }
+      </div>
+      <button hlmBtn type="button" class="mt-3" [disabled]="!libraryChoices().length || libraryBusy() || !hasRoomForChoices()"
+        (click)="addLibraryChoices()" i18n="@@sourceAddSelectedMaterials">Add selected materials</button>
+    </studio-teacher-dialog>
+  }
 }
