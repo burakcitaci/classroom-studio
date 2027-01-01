@@ -104,7 +104,7 @@
               i18n="@@examExportFormats">More export formats</button>
           </div>
         </details>
-      <button hlmBtn type="button" variant="default" size="sm" class="document-action ready-action"
+      <button hlmBtn type="button" variant="workflow" size="sm" class="document-action ready-action"
         [disabled]="vm.examApprovalDisabled"
         [attr.title]="vm.examPointsMismatch ? pointsApprovalHelp : vm.openExamChecks ? approvalHelp : null"
         (click)="vm.approveExam()">

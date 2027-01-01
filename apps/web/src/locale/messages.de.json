@@ -1291,6 +1291,11 @@
     "deleteClassesHelp": "Diese leeren Klassen dauerhaft löschen? Klassen mit Unterrichtsstunden, Lernenden, Themen, Materialien oder Dokumenten müssen aufbewahrt oder archiviert werden.",
     "deleteClasses": "Ausgewählte Klassen löschen",
     "deleteDocumentsHelp": "Diese Dokumente und ihre Entwurfsfassungen dauerhaft löschen? Freigegebene Prüfungen, Schülerarbeiten, Quellen und der Generierungsverlauf sind geschützt.",
-    "deleteDocuments": "Ausgewählte Dokumente löschen"
+    "deleteDocuments": "Ausgewählte Dokumente löschen",
+    "practicePreset": "Übungsklausur",
+    "customPresetName": "Individuell",
+    "localRetry": "Erneut versuchen",
+    "operatorUnknown": "Operator nicht erkannt",
+    "criterionNumber": "Kriterium {$INTERPOLATION}"
   }
 }

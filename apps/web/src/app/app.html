@@ -129,7 +129,9 @@
       }
     </nav>
     @if (vm.doc) {
+      @if (!vm.hasEditorEdits || vm.savingChanges || vm.saveFailed) {
       <studio-save-indicator [dirty]="vm.dirty" [saving]="vm.savingChanges" [failed]="vm.saveFailed" />
+      }
       @if (vm.saveFailed && !vm.conflict) {
         <button hlmBtn variant="outline" size="sm" [disabled]="vm.savingChanges" (click)="vm.retrySave()">{{ ui('Retry') }}</button>
       }

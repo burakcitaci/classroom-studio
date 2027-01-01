@@ -1,13 +1,8 @@
 <div class="min-w-0">
   @if (selected; as version) {
-    @if (gradingPanel()?.reviewOpen) {
-      <header class="flex flex-wrap items-center justify-between gap-3 py-2">
-        <div class="flex min-w-0 flex-wrap items-center gap-2">
-          <button hlmBtn size="sm" variant="outline" [disabled]="!!vm.gradingHasPendingWork?.()" (click)="gradingPanel()?.returnToPapers()">← {{ t.back }}</button>
-          <span class="text-muted-foreground" aria-hidden="true">/</span>
-          <h1 class="min-w-0 text-2xl font-semibold">{{ version.draft.title }}</h1>
-        </div>
+    <ng-template #versionPicker>
         <div class="w-full sm:ml-auto sm:w-80">
+          @if (approved.length > 1) {
           <select hlmNativeSelect [attr.aria-label]="t.subVersion"
             [disabled]="!!vm.gradingHasPendingWork?.()" #reviewVersions (change)="selection = reviewVersions.value">
             @for (v of approved; track v.id; let newest = $first) {
@@ -17,10 +12,21 @@
               </option>
             }
           </select>
+          } @else { <span>{{ t.versionShort }} {{ version.versionLabel ?? version.number }}</span> }
         </div>
+    </ng-template>
+    @if (gradingPanel()?.reviewOpen) {
+      <header class="flex flex-wrap items-center justify-between gap-3 py-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <button hlmBtn size="sm" variant="outline" [disabled]="!!vm.gradingHasPendingWork?.()" (click)="gradingPanel()?.returnToPapers()">← {{ t.back }}</button>
+          <span class="text-muted-foreground" aria-hidden="true">/</span>
+          <h1 class="min-w-0 text-2xl font-semibold">{{ version.draft.title }}</h1>
+        </div>
+        <ng-container [ngTemplateOutlet]="versionPicker" />
       </header>
     } @else {
     <studio-page-header i18n-title="@@subTitle" title="Submissions" [description]="version.draft.title">
+      <ng-container [ngTemplateOutlet]="versionPicker" />
       @if (canUpload) {
         <button hlmBtn type="button" (click)="openUpload()"> <studio-icon name="upload" />{{ t.subUpload }} </button>
       }

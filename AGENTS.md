@@ -68,3 +68,13 @@
 - Confirm the normal entry points work, existing behavior and compatibility are preserved unless approved, and relevant failure and edge cases are covered. Review the diff for clarity, cohesion, safe dependency direction, and compliance with this guide.
 - Run the applicable gates and compare with the baseline. Record commands, pre-existing failures, and any unverified behavior with its cause. Never disable checks or suppress failures to obtain a pass.
 - Update the README for workflow or operational changes and this guide when verified stack, boundaries, or gates change. Record consequential architectural decisions with context, alternatives, trade-offs, and effects when an ADR adds value. Keep audit findings and temporary plans outside this permanent guide.
+
+## AI-assisted UI/UX work (addendum)
+- Prefer deleting or simplifying over adding UI. No new abstractions unless required by the fix.
+- Use Spartan UI primitives + Tailwind tokens only. No custom CSS, no raw px, no @media/@container.
+- AFB is derived and read-only — never a dropdown.
+- Persistent document header stays mounted across tab switches.
+- German UI copy; update both locale catalogs (`yarn i18n:extract` then `yarn i18n:check`).
+- Do not refactor adjacent code, rename symbols, or change public APIs unless the task names them.
+- If symbols or file paths are ambiguous, stop and ask before editing.
+- Verify per engineering guide: `yarn lint`, `yarn test`, relevant `yarn test:browser` cases.

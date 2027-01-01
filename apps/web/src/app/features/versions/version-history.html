@@ -27,9 +27,6 @@
           ><ng-container i18n="@@ui_933d4419bb90">Preview version</ng-container> {{ (version.versionLabel ?? version.number) }}</button
         >
         <div class="history-actions button-row">
-          @if (version.kind === 'Ready') {
-            <button type="button" hlmBtn size="sm" variant="outline" (click)="vm.openSubmissions(version)">{{ grades.open }}</button>
-          }
           <button
             hlmBtn
             variant="ghost"

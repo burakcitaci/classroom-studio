@@ -142,13 +142,19 @@ test('shared question cards derive AFB and preserve question identity across sec
   await expect(cards.nth(0).locator('.question-scoring-line')).toHaveCount(2);
   await expect(cards.nth(1).locator('.derived-afb')).toContainText('AFB II');
   await expect(cards.nth(2).locator('.derived-afb')).toContainText('AFB III');
+  const stem = cards.nth(0).locator('.question-card-task textarea');
+  await stem.fill('Nenne zwei Beispiele.');
+  await expect(cards.nth(0).locator('.derived-afb')).toHaveText('AFB I');
+  await stem.fill('Zwei Beispiele?');
+  await expect(cards.nth(0).getByText('Operator not recognized')).toBeVisible();
+  await cards.nth(0).getByRole('button', { name: 'Discard' }).click();
   await cards.nth(0).getByLabel('Question title').fill('Weather and atmosphere');
   await cards.nth(0).getByRole('button', { name: 'Move question down' }).click();
   await expect(cards.nth(1).getByLabel('Question title')).toHaveValue('Weather and atmosphere');
   await cards.nth(1).locator('.question-move-menu summary').click();
   await cards.nth(1).locator('.question-move-menu button', { hasText: 'AFB III: Bewertung' }).click();
   await expect(cards.nth(2).getByLabel('Question title')).toHaveValue('Weather and atmosphere');
-  await cards.nth(2).getByRole('button', { name: 'Save & close' }).click();
+  await cards.nth(2).getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[1].questions.at(-1).id)
     .toBe(draft.sections[0].questions[0].id);
 });
@@ -161,11 +167,11 @@ test('question title and section instructions save and discard independently', a
   await section.getByLabel('Instructions:').fill('Describe the weather terms.');
   expect((await (await page.request.get(url)).json()).draft.sections[0].questions[0].title).toBeUndefined();
   await expect(card.locator('.question-card')).toHaveClass(/question-card-dirty/);
-  await card.getByRole('button', { name: 'Save & close' }).click();
+  await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card.locator('.question-card')).not.toHaveClass(/question-card-dirty/);
   await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].questions[0].title)
     .toBe('High pressure and weather');
-  await section.locator('.section-edit-footer').getByRole('button', { name: 'Save & close' }).click();
+  await section.locator('.section-edit-footer').getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].instructions)
     .toBe('Describe the weather terms.');
   await page.reload();
@@ -249,7 +255,7 @@ test('legacy point scales follow the editor and teacher export', async ({ page }
   await expect(guidance).toHaveValue('5 Punkte: richtig. 0 Punkte: falsch.');
   await first.getByLabel('Points', { exact: true }).fill('7');
   await expect(guidance).toHaveValue('7 Punkte: richtig. 0 Punkte: falsch.');
-  await first.getByRole('button', { name: 'Save & close' }).click();
+  await first.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(async () => (await (await page.request.get(url)).json()).draft.sections[0].questions[0].rubric)
     .toBe('7 Punkte: richtig. 0 Punkte: falsch.');
   await page.reload();
@@ -261,7 +267,7 @@ test('AI creates point-matched answer and scoring without criterion controls', a
   const { url, question } = await seed(page);
   const first = page.locator('.question').first();
   await first.getByLabel('Points', { exact: true }).fill('7');
-  await first.getByRole('button', { name: 'Save & close' }).click();
+  await first.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(first.getByRole('button', { name: 'Add rubric criterion' })).toHaveCount(0);
   const heading = first.locator('.teacher-key-heading');
   const generate = heading.getByRole('button', { name: 'Generate answer & scoring' });
@@ -543,7 +549,7 @@ test('document header stays mounted without a document refetch across keyboard a
   await navigation.getByRole('tab', { name: 'Plan', exact: true }).click();
   await expect(navigation.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute('aria-selected', 'true');
   await navigation.getByRole('tab', { name: 'Plan', exact: true }).press('End');
-  await expect(navigation.getByRole('tab', { name: 'Abgaben', exact: true })).toBeFocused();
+  await expect(navigation.getByRole('tab', { name: 'Verlauf', exact: true })).toBeFocused();
   await page.evaluate(() => {
     const target = new URL(location.href);
     target.searchParams.set('view', 'editor');
@@ -575,11 +581,11 @@ test('a point shortfall is visible before approval and clears when the points ma
 
   const taskPoints = page.locator('.question').first().getByRole('spinbutton', { name: 'Points', exact: true });
   await taskPoints.fill('45');
-  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').first().getByRole('button', { name: 'Save', exact: true }).click();
   await expect(checks).toContainText('Points above target: 1 (51/50 assigned).');
   await expect(approval).toBeDisabled();
   await taskPoints.fill('44');
-  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').first().getByRole('button', { name: 'Save', exact: true }).click();
   await expect(checks).toHaveCount(0);
   await expect(approval).toBeEnabled();
 });
@@ -587,7 +593,7 @@ test('a point shortfall is visible before approval and clears when the points ma
 test('review actions follow the original task after a move and reload', async ({ page }) => {
   const { url, question } = await seed(page, { warnings: ['Task 1: Clarify the scoring criterion.'] });
   await page.getByRole('button', { name: 'Move question down' }).first().click();
-  await page.locator('.question').nth(1).getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').nth(1).getByRole('button', { name: 'Save', exact: true }).click();
   const locate = page.getByRole('button', { name: 'Locate in Task 2' });
   await locate.click();
   await expect(page.locator('#task-' + question.id)).toBeFocused();
@@ -695,7 +701,7 @@ test('a lost task response reuses the request key only for the same draft edit',
   await submit();
   await submit();
   await page.locator('.question textarea').first().fill('Describe the map scale.');
-  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').first().getByRole('button', { name: 'Save', exact: true }).click();
   await submit();
   await submit();
   const [original, retry, afterServerFailure, edited, afterConflict] = attempts;
@@ -730,7 +736,7 @@ test('a stale wording preview preserves intervening edits and does not save a ve
   await expect(page.locator('.note-form')).toContainText(job.preview.prompt);
   const prompt = page.locator('.question textarea').first();
   await prompt.fill('New teacher wording');
-  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').first().getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect(page.getByText('This task changed. Run the task edit again before applying it.')).toBeVisible();
   await expect(prompt).toHaveValue('New teacher wording');
@@ -738,8 +744,38 @@ test('a stale wording preview preserves intervening edits and does not save a ve
   expect(await (await page.request.get(url + '/versions')).json()).toEqual([]);
 
   await prompt.fill(question.prompt);
-  await page.locator('.question').first().getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').first().getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect(prompt).toHaveValue(job.preview.prompt);
   await expect(page.locator('.note-form')).toHaveCount(0);
+});
+
+test('failed local saves preserve question and section discard and retry', async ({ page }) => {
+  const { url, question, working } = await seed(page);
+  let fail = true;
+  await page.route('**' + url, route => route.request().method() === 'PATCH' && fail
+    ? route.fulfill({ status: 503, json: { message: 'Save unavailable' } })
+    : route.continue());
+  const card = page.locator('.question-card').first();
+  const section = page.locator('.exam-section-card').first();
+  for (const [field, footer, original] of [
+    [card.locator('.question-card-task textarea'), card.locator('footer'), question.prompt],
+    [section.locator('.section-instructions textarea'), section.locator('.section-edit-footer'), working.sections[0].instructions],
+  ]) {
+    fail = true;
+    await field.fill('Temporary');
+    await expect(page.locator('studio-save-indicator')).toHaveCount(0);
+    await footer.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(footer.getByRole('button', { name: 'Retry' })).toBeVisible();
+    await footer.getByRole('button', { name: 'Discard' }).click();
+    await expect(field).toHaveValue(original);
+    await field.fill('Keep this edit');
+    await footer.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(footer.getByRole('button', { name: 'Retry' })).toBeVisible();
+    fail = false;
+    await footer.getByRole('button', { name: 'Retry' }).click();
+    await expect(footer).toHaveCount(0);
+    await page.reload();
+    await expect(field).toHaveValue('Keep this edit');
+  }
 });

@@ -1,4 +1,3 @@
-import { gradingCopy } from '../grading/grading-copy';
 import { HlmCard } from '../../shared/helm/hlm-card';
 import { HlmButton } from '../../shared/helm/hlm-button';
 import { HlmField, HlmInput } from '../../shared/helm/hlm-field';
@@ -34,7 +33,6 @@ import { formatTimestamp } from '../../shared/format-timestamp';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VersionHistory {
-  protected readonly grades = gradingCopy;
   protected duplicateVersion?: Revision;
   protected readonly ui = ui;
   protected readonly normalizeHeading = normalizeSectionHeading;

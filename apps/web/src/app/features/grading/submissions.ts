@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { approvedVersions } from './review-summary';
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
 import { HlmButton } from '../../shared/helm/hlm-button';
@@ -11,7 +12,7 @@ import { gradingCopy } from './grading-copy';
 
 @Component({
   selector: 'studio-submissions',
-  imports: [GradingPanel, HlmButton, HlmCard, HlmNativeSelect, Icon, PageHeader],
+  imports: [NgTemplateOutlet, GradingPanel, HlmButton, HlmCard, HlmNativeSelect, Icon, PageHeader],
   templateUrl: './submissions.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

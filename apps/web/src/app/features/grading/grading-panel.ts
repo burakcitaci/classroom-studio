@@ -166,7 +166,7 @@ export class GradingPanel {
     return this.s.setup!.questions[index].criteria.every((criterion) => !!this.s.decisions[criterion.id]);
   }
   protected questionMissingMark(index: number) {
-    return this.s.setup!.questions[index].criteria.some((criterion) => this.s.suggestion(criterion.id)?.points == null);
+    return this.s.setup!.questions[index].criteria.some((criterion) => !this.s.decisions[criterion.id] && this.s.suggestion(criterion.id)?.points == null);
   }
   protected get missingMarkCount() {
     return this.s.setup!.questions.filter((_, index) => this.questionMissingMark(index)).length;

@@ -345,16 +345,16 @@
                       <div class="grid content-start gap-2">
                         <strong>{{ t.teacherOverride }}</strong>
                         <div class="flex flex-wrap items-center gap-1" role="group" [attr.aria-label]="t.teacherOverride + ' · ' + c.maxPoints">
-                          @if (c.maxPoints <= 20) {
+                          @if (c.maxPoints <= 5) {
                             @for (points of scoreChoices(c.maxPoints); track points) {
                               <button hlmBtn size="sm" [variant]="s.decisions[c.id]?.points === points ? 'default' : 'outline'"
                                 [disabled]="!!p.finalScore" [attr.aria-pressed]="s.decisions[c.id]?.points === points"
                                 (click)="s.decide(c.id, points)">{{ points }}</button>
                             }
                           } @else {
-                            <input hlmInput type="number" class="w-24" min="0" [max]="c.maxPoints" step="1"
+                            <input hlmInput type="number" class="w-24" min="0" [max]="c.maxPoints" step="1" [attr.aria-label]="t.teacherOverride + ' · ' + c.text"
                               [disabled]="!!p.finalScore" [ngModel]="s.decisions[c.id]?.points"
-                              (ngModelChange)="s.decide(c.id, $event)" />
+                              (ngModelChange)="s.decide(c.id, $event !== null && $event >= 0 && $event <= c.maxPoints && $event % 1 === 0 ? $event : null)" />
                           }
                           <small>/ {{ c.maxPoints }} {{ t.pointsUnit }}</small>
                         </div>

@@ -150,7 +150,7 @@ export class AssessmentEditor {
     const areas = (['I', 'II', 'III'] as const).map((level) => ({
       level,
       assigned: sections.reduce((sum, section) => sum + section.questions
-        .filter((question) => questionOperator(question.prompt, section.title).level === level)
+        .filter((question) => questionOperator(question.prompt).level === level)
         .reduce((points, question) => points + question.points, 0), 0),
     }));
     return {

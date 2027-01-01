@@ -52,7 +52,7 @@ export class QuestionCard {
   }
 
   protected get classification() {
-    return questionOperator(this.edited.prompt, this.section().title);
+    return questionOperator(this.edited.prompt);
   }
 
   protected get availableSources() {
@@ -85,9 +85,7 @@ export class QuestionCard {
 
   protected get badgeDescription() {
     const operator = this.classification.operator;
-    return operator
-      ? $localize`:@@questionCardDerivedOperator:Derived from operator ${operator}:operator:; read only.`
-      : $localize`:@@questionCardDerivedSection:Derived from section classification; read only.`;
+    return $localize`:@@questionCardDerivedOperator:Derived from operator ${operator}:operator:; read only.`;
   }
 
   protected get scoringRows() {

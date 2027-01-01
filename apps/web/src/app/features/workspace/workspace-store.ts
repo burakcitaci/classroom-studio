@@ -42,6 +42,8 @@ type ReviewMode = 'standard' | 'local' | 'gemini';
 
 @Injectable()
 export class WorkspaceStore implements OnDestroy {
+  private localSave?: { id: string; apply: (draft: Assessment) => void };
+  readonly failedLocalSaves = new Set<string>();
   private readonly stagedQuestions = new Map<string, Question>();
   private readonly stagedMoves = new Map<string, { sectionId: string; beforeId?: string }>();
   private readonly stagedSections = new Map<string, { title: string; instructions: string }>();
@@ -299,7 +301,7 @@ export class WorkspaceStore implements OnDestroy {
   readonly showTeacher = signal(true);
   readonly noteDraft = { open: false, title: $localize`:@@ui_894779e6804f:Teaching notes`, text: '' };
   private readonly autosave = new WorkspaceAutosave(
-    () => this.dirty && this.doc !== undefined,
+    () => (this.dirty || !!this.localSave) && this.doc !== undefined,
     () => this.saveWorkingCopy(),
   );
   private poller?: ReturnType<typeof setInterval>;
@@ -545,6 +547,7 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   private apply(doc: StudioDocument) {
+    this.failedLocalSaves.clear();
     this.stagedQuestions.clear();
     this.stagedMoves.clear();
     this.stagedSections.clear();
@@ -628,12 +631,14 @@ export class WorkspaceStore implements OnDestroy {
     const saved = this.draft?.sections.find((section) => section.id === id);
     if (!saved) return;
     const copy = { ...(this.stagedSections.get(id) ?? { title: saved.title, instructions: saved.instructions }), [field]: value };
-    if (copy.title === saved.title && copy.instructions === saved.instructions) this.stagedSections.delete(id);
+    if (this.localSave?.id !== id && copy.title === saved.title && copy.instructions === saved.instructions) this.stagedSections.delete(id);
     else this.stagedSections.set(id, copy);
     this.publish();
   }
 
   discardSection(id: string) {
+    if (this.localSave?.id === id) return;
+    this.failedLocalSaves.delete(id);
     this.stagedSections.delete(id);
     this.publish();
   }
@@ -646,11 +651,11 @@ export class WorkspaceStore implements OnDestroy {
       this.notifications.error($localize`:@@sectionEditInvalid:Check the section title and instructions before saving.`);
       return false;
     }
-    saved.title = staged.title.trim();
-    saved.instructions = staged.instructions;
-    this.change();
-    if (!(await this.retrySave())) return false;
-    this.stagedSections.delete(id);
+    if (!(await this.persistLocalEdit(id, (draft) => {
+      const section = draft.sections.find((item) => item.id === id);
+      if (section) Object.assign(section, { title: staged.title.trim(), instructions: staged.instructions });
+    }))) return false;
+    if (this.stagedSections.get(id) === staged) this.stagedSections.delete(id);
     this.publish();
     return true;
   }
@@ -668,7 +673,7 @@ export class WorkspaceStore implements OnDestroy {
   stageQuestion(question: Question, edit: (copy: Question) => void) {
     const copy = structuredClone(this.stagedQuestions.get(question.id) ?? question);
     edit(copy);
-    if (JSON.stringify(copy) === JSON.stringify(question)) this.stagedQuestions.delete(question.id);
+    if (this.localSave?.id !== question.id && JSON.stringify(copy) === JSON.stringify(question)) this.stagedQuestions.delete(question.id);
     else this.stagedQuestions.set(question.id, copy);
     this.publish();
   }
@@ -703,6 +708,8 @@ export class WorkspaceStore implements OnDestroy {
   }
 
   discardQuestion(id: string) {
+    if (this.localSave?.id === id) return;
+    this.failedLocalSaves.delete(id);
     this.stagedQuestions.delete(id);
     this.stagedMoves.delete(id);
     this.publish();
@@ -716,33 +723,45 @@ export class WorkspaceStore implements OnDestroy {
       this.notifications.error($localize`:@@questionEditInvalid:Check this question’s title, points, answer and scoring before saving.`);
       return false;
     }
-    const current = draft.sections.find((section) => section.questions.some((question) => question.id === id));
-    if (!current) return false;
-    const before = draft.sections.flatMap((section) => section.questions.map((question) => question.id));
-    if (staged) {
-      const index = current.questions.findIndex((question) => question.id === id);
-      current.questions[index] = structuredClone(staged);
-    }
-    if (this.stagedMoves.has(id)) {
-      const visual = this.visibleQuestionSections();
-      const targetView = visual.find((section) => section.questions.some((question) => question.id === id));
-      const target = draft.sections.find((section) => section.id === targetView?.id);
-      if (!target || !targetView) return false;
-      const question = current.questions.splice(current.questions.findIndex((item) => item.id === id), 1)[0];
-      const position = targetView.questions.findIndex((item) => item.id === id);
-      const next = targetView.questions.slice(position + 1).find((item) => target.questions.some((row) => row.id === item.id));
-      const insert = next ? target.questions.findIndex((item) => item.id === next.id) : target.questions.length;
-      target.questions.splice(insert, 0, question);
-    }
-    const after = draft.sections.flatMap((section) => section.questions.map((question) => question.id));
-    if (before.some((questionId, index) => questionId !== after[index]))
-      draft.warnings = draft.warnings.map((warning) => renumberTaskWarning(warning, before, after));
-    this.change();
-    if (!(await this.retrySave())) return false;
-    this.stagedQuestions.delete(id);
-    this.stagedMoves.delete(id);
+    const move = this.stagedMoves.get(id);
+    const visual = this.visibleQuestionSections();
+    if (!(await this.persistLocalEdit(id, (draft) => {
+      const current = draft.sections.find((section) => section.questions.some((question) => question.id === id));
+      if (!current) return;
+      const before = draft.sections.flatMap((section) => section.questions.map((question) => question.id));
+      if (staged) {
+        const index = current.questions.findIndex((question) => question.id === id);
+        current.questions[index] = structuredClone(staged);
+      }
+      if (move) {
+        const targetView = visual.find((section) => section.questions.some((question) => question.id === id));
+        const target = draft.sections.find((section) => section.id === targetView?.id);
+        if (!target || !targetView) return;
+        const question = current.questions.splice(current.questions.findIndex((item) => item.id === id), 1)[0];
+        const position = targetView.questions.findIndex((item) => item.id === id);
+        const next = targetView.questions.slice(position + 1).find((item) => target.questions.some((row) => row.id === item.id));
+        const insert = next ? target.questions.findIndex((item) => item.id === next.id) : target.questions.length;
+        target.questions.splice(insert, 0, question);
+      }
+      const after = draft.sections.flatMap((section) => section.questions.map((question) => question.id));
+      if (before.some((questionId, index) => questionId !== after[index]))
+        draft.warnings = draft.warnings.map((warning) => renumberTaskWarning(warning, before, after));
+    }))) return false;
+    if (this.stagedQuestions.get(id) === staged) this.stagedQuestions.delete(id);
+    if (this.stagedMoves.get(id) === move) this.stagedMoves.delete(id);
     this.publish();
     return true;
+  }
+
+  private async persistLocalEdit(id: string, apply: (draft: Assessment) => void) {
+    if (this.localSave) return false;
+    this.localSave = { id, apply };
+    const saved = await this.flush();
+    this.localSave = undefined;
+    if (saved) this.failedLocalSaves.delete(id);
+    else this.failedLocalSaves.add(id);
+    this.publish();
+    return saved;
   }
 
   runAfterQuestionEdits(run: () => void | Promise<void>, questionId?: string) {
@@ -993,7 +1012,19 @@ export class WorkspaceStore implements OnDestroy {
     }
   }
 
+  async leaveForLibrary() {
+    if (!this.canLeavePlan()) return;
+    if (this.hasEditorEdits) {
+      this.runAfterQuestionEdits(() => this.leaveForLibrary());
+      return;
+    }
+    if (!(await this.flush())) return;
+    history.pushState(null, '', '/library?lang=' + interfaceLocale);
+    this.publish();
+  }
+
   private canLeavePlan() {
+    if (this.localSave) return false;
     if (this.gradingHasPendingWork?.()) {
       this.fail($localize`:@@subPending:Finish saving or discard your submission changes before leaving.`);
       return false;
@@ -1042,13 +1073,20 @@ export class WorkspaceStore implements OnDestroy {
     if (!this.doc) return true;
     if (this.conflict) return false;
     const id = this.doc.id;
-    const payload = { edit: this.doc.edit, settings: this.settings, draft: this.draft };
+    const local = this.localSave;
+    const draft = local ? structuredClone(this.draft) : this.draft;
+    if (local && draft) local.apply(draft);
+    const payload = { edit: this.doc.edit, settings: this.settings, draft };
     const sent = JSON.stringify(payload);
     try {
       const { savedVersion, ...next } = await this.documents.save(id, payload, this.savingPlan);
       if (this.doc?.id !== id) return true;
+      if (local && this.draft) {
+        local.apply(this.draft);
+        this.localSave = undefined;
+      }
       this.doc = next;
-      if (this.saveFailed && this.error === this.saveFailure) this.error = '';
+      if (this.saveFailure && this.error === this.saveFailure) this.error = '';
       this.saveFailure = '';
       if (savedVersion) {
         this.revisions = [savedVersion, ...this.revisions.filter((revision) => revision.id !== savedVersion.id)];
@@ -1076,7 +1114,13 @@ export class WorkspaceStore implements OnDestroy {
       if (keep) {
         this.doc = latest;
         if (this.planEditing) await this.savePlan();
-        else await this.flush();
+        else {
+          for (const id of [...this.failedLocalSaves]) {
+            if (this.isQuestionDirty(id) && !(await this.saveQuestion(id))) return;
+            if (this.isSectionDirty(id) && !(await this.saveSection(id))) return;
+          }
+          await this.flush();
+        }
       } else {
         this.planOriginal = null;
         this.apply(latest);

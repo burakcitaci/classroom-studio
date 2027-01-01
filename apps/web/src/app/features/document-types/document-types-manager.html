@@ -6,6 +6,9 @@
         i18n="@@typeGuidanceContinue">Continue editing type</button>
     }
     <div class="flex items-center gap-2">
+      @if (types.hasLoaded() && !types.loadError()) {
+        <button hlmBtn type="button" variant="ghost" size="icon" [disabled]="types.loading()" (click)="types.load()" aria-label="Refresh types" i18n-aria-label="@@typesRefresh"><studio-icon name="refresh" /></button>
+      }
       <button hlmBtn variant="outline" size="icon" type="button" [attr.aria-label]="activityTitle"
         [title]="activityTitle" aria-haspopup="dialog" (click)="openActivityList()">
         <studio-icon name="audit" />
@@ -19,7 +22,7 @@
   <studio-data-table #table [items]="filtered()" [allItems]="types.items()" [columns]="columns"
     [heading]="heading" [searchLabel]="searchLabel" [(query)]="query" [rowDialog]="true"
     [rowActionsLabel]="rowActionsLabel" [bulkActionsLabel]="bulkActionsLabel" [pagesLabel]="pagesLabel"
-    [cells]="cells" [filters]="filters" [viewActions]="viewActions()" [rowActions]="rowActions" [bulkActions]="bulkActions"
+    [cells]="cells" [filters]="filters" [rowActions]="rowActions" [bulkActions]="bulkActions"
     [status]="status" [empty]="empty" (rowOpen)="edit($event)" />
   <ng-template #filters>
     <select hlmNativeSelect [ngModel]="audience()" (ngModelChange)="audience.set($event); table.resetPage()"
@@ -51,7 +54,7 @@
     }
     @if (types.loadError()) {
       <p class="message" [class.stale]="types.hasLoaded()" [class.unavailable]="!types.hasLoaded()" role="alert">
-        {{ types.loadError() }}
+        {{ types.loadError() }} <button hlmBtn type="button" variant="link" [disabled]="types.loading()" (click)="types.load()" i18n="@@localRetry">Retry</button>
         @if (types.hasLoaded()) {
           <span i18n="@@typesStale">Showing the last loaded types.</span>
         }
@@ -111,6 +114,9 @@
       </div>
     } @else if (form(); as entry) {
       <form (ngSubmit)="save()">
+        @if (!current && !entry.title.trim() && !entry.guidance.trim()) {
+          <button hlmBtn variant="link" type="button" (click)="example()" i18n="@@typeExample">Start with Erwartungshorizont</button>
+        }
         <label hlmField
           ><span i18n="@@typeName">Type name</span
           ><input

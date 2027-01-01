@@ -11,4 +11,4 @@ export const workspaceTabs: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'audit', label: $localize`:@@ui_59fbfec3650c:Generation audit`, icon: 'audit' },
 ];
 
-export const documentTabs = workspaceTabs.filter(({ id }) => id === 'brief' || id === 'editor' || id === 'history' || id === 'submissions');
+export const documentTabs = workspaceTabs.filter(({ id }) => id === 'brief' || id === 'editor' || id === 'history');

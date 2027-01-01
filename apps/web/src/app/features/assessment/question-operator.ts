@@ -1,17 +1,18 @@
 export type AfbLevel = 'I' | 'II' | 'III';
 
 const operators: { level: AfbLevel; names: string[] }[] = [
-  { level: 'I', names: ['benennen', 'beschreiben', 'lokalisieren', 'darstellen', 'name', 'describe', 'locate', 'present'] },
-  { level: 'II', names: ['erklären', 'analysieren', 'untersuchen', 'vergleichen', 'explain', 'analyze', 'analyse', 'compare', 'investigate'] },
-  { level: 'III', names: ['stellung nehmen', 'erörtern', 'beurteilen', 'bewerten', 'discuss', 'evaluate', 'assess', 'judge'] },
+  { level: 'I', names: ['benennen', 'benenne', 'benenn', 'nennen', 'nenne', 'nenn', 'beschreiben', 'beschreibe', 'beschreib', 'lokalisieren', 'lokalisiere', 'darstellen', 'stell(?:e|en)?\\s+[^.!?]*?dar', 'name', 'describe', 'locate', 'present'] },
+  { level: 'II', names: ['erklären', 'erkläre', 'erklär', 'analysieren', 'analysiere', 'untersuchen', 'untersuche', 'vergleichen', 'vergleiche', 'explain', 'analyze', 'analyse', 'compare', 'investigate'] },
+  { level: 'III', names: ['stellung nehmen', 'nehmen Sie.+?Stellung', 'nimm.+?Stellung', 'erörtern', 'erörtere', 'erörtre', 'beurteilen', 'beurteile', 'bewerten', 'bewerte', 'discuss', 'evaluate', 'assess', 'judge'] },
 ];
 
-export function questionOperator(prompt: string, sectionTitle: string): { level?: AfbLevel; operator?: string } {
+export function questionOperator(prompt: string): { level?: AfbLevel; operator?: string } {
   const task = prompt.trim().toLocaleLowerCase();
   for (const { level, names } of operators) {
-    const operator = names.find((name) => new RegExp('(?:^|[^\\p{L}])' + name + '(?=$|[^\\p{L}])', 'iu').test(task));
-    if (operator) return { level, operator };
+    for (const name of names) {
+      const match = new RegExp('(?:^|[^\\p{L}])(' + name + ')(?=$|[^\\p{L}])', 'iu').exec(task);
+      if (match) return { level, operator: match[1] };
+    }
   }
-  const section = sectionTitle.match(/\bAFB\s*(III|II|I)\b/i)?.[1].toUpperCase() as AfbLevel | undefined;
-  return { level: section };
+  return {};
 }

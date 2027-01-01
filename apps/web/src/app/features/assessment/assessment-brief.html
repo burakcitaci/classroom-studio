@@ -30,7 +30,7 @@
             <button type="button" hlmBtn variant="outline" size="sm" (click)="vm.editPlan()" [disabled]="vm.busy"
               ><studio-icon name="edit" /><ng-container i18n="@@editPlan">Edit plan</ng-container></button>
           } @else {
-            <button type="button" hlmBtn variant="default" size="sm" (click)="vm.savePlan()"
+            <button type="button" hlmBtn variant="workflow" size="sm" (click)="vm.savePlan()"
               [disabled]="vm.busy || !taskSequence.trim()">
               <studio-icon name="check" />
               @if (vm.savingPlan) {
@@ -45,7 +45,7 @@
         </div>
       </div>
       <fieldset class="plan-fields" [disabled]="!vm.planEditing || vm.busy">
-        @if (examPlan) {
+        @if (examPlan && vm.planEditing) {
           <div class="button-row exam-presets">
             <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-pressed]="vm.settings.brief.totalPoints === 80 && vm.settings.brief.duration === 240" (click)="applyPreset(80, 240)" i18n="@@examPresetAbitur">Abitur · 80 points · 240 min</button>
             <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-pressed]="vm.settings.brief.totalPoints === 60 && vm.settings.brief.duration === 180" (click)="applyPreset(60, 180)" i18n="@@examPresetKlausur">Klausur · 60 points · 180 min</button>
@@ -53,6 +53,8 @@
             <button hlmBtn type="button" variant="outline" size="sm" [attr.aria-expanded]="customPreset"
               (click)="customPreset = !customPreset" i18n="@@examCustomPreset">+ Preset</button>
           </div>
+        } @else if (examPlan) {
+          <p>{{ savedPreset }} · {{ vm.settings.brief.duration ?? '—' }} min · {{ vm.settings.brief.totalPoints ?? '—' }} {{ ui('pts') }}</p>
         }
         <label hlmField
           ><ng-container i18n="@@examPrep0c1f14f4719d">Mandatory task sequence (Aufgabenstellung)</ng-container>
@@ -293,26 +295,7 @@
   <div hlmCard class="plan-generate-panel">
     @let materialStatus = selectedMaterialStatus;
     @let failure = draftFailure;
-    <div class="section-head">
-      <h2>
-        @if (failure) {
-          {{ ui('Last attempt failed') }}
-        } @else if (!examPlan) {
-          {{ ui('Generate draft') }}
-        } @else if (canGenerate) {
-          <ng-container i18n="@@examDraftReady">Ready to draft exam</ng-container>
-        } @else {
-          <ng-container i18n="@@examDraftAction">Generate exam draft</ng-container>
-        }
-      </h2>
-      <span hlmBadge i18n="@@examStagedCount">{{ vm.selectedSourceCount }} sources</span>
-      @if (vm.settings.brief.totalPoints; as targetPoints) {
-        <span hlmBadge>{{ targetPoints }} {{ ui('pts') }} @if (targetAfb?.valid) { · AFB I–III }</span>
-      }
-    </div>
-    @if (examPlan) {
-      <p i18n="@@examDraftOutputs">Generates the selected Aufgabenblatt, Erwartungshorizont and Materialbezüge.</p>
-    }
+    @if (failure) { <h2>{{ ui('Last attempt failed') }}</h2> }
     @if (examPlan && (!vm.settings.brief.totalPoints || !hasIndexedMaterial)) {
       <p class="muted" i18n="@@examDraftRequirements">Set a point target and select indexed materials to generate an exam.</p>
     }
@@ -324,9 +307,6 @@
           }
           @case ('attention') {
             <ng-container i18n="@@generationMaterialsAttention">Selected materials need attention.</ng-container>
-          }
-          @case ('ready') {
-            <ng-container i18n="@@generationMaterialsReady">Selected materials are ready.</ng-container>
           }
         }
       </p>
@@ -344,8 +324,6 @@
           {{ ui('Progress is saved. You can leave or refresh this page.') }}
         } @else if (vm.planEditing) {
           {{ saveBeforeGenerating }}
-        } @else if (vm.provider === 'demo') {
-          {{ ui('Demo mode generates sample questions.') }}
         } @else if (vm.provider === 'ollama' && !vm.generationModel) {
           {{ ui('Choose an Ollama model before generating.') }}
         }
@@ -368,7 +346,7 @@
       <button
         hlmBtn
         class="plan-generate-action"
-        variant="default"
+        variant="workflow"
         (click)="vm.generate()"
         aria-describedby="generation-material-status generation-help"
         [attr.title]="!canGenerate && !vm.active ? (vm.planEditing ? saveBeforeGenerating : generateHelp) : null"

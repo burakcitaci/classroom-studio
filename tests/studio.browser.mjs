@@ -97,7 +97,7 @@ test('complete assessment workflow survives reload and keeps teacher content out
   await page.getByLabel('Scoring note').first().fill('PRIVATE_RUBRIC_BROWSER');
   await page.getByLabel('Private teacher notes').fill('PRIVATE_NOTES_BROWSER');
   await page.getByRole('button', { name: 'Move question down' }).first().click();
-  await page.locator('.question').nth(1).getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').nth(1).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByText('Saved locally', { exact: false })).toBeVisible();
   await page.getByRole('tab', { name: 'History', exact: true }).click();
   await page.getByRole('button', { name: 'Compare with current', exact: true }).first().click();
@@ -247,7 +247,7 @@ test('mobile Plan shows the generation action and links material issues from the
   const action = page.getByRole('button', { name: 'Generate exam draft', exact: true });
   await action.scrollIntoViewIfNeeded();
   await expect(action).toBeInViewport();
-  await expect(page.getByText('Selected materials are ready.')).toBeVisible();
+  await expect(page.getByText('Selected materials are still processing.')).toHaveCount(0);
 
   const id = new URL(page.url()).searchParams.get('document');
   let sourceStatus = 'indexing';

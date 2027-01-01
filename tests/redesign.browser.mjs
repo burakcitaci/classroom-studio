@@ -60,7 +60,7 @@ test('workspace tabs support arrow keys and audit drawer restores focus', async 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/?document=' + id + '&view=editor&lang=en');
   const tabs = page.getByRole('tablist');
-  await expect(tabs.getByRole('tab')).toHaveCount(4);
+  await expect(tabs.getByRole('tab')).toHaveCount(3);
   const editor = tabs.getByRole('tab', { name: 'Editor', exact: true });
   await editor.focus();
   await page.keyboard.press('ArrowRight');
@@ -79,7 +79,7 @@ test('workspace tabs support arrow keys and audit drawer restores focus', async 
   await page.screenshot({ path: info.outputPath('redesigned-editor-desktop.png'), animations: 'disabled' });
   await page.getByRole('button', { name: 'Move question down', exact: true }).first().click();
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)', { exact: true }).first()).toHaveValue('Name a decomposer.');
-  await page.locator('.question').nth(1).getByRole('button', { name: 'Save & close' }).click();
+  await page.locator('.question').nth(1).getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Save version', exact: true }).click();
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();
   await tabs.getByRole('tab', { name: 'History' }).click();
@@ -223,8 +223,7 @@ test('document type refresh distinguishes unavailable data from a stale list', a
   await expect(alert).not.toContainText(staleNotice);
   await expect(page.getByText(/^No document types yet/)).toHaveCount(0);
   const refresh = async () => {
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Refresh types' }).click();
+    await page.getByRole('button', { name: /^(Retry|Refresh types)$/ }).click();
   };
   fail = false;
   await refresh();
@@ -246,8 +245,7 @@ test('document type refresh preserves a previously loaded empty result', async (
   const empty = page.getByText(/^No document types yet/);
   await expect(empty).toBeVisible();
   const refresh = async () => {
-    await page.getByRole('button', { name: 'View', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Refresh types' }).click();
+    await page.getByRole('button', { name: /^(Retry|Refresh types)$/ }).click();
   };
   fail = true;
   await refresh();

@@ -405,8 +405,8 @@ test('teachers can save and reuse their own document guidance from Brief & Sourc
   await page.goto('/?document=' + doc.id + '&view=brief&lang=en');
   await page.getByLabel('Document actions').click();
   await page.getByRole('button', { name: 'Manage document types', exact: true }).click();
-  await page.getByRole('button', { name: 'View', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Start with Erwartungshorizont', exact: true }).click();
+  await page.getByRole('button', { name: 'Create type', exact: true }).click();
+  await page.getByRole('button', { name: 'Start with Erwartungshorizont', exact: true }).click();
   await expect(page.getByLabel('Type name', { exact: true })).toHaveValue('Erwartungshorizont');
   await page.getByLabel('Type name', { exact: true }).fill('Marking guide browser test');
   await page

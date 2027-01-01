@@ -5,7 +5,9 @@
     (duplicateRequested)="showDuplicate = true"
     (changeTypeRequested)="openTypePicker()"
     (manageTypesRequested)="showTypes = true" />
-  <studio-document-tabs />
+  @if (vm.tab === 'submissions') {
+    <div id="panel-submissions"><studio-submissions /></div>
+  } @else { <studio-document-tabs /> }
 
   @if (vm.pendingQuestionAction()) {
     <studio-teacher-dialog title="Unsaved changes" i18n-title="@@questionChangesDialogTitle"
@@ -110,9 +112,6 @@
         }
         @if (panel.id === 'editor') {
           <studio-assessment-editor />
-        }
-        @if (panel.id === 'submissions') {
-          <studio-submissions />
         }
         @if (panel.id === 'history') {
           @if (vm.tab === 'compare') {

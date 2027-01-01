@@ -1291,6 +1291,11 @@
     "deleteClassesHelp": "Permanently delete these empty classes? Classes with lessons, students, topics, materials or documents must be kept or archived.",
     "deleteClasses": "Delete selected classes",
     "deleteDocumentsHelp": "Permanently delete these documents and their draft versions? Approved exams, student work, source materials and generation history are protected.",
-    "deleteDocuments": "Delete selected documents"
+    "deleteDocuments": "Delete selected documents",
+    "practicePreset": "Practice exam",
+    "customPresetName": "Custom",
+    "localRetry": "Retry",
+    "operatorUnknown": "Operator not recognized",
+    "criterionNumber": "Criterion {$INTERPOLATION}"
   }
 }

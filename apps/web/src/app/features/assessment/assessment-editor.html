@@ -165,9 +165,9 @@
             <span hlmBadge variant="success" class="section-points">{{ sectionPoints(section) }} / {{ vm.settings.brief.totalPoints ?? points(assessment) }} {{ ui('pts') }}</span>
             @if (vm.dirtyQuestionsInSection(section.id); as count) {
               @if (count === 1) {
-                <span class="section-dirty-badge" i18n="@@questionSectionDirtyOne">● 1 unsaved change</span>
+                <span hlmBadge variant="warning" i18n="@@questionSectionDirtyOne">● 1 unsaved change</span>
               } @else {
-                <span class="section-dirty-badge" i18n="@@questionSectionDirtyMany">● {{ count }} unsaved changes</span>
+                <span hlmBadge variant="warning" i18n="@@questionSectionDirtyMany">● {{ count }} unsaved changes</span>
               }
             }
             @if (!section.questions.length && assessment.sections.length > 1) {
@@ -196,11 +196,11 @@
             </label>
           }
           @if (vm.isSectionDirty(section.id)) {
-            <div class="section-edit-footer">
+            <div class="section-edit-footer flex flex-wrap items-center justify-between gap-2 rounded-md border border-(--warning-border) bg-(--warning-soft) p-3 text-(length:--text-label) text-(--warning-ink)">
               <span i18n="@@sectionUnsavedStatus">● Unsaved section changes</span>
-              <div class="section-edit-actions">
+              <div class="flex gap-2">
                 <button hlmBtn variant="outline" size="sm" (click)="vm.discardSection(section.id)" i18n="@@questionDiscard">Discard</button>
-                <button hlmBtn size="sm" (click)="vm.saveSection(section.id)" i18n="@@questionSaveClose">Save & close</button>
+                <button hlmBtn size="sm" (click)="vm.saveSection(section.id)" >@if (vm.failedLocalSaves.has(section.id)) { <ng-container i18n="@@localRetry">Retry</ng-container> } @else { <ng-container i18n="@@questionChangesSave">Save</ng-container> }</button>
               </div>
             </div>
           }
@@ -240,7 +240,7 @@
                               <p>{{ row.points }} {{ ui('pts') }} · {{ row.text }}</p>
                             }
                             <div class="button-row">
-                              <button hlmBtn variant="default" size="sm" [disabled]="vm.busy" (click)="replaceQuestion(detail)">
+                              <button hlmBtn variant="default" size="sm" [disabled]="vm.busy || vm.savingChanges || vm.isQuestionDirty(question.id)" (click)="replaceQuestion(detail)">
                                 @if (detail.settings.taskEdit) {
                                   <ng-container i18n="@@examApplyTaskEdit">Apply task edit</ng-container>
                                 } @else {

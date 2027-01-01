@@ -93,7 +93,7 @@ export class App implements OnInit {
   }
   protected openTeacherLibrary() {
     this.mobileMenu.set(false);
-    history.pushState(null, '', '/library?lang=' + this.locale);
+    void this.vm.leaveForLibrary();
   }
   protected async signOut() {
     try { await this.api.request('/auth/logout', { method: 'POST' }); }

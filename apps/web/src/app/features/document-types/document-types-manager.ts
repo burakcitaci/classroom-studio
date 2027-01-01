@@ -100,10 +100,6 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
   protected readonly rowActionsLabel = $localize`:@@typeRowActions:Type actions`;
   protected readonly bulkActionsLabel = $localize`:@@typeBulkActions:Selected document type actions`;
   protected readonly pagesLabel = $localize`:@@typePages:Document type pages`;
-  protected readonly viewActions = computed<readonly TableMenuAction[]>(() => [
-    { label: $localize`:@@typeExample:Start with Erwartungshorizont`, run: () => this.example() },
-    { label: $localize`:@@typesRefresh:Refresh types`, disabled: this.types.loading(), run: () => void this.types.load() },
-  ]);
   protected readonly rowActions = (type: DocumentType): readonly TableMenuAction[] => [
     { label: $localize`:@@typeEdit:Edit type`, icon: 'edit', run: () => this.edit(type) },
     { label: this.copy.deleteType, icon: 'trash', destructive: true, run: () => this.askToDelete(type) },

@@ -72,6 +72,14 @@ export class AssessmentBrief {
   }
 
   protected readonly afbLevels = ['I', 'II', 'III'] as const;
+  protected get savedPreset() {
+    const { totalPoints, duration } = this.vm.settings.brief;
+    if (totalPoints === 80 && duration === 240) return 'Abitur';
+    if (totalPoints === 60 && duration === 180) return 'Klausur';
+    if (totalPoints === 40 && duration === 90) return $localize`:@@practicePreset:Practice exam`;
+    return $localize`:@@customPresetName:Custom`;
+  }
+
   protected customPreset = false;
   protected readonly generalExample = $localize`:@@examGeneralExample:Describe the tasks the draft should include.`;
   protected get curriculum() {

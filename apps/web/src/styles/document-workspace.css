@@ -1087,24 +1087,12 @@ studio-assessment-editor .exam-section-card .section-head {
 }
 studio-assessment-editor .exam-section-card .section-head h3 { margin: 0; }
 studio-assessment-editor .exam-section-card .section-points { margin-left: auto; }
-studio-assessment-editor .section-dirty-badge {
-  padding: 4px 8px; border-radius: 999px;
-  background: #fffbeb; color: #92400e; font-size: 12px; font-weight: 600;
-}
 studio-assessment-editor .section-title-editor { margin-top: 12px; }
 studio-assessment-editor .section-instructions {
   display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 12px;
   font-size: 13px; font-weight: 600;
 }
 studio-assessment-editor .section-instructions textarea { width: 100%; min-height: 36px; }
-studio-assessment-editor .section-edit-footer {
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
-  gap: 8px 16px; margin-top: 12px; padding: 10px 12px;
-  border: 1px solid #fcd34d; border-radius: var(--radius-control);
-  background: #fffbeb; color: #92400e; font-size: 13px; font-weight: 600;
-}
-studio-assessment-editor .section-edit-actions { display: flex; align-items: center; gap: 8px; }
-studio-assessment-editor .section-edit-actions [data-variant='outline'] { border-color: #fcd34d; color: #92400e; }
 .exam-afb-overview {
   display: grid;
   gap: 8px;
