@@ -7,6 +7,7 @@ import {
 import {
   modelAssessmentSchema,
   replacementQuestionSchema,
+  replacementScoringQuestionSchema,
   type ModelAssessment,
 } from '../generation/assessment/assessment-output-schema';
 import { applyPointBudget } from '../generation/assessment/assessment-task-plan';
@@ -107,7 +108,9 @@ export class OllamaGenerator implements Generator {
               feedback,
             }
           : { ...request, feedback },
-        schema: existing ? replacementQuestionSchema : (taskSlots?.schema ?? modelAssessmentSchema),
+        schema: existing
+          ? context.settings.taskEdit === 'rubric' ? replacementScoringQuestionSchema : replacementQuestionSchema
+          : (taskSlots?.schema ?? modelAssessmentSchema),
         name: existing ? 'Ollama question regeneration' : 'Ollama generation',
         limitMessage: existing
           ? 'Ollama reached the output limit for this replacement question. Try a more concise question.'
@@ -116,7 +119,8 @@ export class OllamaGenerator implements Generator {
         onRequest,
       });
       if (existing) {
-        const question = replacementQuestionSchema.safeParse(response.output);
+        const question = (context.settings.taskEdit === 'rubric'
+          ? replacementScoringQuestionSchema : replacementQuestionSchema).safeParse(response.output);
         const output = question.success
           ? {
               title: 'Replacement',
@@ -135,7 +139,8 @@ export class OllamaGenerator implements Generator {
                           ? existing.prompt
                           : question.data.prompt,
                       points: existing.points,
-                      answer: context.settings.taskEdit ? existing.answer : question.data.answer,
+                      answer: context.settings.taskEdit && context.settings.taskEdit !== 'rubric'
+                        ? existing.answer : question.data.answer,
                       lines: context.settings.taskEdit ? existing.lines : question.data.lines,
                     },
                   ],
@@ -157,7 +162,9 @@ export class OllamaGenerator implements Generator {
     const feedback = draft.success
       ? draftIssue(draft.data, context)
       : existing
-        ? 'Return one question object with a prompt, answer, scoring rubric, answer-space line count and citations.'
+        ? context.settings.taskEdit === 'rubric'
+          ? 'Return one question object with a complete answer and nonempty structured rubricRows whose positive integer points sum to the assigned task points.'
+          : 'Return one question object with a prompt, answer, scoring rubric, answer-space line count and citations.'
         : 'The response did not match the required JSON schema. Return every required field with its specified type, including all question answers and scoring rubrics.';
     if (!feedback) return response;
     const retry = await write(feedback);

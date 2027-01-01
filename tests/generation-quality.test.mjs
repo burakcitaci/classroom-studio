@@ -4,12 +4,23 @@ import { randomUUID } from 'node:crypto';
 import {
   generationSchema,
   initialSettings,
+  readinessIssues,
   normalizeSectionHeading,
   examQualityCheck,
   renumberTaskWarning,
   warningTaskNumber,
   warningLengthLimit,
+  scoringGuidance,
 } from '../dist/api/libs/contracts/src/index.js';
+
+test('structured criteria leave the teacher scoring note free', () => {
+  assert.equal(scoringGuidance({ rubric: 'rubricRows', points: 6,
+    rubricRows: [{ points: 6, text: 'Correct explanation.' }] }), '');
+  assert.equal(scoringGuidance({ rubric: '', points: 6,
+    rubricRows: [{ points: 6, text: 'Correct explanation.' }] }), '');
+  assert.equal(scoringGuidance({ rubric: 'Accept equivalent explanations.', points: 6,
+    rubricRows: [{ points: 6, text: 'Correct explanation.' }] }), 'Accept equivalent explanations.');
+});
 import { isReferenceBoilerplate, isTaskOnlyPassage, retrieve } from '../dist/api/apps/api/src/sources/retrieval.js';
 import { assessmentRequirements } from '../dist/api/apps/api/src/generation/assessment/assessment-requirements.js';
 import { assessmentDraftRequest } from '../dist/api/apps/api/src/generation/assessment/assessment-draft-request.js';
@@ -361,6 +372,42 @@ test('one valid question can carry the full 60-point exam budget', () => {
   assert.equal(question.points, 60);
   assert.deepEqual(question.rubricRows.map(row => row.points), [24, 36, 0]);
   assert.equal(task.points, 0);
+});
+
+test('projected task marks keep additive German scoring notes in sync', () => {
+  const settings = initialSettings('Exam');
+  settings.brief.totalPoints = 12;
+  settings.brief.language = 'de';
+  const output = {
+    title: 'Globalisierung', instructions: '', teacherNotes: '', warnings: [],
+    sections: [{ title: 'Aufgaben', instructions: '', questions: [
+      { prompt: 'Erläutern Sie das Trilemma.', answer: 'Drei Ziele.',
+        rubric: '1 Punkt für die Definition, 1 Punkt für die Ziele, 3 Punkte für die Kombinationen.',
+        points: 5, lines: 2, citations: [] },
+      { prompt: 'Bewerten Sie eine Chance.', answer: 'Eine begründete Bewertung.',
+        rubric: '2 Punkte für die Nachteile, 3 Punkte für die Chance.',
+        points: 5, lines: 2, citations: [] },
+    ] }],
+  };
+  const context = { settings, evidence: [], format: [] };
+  const draft = validateAssessment(output, context);
+  const [first, second] = draft.sections[0].questions;
+  assert.deepEqual([first.points, second.points], [6, 6]);
+  assert.match(first.rubric, /4 Punkte für die Kombinationen/);
+  assert.match(second.rubric, /4 Punkte für die Chance/);
+  assert.deepEqual(readinessIssues(draft, settings.brief), []);
+  assert.match(output.sections[0].questions[0].rubric, /3 Punkte für die Kombinationen/);
+
+  const noBudget = structuredClone(output);
+  noBudget.sections[0].questions[0].points = 6;
+  const withoutTotal = validateAssessment(noBudget, {
+    ...context, settings: { ...settings, brief: { ...settings.brief, totalPoints: null } },
+  });
+  assert.match(withoutTotal.sections[0].questions[0].rubric, /4 Punkte für die Kombinationen/);
+
+  const conflicting = structuredClone(output);
+  conflicting.sections[0].questions[0].rubricRows = [{ text: 'Correct explanation.', points: 6 }];
+  assert.throws(() => validateAssessment(conflicting, context), /explicit scoring guidance points/);
 });
 
 test('generated exams preserve AFB budgets and distribute rounding remainders deterministically', () => {

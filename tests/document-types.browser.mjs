@@ -2,6 +2,32 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 
+test('document type audit icon opens only type protocols in a sheet', async ({ page }) => {
+  let requestedKind = '';
+  const runId = randomUUID();
+  await page.route('**/api/audit?*', (route) => {
+    requestedKind = new URL(route.request().url()).searchParams.get('activityKind');
+    return route.fulfill({ json: { items: [{ id: runId, activityKind: 'documentTypeGuidance',
+      title: 'Abitur', created: new Date().toISOString(), stage: 'succeeded', model: 'demo',
+      promptVersion: 'document-type-guidance-v1', parameters: { temperature: 0.5, seed: 42, numPredict: 1200 },
+      warnings: [], settings: { kind: 'documentTypeGuidance' }, reviewPasses: [], sourceName: 'rules.pdf' }],
+    page: 1, pageSize: 10, total: 1, hasMore: false, totals: { runs: 1, input: 0, output: 0,
+      reported: { input: 0, output: 0 } } } });
+  });
+  await page.route('**/api/audit/' + runId, (route) =>
+    route.fulfill({ json: { id: runId, modelRequests: [] } }));
+  await page.goto('/?view=types&lang=en');
+  await page.getByRole('button', { name: 'Document type AI protocols' }).click();
+  const list = page.getByRole('dialog', { name: 'Document type AI protocols' });
+  await expect(list.getByText('Abitur')).toBeVisible();
+  expect(requestedKind).toBe('documentTypeGuidance');
+  await list.getByRole('button', { name: /Abitur/ }).click();
+  const detail = page.getByRole('dialog', { name: 'Abitur' });
+  await expect(detail.getByText('rules.pdf')).toBeVisible();
+  await detail.getByRole('button', { name: 'Close dialog' }).click();
+  await expect(list).toBeVisible();
+});
+
 test('type names use less width than guidance and German output badges contain their labels', async ({ page }, info) => {
   const templates = [
     { title: 'Abitur', audience: 'student' },
@@ -203,7 +229,19 @@ test('a source needs Generate and the teacher reviews guidance before applying i
   await reopened.getByRole('button', { name: 'Generate', exact: true }).click();
   await expect(reopened).toHaveCount(0);
   await expect(guidance).toHaveCount(0);
-  await page.getByRole('button', { name: 'Review', exact: true }).click();
+  await page.route('**/api/audit?*', (route) => route.fulfill({ json: { items: [{
+    id: '00000000-0000-4000-8000-000000000456', activityKind: 'documentTypeGuidance',
+    title: 'Abitur', created: new Date().toISOString(), stage: 'succeeded', model: 'demo',
+    promptVersion: 'document-type-guidance-v1', parameters: { temperature: 0.5, seed: 42, numPredict: 1200 },
+    warnings: [], settings: { kind: 'documentTypeGuidance' }, reviewPasses: [], sourceName: 'abitur-material.pdf',
+  }], page: 1, pageSize: 10, total: 1, hasMore: false, totals: { runs: 1, input: 0, output: 0,
+    reported: { input: 0, output: 0 } } } }));
+  await page.route('**/api/audit/00000000-0000-4000-8000-000000000456', (route) =>
+    route.fulfill({ json: { id: '00000000-0000-4000-8000-000000000456', modelRequests: [] } }));
+  await page.getByRole('button', { name: 'View audit', exact: true }).click();
+  const protocol = page.getByRole('dialog', { name: 'Abitur' });
+  await expect(protocol.getByText('abitur-material.pdf')).toBeVisible();
+  await protocol.getByRole('button', { name: 'Close dialog' }).click();
   await expect(page.getByText(generated)).toBeVisible();
   await expect(guidance).toHaveValue('Old guidance that should be replaced.');
   expect(suggestionBody).toEqual({ sourceId: 'abitur-source', title: 'Abitur', currentGuidance: 'Old guidance that should be replaced.' });
@@ -300,7 +338,7 @@ test('guidance toast opens AI activity while generation continues', async ({ pag
   await page.getByRole('button', { name: 'Generate', exact: true }).click();
   const [activity] = await Promise.all([
     page.waitForEvent('popup'),
-    page.getByRole('button', { name: 'View AI activity' }).click(),
+    page.getByRole('button', { name: 'View audit' }).click(),
   ]);
   await expect(activity).toHaveURL(/view=audit/);
   await expect(activity.getByLabel('Search audit records')).toHaveValue('Abitur activity');

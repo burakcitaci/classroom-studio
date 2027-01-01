@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { afbTargets, type Brief } from '../../../../../libs/contracts/src/index';
+import { afbTargets, rescaleAdditiveRubric, type Brief } from '../../../../../libs/contracts/src/index';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
 import { afbAreas, assessmentRequirements, requestedTaskCount } from './assessment-requirements';
 
@@ -24,18 +24,19 @@ function allocate(items: { points: number }[], budget: number) {
 // Only operate on the parsed model response. Saved drafts and teacher edits
 // have their own point checks in the editor and approval workflow.
 export function applyPointBudget(draft: ModelAssessment, brief: Brief) {
-  if (brief.totalPoints === null) return;
   const questions = draft.sections.flatMap(section => section.questions);
-  const target = afbTargets(brief);
-  const groups = afbAreas.map(area => draft.sections
-    .filter(section => area.heading.test(section.title))
-    .flatMap(section => section.questions));
-  const grouped = groups.flat();
-  if (target?.valid && groups.every(group => group.length) &&
-      grouped.length === questions.length && new Set(grouped).size === questions.length) {
-    groups.forEach((group, index) => allocate(group, target.areas[index].points));
-  } else {
-    allocate(questions, brief.totalPoints);
+  if (brief.totalPoints !== null) {
+    const target = afbTargets(brief);
+    const groups = afbAreas.map(area => draft.sections
+      .filter(section => area.heading.test(section.title))
+      .flatMap(section => section.questions));
+    const grouped = groups.flat();
+    if (target?.valid && groups.every(group => group.length) &&
+        grouped.length === questions.length && new Set(grouped).size === questions.length) {
+      groups.forEach((group, index) => allocate(group, target.areas[index].points));
+    } else {
+      allocate(questions, brief.totalPoints);
+    }
   }
   for (const question of questions) {
     const criteria = [];
@@ -43,7 +44,10 @@ export function applyPointBudget(draft: ModelAssessment, brief: Brief) {
       if (row.tag === 'alternative' || row.tag === 'misconception') row.points = 0;
       else criteria.push(row);
     }
-    allocate(criteria, question.points);
+    if (brief.totalPoints !== null) allocate(criteria, question.points);
+    if (!question.rubricRows?.length) {
+      question.rubric = rescaleAdditiveRubric(question.rubric, question.points) ?? question.rubric;
+    }
   }
 }
 

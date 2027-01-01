@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, effect, inject, input, output, signal } from '@angular/core';
-import type { AuditRecord, Job } from '../../../../../../libs/contracts/src';
+import type { AuditRecord, GuidanceAuditDetail, Job } from '../../../../../../libs/contracts/src';
+import { AuditApi } from './audit-api';
 import { GenerationApi } from '../generation/generation-api';
 import { interfaceLocale } from '../../core/i18n/locale';
 import { ui } from '../../core/i18n/ui-messages';
@@ -20,6 +21,7 @@ const numberFormat = new Intl.NumberFormat(interfaceLocale, { maximumFractionDig
 })
 export class AuditDetailSheet {
   private readonly generationApi = inject(GenerationApi);
+  private readonly auditApi = inject(AuditApi);
   readonly record = input.required<AuditRecord>();
   readonly closed = output<void>();
   readonly seeDocument = output<void>();
@@ -31,13 +33,23 @@ export class AuditDetailSheet {
   protected readonly tokenDistributionLabel = $localize`:@@auditTokenDistribution:Input and output token distribution`;
   protected readonly job = signal<Job | undefined>(undefined);
   protected readonly jobError = signal('');
+  protected readonly guidanceDetail = signal<GuidanceAuditDetail | undefined>(undefined);
 
   constructor() {
     effect((onCleanup) => {
-      const { documentId, id } = this.record();
+      const { documentId, id, activityKind } = this.record();
       let active = true;
       this.job.set(undefined);
       this.jobError.set('');
+      this.guidanceDetail.set(undefined);
+      if (activityKind === 'documentTypeGuidance') {
+        void this.auditApi.guidanceDetail(id).then(
+          (detail) => { if (active) this.guidanceDetail.set(detail); },
+          (error: unknown) => { if (active) this.jobError.set(error instanceof Error ? error.message : String(error)); },
+        );
+        onCleanup(() => { active = false; });
+        return;
+      }
       if (!documentId) return;
       void this.generationApi.job(documentId, id).then(
         (job) => { if (active) this.job.set(job); },
@@ -49,6 +61,24 @@ export class AuditDetailSheet {
 
   protected requestDetails(body: NonNullable<Job['modelRequests']>[number]['body']) {
     return JSON.stringify({ options: body.options, format: body.format }, null, 2);
+  }
+
+  protected guidancePassages(detail: GuidanceAuditDetail) {
+    const passages = new Map<number, string>();
+    for (const request of detail.modelRequests) {
+      for (const message of request.body.messages) {
+        if (message.role !== 'user') continue;
+        try {
+          const input: unknown = JSON.parse(message.content);
+          if (!input || typeof input !== 'object' || !('passages' in input) || !Array.isArray(input.passages)) continue;
+          for (const passage of input.passages) {
+            if (passage && typeof passage === 'object' && typeof passage.passage === 'number'
+              && typeof passage.text === 'string') passages.set(passage.passage, passage.text);
+          }
+        } catch { /* Older or interrupted requests may not contain JSON input. */ }
+      }
+    }
+    return [...passages].sort(([left], [right]) => left - right).map(([ordinal, text]) => ({ ordinal, text }));
   }
 
   protected number(value: number) {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ModelRequest } from './index';
 
 export const auditStages = ['queued', 'retrieving', 'generating', 'validating', 'succeeded', 'failed'] as const;
 export const auditSorts = ['created', 'title', 'model', 'stage', 'input', 'output', 'duration'] as const;
@@ -6,6 +7,7 @@ export const auditSorts = ['created', 'title', 'model', 'stage', 'input', 'outpu
 export const auditSearchSchema = z.strictObject({
   query: z.string().trim().max(240).default(''),
   stage: z.enum(auditStages).optional(),
+  activityKind: z.enum(['assessment', 'documentTypeGuidance']).optional(),
   page: z.coerce.number().int().min(1).max(100_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(10),
   sort: z.enum(auditSorts).default('created'),
@@ -64,4 +66,9 @@ export interface AuditPage {
   total: number;
   hasMore: boolean;
   totals: { runs: number; input: number; output: number; reported: { input: number; output: number } };
+}
+
+export interface GuidanceAuditDetail {
+  id: string;
+  modelRequests: ModelRequest[];
 }

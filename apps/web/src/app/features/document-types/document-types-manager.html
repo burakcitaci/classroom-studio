@@ -5,9 +5,15 @@
       <button hlmBtn variant="outline" type="button" (click)="sheetVisible.set(true)"
         i18n="@@typeGuidanceContinue">Continue editing type</button>
     }
-    <button hlmBtn type="button" (click)="edit()">
-      <studio-icon name="plus" /><span i18n="@@typeCreate">Create type</span>
-    </button>
+    <div class="flex items-center gap-2">
+      <button hlmBtn variant="outline" size="icon" type="button" [attr.aria-label]="activityTitle"
+        [title]="activityTitle" aria-haspopup="dialog" (click)="openActivityList()">
+        <studio-icon name="audit" />
+      </button>
+      <button hlmBtn type="button" (click)="edit()">
+        <studio-icon name="plus" /><span i18n="@@typeCreate">Create type</span>
+      </button>
+    </div>
   </header>
 
   <studio-data-table #table [items]="filtered()" [allItems]="types.items()" [columns]="columns"
@@ -231,4 +237,32 @@
         i18n="@@typeGuidanceGenerate">Generate</button>
     </div>
   </studio-teacher-dialog>
+}
+@if (activityRecord(); as record) {
+  <studio-audit-detail-sheet [record]="record" (closed)="closeGuidanceActivity()" />
+}
+@if (activityListOpen()) {
+  <hlm-sheet [title]="activityTitle" (closed)="closeActivityList()">
+    <div class="space-y-3">
+      @for (record of activityItems(); track record.id) {
+        <button hlmBtn variant="outline" type="button" class="h-auto w-full justify-start text-left"
+          (click)="showActivity(record)">
+          <studio-icon name="audit" />
+          <span class="min-w-0"><strong class="block truncate">{{ record.title }}</strong>
+            <span class="block text-xs text-muted-foreground">{{ record.sourceName }} · {{ formatDate(record.created) }} · {{ ui(record.stage) }}</span>
+          </span>
+        </button>
+      } @empty {
+        @if (!activityLoading() && !activityError()) {
+          <p class="text-sm text-muted-foreground" i18n="@@typeGuidanceAuditEmpty">No document type AI protocols yet.</p>
+        }
+      }
+      @if (activityError()) { <p class="message danger" role="alert">{{ activityError() }}</p> }
+      @if (activityLoading()) { <p role="status" i18n="@@loadingAudit">Loading attempt…</p> }
+      @if (activityHasMore()) {
+        <button hlmBtn variant="outline" type="button" [disabled]="activityLoading()" (click)="loadActivityPage()"
+          i18n="@@typeGuidanceAuditMore">Load more</button>
+      }
+    </div>
+  </hlm-sheet>
 }

@@ -138,7 +138,8 @@ test('shared question cards derive AFB and preserve question identity across sec
   const cards = page.locator('studio-question-card');
   await expect(cards).toHaveCount(3);
   await expect(cards.nth(0).locator('.derived-afb')).toContainText('AFB I');
-  await expect(cards.nth(0).locator('.question-answer-line')).toHaveCount(2);
+  await expect(cards.nth(0).locator('.question-answer-line')).toHaveCount(1);
+  await expect(cards.nth(0).locator('.question-scoring-line')).toHaveCount(2);
   await expect(cards.nth(1).locator('.derived-afb')).toContainText('AFB II');
   await expect(cards.nth(2).locator('.derived-afb')).toContainText('AFB III');
   await cards.nth(0).getByLabel('Question title').fill('Weather and atmosphere');
@@ -267,7 +268,10 @@ test('AI creates point-matched answer and scoring without criterion controls', a
   await expect(generate).toBeVisible();
   expect(await heading.evaluate((row) => row.querySelector('button').getBoundingClientRect().right <= row.getBoundingClientRect().right)).toBe(true);
   await generate.click();
-  await page.getByRole('button', { name: 'Preview rubric fix' }).click();
+  const previewRubric = page.getByRole('button', { name: 'Preview rubric fix' });
+  await expect(previewRubric).toBeVisible();
+  expect((await previewRubric.boundingBox()).y).toBeGreaterThan((await first.boundingBox()).y);
+  await previewRubric.click();
   await expect(page.locator('.note-form')).toContainText('7');
   await page.getByRole('button', { name: 'Apply task edit' }).click();
   await expect.poll(async () => {
@@ -275,6 +279,7 @@ test('AI creates point-matched answer and scoring without criterion controls', a
     return doc.draft.sections[0].questions[0].rubricRows;
   }).toEqual([expect.objectContaining({ points: 7 })]);
   await expect(first.locator('.question-answer-line')).toHaveCount(1);
+  await expect(first.locator('.question-scoring-line')).toHaveCount(1);
   await expect(first.getByLabel('Scoring note')).not.toHaveValue('');
   const teacher = await page.request.get(url + '/export?copy=teacher&format=print');
   const student = await page.request.get(url + '/export?copy=student&format=print');

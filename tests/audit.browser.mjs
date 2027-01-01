@@ -14,14 +14,43 @@ test('AI activity shows saved document type guidance without a document link', a
   const proposal = await (await page.request.post('/api/document-types/guidance/suggest', { data: {
     sourceId: uploaded.id, title, currentGuidance: '',
   } })).json();
+  const activity = await (await page.request.get('/api/audit?query=' + encodeURIComponent(title))).json();
+  const run = activity.items.find((item) => item.title === title && item.activityKind === 'documentTypeGuidance');
+  const systemPrompt = 'Propose concise, reusable teacher guidance for creating documents. '.repeat(60);
+  await page.route('/api/audit/' + run.id, (route) => route.fulfill({ json: { id: run.id, modelRequests: [{
+    name: 'Ollama document type guidance', body: { model: 'local:8b', stream: false, think: false,
+      format: { type: 'object' }, options: { temperature: 0.5 }, messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: JSON.stringify({ currentGuidance: 'Existing requirements',
+          passages: [{ passage: 1, text: 'Source passage for requirements.' }] }) },
+      ] },
+  }] } }));
   await page.goto('/?view=audit&lang=en&query=' + encodeURIComponent(title));
   await expect(page.getByLabel('Search audit records')).toHaveValue(title);
   const row = page.getByRole('row').filter({ hasText: title });
   await expect(row.getByText('Document type guidance · guidance-rules.txt')).toBeVisible();
   await row.getByRole('button', { name: new RegExp('^Guidance activity') }).click();
   const detail = page.getByRole('dialog');
-  await expect(detail.getByText(proposal.guidance)).toBeVisible();
-  await expect(detail.getByText('guidance-rules.txt')).toBeVisible();
+  await expect(detail.getByText('Generated guidance')).toHaveCount(0);
+  await expect(detail.getByText(proposal.guidance)).toHaveCount(0);
+  await expect(detail.getByText('guidance-rules.txt', { exact: true })).toBeVisible();
+  await expect(detail.getByText('What the model received')).toBeVisible();
+  await expect(detail.getByText('guidance-rules.txt · 1')).toBeVisible();
+  await detail.getByText('guidance-rules.txt · 1').click();
+  await expect(detail.getByText('Source passage for requirements.', { exact: true })).toBeVisible();
+  await detail.getByText('Ollama document type guidance').click();
+  await expect(detail.getByText(systemPrompt, { exact: true })).toBeHidden();
+  await detail.getByText('system', { exact: true }).click();
+  const prompt = detail.getByText(systemPrompt, { exact: true });
+  await expect(prompt).toBeVisible();
+  const promptSize = await prompt.evaluate((element) => ({ height: element.getBoundingClientRect().height,
+    scrollHeight: element.scrollHeight, clientHeight: element.clientHeight,
+    width: element.getBoundingClientRect().width, scrollWidth: element.scrollWidth,
+    whiteSpace: getComputedStyle(element).whiteSpace }));
+  expect(promptSize.whiteSpace).toBe('pre-wrap');
+  expect(promptSize.height).toBeLessThan(220);
+  expect(promptSize.scrollHeight).toBeGreaterThan(promptSize.clientHeight);
+  expect(promptSize.scrollWidth).toBeLessThanOrEqual(promptSize.width);
   await expect(detail.getByRole('button', { name: 'See document' })).toHaveCount(0);
   await expect(detail.getByText('Assessment settings')).toHaveCount(0);
 });

@@ -122,11 +122,17 @@ test('Ollama generates reusable guidance from every passage in bounded batches',
   const passages = Array.from({ length: 25 }, (_, index) => ({ ordinal: index + 1, text: 'Source passage ' + (index + 1) }));
   const model = new OllamaDocumentTypeGuidanceModel('http://127.0.0.1:11434', 'test-model');
   const usage = [];
+  const recorded = [];
   assert.equal(await model.generate('Abitur', passages, 'Keep existing requirements.', undefined, undefined, 77,
-    (reported) => usage.push(reported)), 'Reusable guidance for Abitur.');
+    (reported) => usage.push(reported), async (request) => recorded.push(request)), 'Reusable guidance for Abitur.');
   assert.deepEqual(usage, [{ input: 10, output: 2 }, { input: 10, output: 2 },
     { input: 10, output: 2 }, { input: 12, output: 3 }]);
   assert.equal(requests.length, 4);
+  assert.deepEqual(recorded.map(({ body }) => body), requests.map(({ body }) => body));
+  assert.deepEqual(recorded.map(({ name }) => name), [
+    'Ollama guidance source summary', 'Ollama guidance source summary',
+    'Ollama guidance source summary', 'Ollama document type guidance',
+  ]);
   assert.deepEqual(
     requests.slice(0, 3).flatMap(({ input }) => input.passages.map(({ passage }) => passage)),
     passages.map(({ ordinal }) => ordinal),
@@ -219,6 +225,31 @@ test('Ollama regenerates one question with a smaller budget and retries a duplic
   assert.equal(result.output.sections[0].questions[0].points, existing.points);
   assert.notEqual(result.output.sections[0].questions[0].prompt, existing.prompt);
   assert.deepEqual(result.usage, { input: 200, output: 80 });
+});
+
+test('answer and scoring regeneration requires rubric rows and keeps the new answer', async (t) => {
+  const existing = { id: randomUUID(), ...transportOutput.sections[0].questions[0], citations: [] };
+  const settings = { ...initialSettings(), questionId: existing.id, taskEdit: 'rubric' };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    const { points, id, ...question } = existing;
+    return Response.json({ message: { content: JSON.stringify({ ...question,
+      answer: 'New expected answer.', rubric: 'Award points for the correct answer.',
+      ...(requests.length > 1 ? { rubricRows: [{ text: 'Correct answer.', points }] } : {}),
+    }) } });
+  });
+  const result = await new OllamaGenerator('http://127.0.0.1:11434', 'test-model').generate({
+    settings, existing, evidence: [], format: [],
+  });
+  assert.equal(requests.length, 2);
+  assert.ok(requests[0].format.required.includes('rubricRows'));
+  assert.match(JSON.parse(requests[1].messages[1].content).feedback, /structured rubricRows/);
+  const generated = result.output.sections[0].questions[0];
+  assert.equal(generated.prompt, existing.prompt);
+  assert.equal(generated.answer, 'New expected answer.');
+  assert.deepEqual(generated.rubricRows, [{ text: 'Correct answer.', points: existing.points }]);
 });
 import { ClassChat } from '../dist/api/apps/api/src/classrooms/class-chat.js';
 

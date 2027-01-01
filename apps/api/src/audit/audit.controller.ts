@@ -17,4 +17,9 @@ export class AuditController {
   list(@Query() query: unknown) {
     return this.audit.list(check(auditSearchSchema, query));
   }
+
+  @Get(':id')
+  detail(@Param('id') id: string) {
+    return this.audit.guidanceDetail(check(uuid, id));
+  }
 }

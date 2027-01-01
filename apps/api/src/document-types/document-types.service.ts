@@ -6,6 +6,7 @@ import {
   type CurriculumCitation,
   type DocumentType,
   type DocumentTypeInput,
+  type ModelRequest,
 } from '../../../../libs/contracts/src/index';
 import { ApplicationError } from '../application-error';
 import { suggestCurriculum, type CurriculumChunk } from './curriculum-suggestions';
@@ -21,6 +22,7 @@ export interface DocumentTypeRepository {
   sourceChunks(sourceId: string): Promise<(CurriculumChunk & { sourceName: string })[]>;
   startGuidanceRun(input: { id: string; sourceId: string; sourceName: string; title: string; model: string;
     parameters: { temperature: number; seed: number; numPredict: number } }): Promise<void>;
+  addGuidanceRequest(id: string, request: ModelRequest): Promise<void>;
   finishGuidanceRun(id: string, outcome: { stage: 'succeeded' | 'failed'; duration: number;
     usage?: { input?: number; output?: number }; guidance?: string; error?: string }): Promise<void>;
   selectedChunks(ids: string[]): Promise<CurriculumChunk[]>;
@@ -105,6 +107,7 @@ export class DocumentTypesService {
             if (reported.input !== undefined) usage.input = (usage.input ?? 0) + reported.input;
             if (reported.output !== undefined) usage.output = (usage.output ?? 0) + reported.output;
           },
+          (request) => this.types.addGuidanceRequest(id, request),
         )),
       });
       if (!parsed.success)

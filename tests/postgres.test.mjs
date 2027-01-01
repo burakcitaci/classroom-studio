@@ -11,6 +11,7 @@ import { DocumentsService } from '../dist/api/apps/api/src/documents/documents.s
 import { StudioStore } from '../dist/api/apps/api/src/persistence/studio-store.js';
 import { PostgresGenerationJobs } from '../dist/api/apps/api/src/generation/postgres-generation-jobs.js';
 import { PostgresAuditRecords } from '../dist/api/apps/api/src/audit/postgres-audit-records.js';
+import { PostgresDocumentTypes } from '../dist/api/apps/api/src/document-types/postgres-document-types.js';
 import { PostgresGradingStore } from '../dist/api/apps/api/src/grading/postgres-grading-store.js';
 import { SourcesService } from '../dist/api/apps/api/src/sources/sources.service.js';
 import { LocalSourceFiles } from '../dist/api/apps/api/src/sources/local-source-files.js';
@@ -35,6 +36,34 @@ test('migration adds guidance results to databases that applied the earlier audi
     assert.equal(activity.total, 0);
     assert.deepEqual(await store.all("SELECT name FROM migrations WHERE name = '017-document-type-guidance-result.sql'"),
       [{ name: '017-document-type-guidance-result.sql' }]);
+  } finally {
+    await store?.close();
+    await database.close();
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+test('document type guidance audit stores model requests outside the activity list', async () => {
+  const database = await postgresFixture();
+  const folder = await mkdtemp(join(tmpdir(), 'studio-guidance-requests-'));
+  let store;
+  try {
+    store = await StudioStore.connect(folder, database.env.DATABASE_URL, database.env.STUDIO_DATABASE_SCHEMA);
+    const id = randomUUID();
+    const types = new PostgresDocumentTypes(store);
+    const audit = new PostgresAuditRecords(store);
+    await types.startGuidanceRun({ id, sourceId: randomUUID(), sourceName: 'rules.txt', title: 'Abitur',
+      model: 'local:8b', parameters: { temperature: 0.5, seed: 77, numPredict: 1200 } });
+    const request = { name: 'Ollama document type guidance', body: { model: 'local:8b', stream: false,
+      think: false, format: { type: 'object' }, messages: [
+        { role: 'system', content: 'Write reusable guidance.' },
+        { role: 'user', content: JSON.stringify({ currentGuidance: 'Existing rules', passages: [{ passage: 1, text: 'Source text' }] }) },
+      ], options: { temperature: 0.5, seed: 77, num_predict: 1200 } } };
+    await types.addGuidanceRequest(id, request);
+    assert.deepEqual(await audit.guidanceDetail(id), { id, modelRequests: [request] });
+    const page = await audit.list({ query: 'Abitur', page: 1, pageSize: 10, sort: 'created', direction: 'descending' });
+    assert.equal(page.items.length, 1);
+    assert.equal('modelRequests' in page.items[0], false);
   } finally {
     await store?.close();
     await database.close();
@@ -182,6 +211,7 @@ test('PostgreSQL preserves saved work across reconnects, serializes concurrent s
       { name: '015-document-type-curriculum.sql' },
       { name: '016-document-type-guidance-audit.sql' },
       { name: '017-document-type-guidance-result.sql' },
+      { name: '018-document-type-guidance-model-requests.sql' },
     ]);
     const saved = await Promise.allSettled(
       [1, 2].map((number) =>

@@ -1,4 +1,4 @@
-import type { AuditPage, AuditRecord, AuditSearch } from '../../../../libs/contracts/src/index';
+import type { AuditPage, AuditRecord, AuditSearch, GuidanceAuditDetail } from '../../../../libs/contracts/src/index';
 import type { StudioStore } from '../persistence/studio-store';
 import { decode } from '../persistence/studio-store';
 import type { AuditRecords } from './audit.service';
@@ -35,6 +35,13 @@ const orderBy = {
 
 export class PostgresAuditRecords implements AuditRecords {
   constructor(private readonly store: StudioStore) {}
+
+  async guidanceDetail(id: string): Promise<GuidanceAuditDetail | undefined> {
+    const row = await this.store.one<{ id: string; modelRequests: GuidanceAuditDetail['modelRequests'] }>(
+      'SELECT id, model_requests AS "modelRequests" FROM document_type_guidance_runs WHERE id = $1', id,
+    );
+    return row && { id: row.id, modelRequests: row.modelRequests };
+  }
 
   async removeUnlinked(id: string) {
     return this.store.transaction(async () => {
@@ -105,6 +112,7 @@ export class PostgresAuditRecords implements AuditRecords {
       ), filtered AS (
         SELECT * FROM runs WHERE ($1 = '' OR strpos(lower(concat_ws(' ', title, model, source_name)), lower($1)) > 0)
           AND ($2::text IS NULL OR stage = $2)
+          AND ($5::text IS NULL OR "activityKind" = $5)
       )
       SELECT totals.*, COALESCE((SELECT json_agg(page_rows) FROM (
         SELECT r.id, r.document_id, r."activityKind", r.source_id, r.source_name, r.guidance,
@@ -121,6 +129,7 @@ export class PostgresAuditRecords implements AuditRecords {
         COUNT(NULLIF(usage->>'output', '')::numeric)::integer AS output_reported
         FROM filtered) AS totals`,
       search.query, search.stage ?? null, search.pageSize, (search.page - 1) * search.pageSize,
+      search.activityKind ?? null,
     );
     const rows = result ? decode<AuditRow[]>(result.items) : [];
     const runs = result?.runs ?? 0;

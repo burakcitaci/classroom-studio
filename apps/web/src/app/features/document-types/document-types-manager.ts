@@ -11,8 +11,11 @@ import {
   emptyCurriculum,
   type DocumentType,
   type DocumentTypeInput,
+  type AuditRecord,
 } from '../../../../../../libs/contracts/src';
 import { TeacherDialog } from '../../shared/teacher-dialog/teacher-dialog';
+import { AuditApi } from '../audit/audit-api';
+import { AuditDetailSheet } from '../audit/audit-detail-sheet';
 import { HlmSheet } from '../../shared/helm/hlm-sheet';
 import { Icon } from '../../shared/icon/icon';
 import { Notifications } from '../../core/notifications';
@@ -39,6 +42,7 @@ import type { TeacherSource } from '../sources/teacher-library-page';
     HlmSheet,
     Icon,
     NgTemplateOutlet,
+    AuditDetailSheet,
   ],
   templateUrl: './document-types-manager.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -56,7 +60,8 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
   protected readonly types = inject(DocumentTypesStore);
   private readonly notifications = inject(Notifications);
   private readonly api = inject(StudioApi);
-  private readonly viewActivityLabel = $localize`:@@typeGuidanceViewActivity:View AI activity`;
+  private readonly auditApi = inject(AuditApi);
+  private readonly viewActivityLabel = ui('View audit');
   protected current?: DocumentType;
   protected readonly form = signal<DocumentTypeInput | null>(null);
   protected readonly sheetVisible = signal(true);
@@ -73,9 +78,19 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
   protected readonly guidanceError = signal('');
   protected readonly guidanceBusy = signal(false);
   protected readonly guidanceProposal = signal<string | null>(null);
+  protected readonly activityRecord = signal<AuditRecord | undefined>(undefined);
+  protected readonly activityListOpen = signal(false);
+  protected readonly activityItems = signal<AuditRecord[]>([]);
+  protected readonly activityLoading = signal(false);
+  protected readonly activityError = signal('');
+  protected readonly activityHasMore = signal(false);
+  private activityPage = 0;
+  private activityFromList = false;
+  protected readonly activityTitle = $localize`:@@typeGuidanceAuditTitle:Document type AI protocols`;
   protected readonly guidancePickerDescription = $localize`:@@typeGuidanceSourceHelp:Choose a source, then generate a proposal. Review it before replacing the current guidance and saving the type.`;
   protected sourceId = '';
   private guidanceSession = 0;
+  private guidanceStartedAt = 0;
   private guidanceRequest?: AbortController;
   protected readonly query = signal('');
   protected readonly audience = signal<'all' | DocumentType['audience']>('all');
@@ -266,13 +281,14 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
     const session = this.guidanceSession;
     const request = new AbortController();
     this.guidanceRequest = request;
+    this.guidanceStartedAt = Date.now();
     this.guidanceBusy.set(true);
     this.guidanceError.set('');
     this.guidancePicker.set(false);
     this.sheetVisible.set(false);
     this.notifications.loading($localize`:@@typeGuidanceGenerating:Generating reusable guidance from the selected source…`, {
       id: 'document-type-guidance',
-      action: { label: this.viewActivityLabel, onClick: () => this.openGuidanceActivity(title) },
+      action: { label: this.viewActivityLabel, onClick: () => void this.openGuidanceActivity(title) },
       cancel: { label: ui('Cancel'), onClick: () => this.cancelGuidance() },
     });
     try {
@@ -296,7 +312,7 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
               label: $localize`:@@typeGuidanceReviewAction:Review`,
               onClick: () => this.sheetVisible.set(true),
             },
-            cancel: { label: this.viewActivityLabel, onClick: () => this.openGuidanceActivity(title) },
+            cancel: { label: this.viewActivityLabel, onClick: () => void this.openGuidanceActivity(title) },
           });
         }
       }
@@ -309,7 +325,7 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
             label: $localize`:@@typeGuidanceReturn:Return to type`,
             onClick: () => this.sheetVisible.set(true),
           },
-          cancel: { label: this.viewActivityLabel, onClick: () => this.openGuidanceActivity(title) },
+          cancel: { label: this.viewActivityLabel, onClick: () => void this.openGuidanceActivity(title) },
         });
       }
     } finally {
@@ -320,9 +336,77 @@ export class DocumentTypesManager implements OnInit, OnDestroy {
     }
   }
 
-  private openGuidanceActivity(title: string) {
-    const query = new URLSearchParams({ view: 'audit', lang: interfaceLocale, query: title });
-    window.open('/?' + query, '_blank', 'noopener');
+  private async openGuidanceActivity(title: string) {
+    try {
+      let record: AuditRecord | undefined;
+      for (let attempt = 0; attempt < 8 && !record; attempt++) {
+        const page = await this.auditApi.search({ query: title, page: 1, pageSize: 10,
+          sort: 'created', direction: 'descending' });
+        record = page.items.find((item) => item.activityKind === 'documentTypeGuidance' && item.title === title &&
+          Date.parse(item.created) >= this.guidanceStartedAt - 1000);
+        if (!record) await new Promise((resolve) => setTimeout(resolve, 200));
+      }
+      if (!record) {
+        this.notifications.error($localize`:@@typeGuidanceAuditMissing:The generation protocol is not available yet. Try again shortly.`);
+        return;
+      }
+      this.sheetVisible.set(false);
+      this.activityRecord.set(record);
+    } catch (error) {
+      this.notifications.error(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  protected closeGuidanceActivity() {
+    this.activityRecord.set(undefined);
+    if (this.activityFromList) {
+      this.activityFromList = false;
+      this.activityListOpen.set(true);
+      return;
+    }
+    if (this.guidanceBusy()) {
+      this.notifications.loading($localize`:@@typeGuidanceGenerating:Generating reusable guidance from the selected source…`, {
+        id: 'document-type-guidance',
+        action: { label: this.viewActivityLabel, onClick: () => void this.openGuidanceActivity(this.form()?.title ?? '') },
+        cancel: { label: ui('Cancel'), onClick: () => this.cancelGuidance() },
+      });
+    } else {
+      this.sheetVisible.set(true);
+    }
+  }
+
+  protected openActivityList() {
+    this.activityListOpen.set(true);
+    this.activityItems.set([]);
+    this.activityPage = 0;
+    void this.loadActivityPage();
+  }
+
+  protected closeActivityList() {
+    this.activityListOpen.set(false);
+  }
+
+  protected showActivity(record: AuditRecord) {
+    this.activityFromList = true;
+    this.activityListOpen.set(false);
+    this.activityRecord.set(record);
+  }
+
+  protected async loadActivityPage() {
+    if (this.activityLoading()) return;
+    this.activityLoading.set(true);
+    this.activityError.set('');
+    try {
+      const page = await this.auditApi.search({ query: '', activityKind: 'documentTypeGuidance',
+        page: this.activityPage + 1, pageSize: 10, sort: 'created', direction: 'descending' });
+      this.activityPage = page.page;
+      this.activityItems.update((items) => [...items, ...page.items]);
+      this.activityHasMore.set(page.hasMore);
+    } catch (error) {
+      this.activityError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.activityLoading.set(false);
+    }
   }
 
   protected applyGuidance() {

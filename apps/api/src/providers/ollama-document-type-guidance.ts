@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { documentTypeGuidanceResponseSchema } from '../../../../libs/contracts/src/index';
+import { documentTypeGuidanceResponseSchema, type ModelRequest } from '../../../../libs/contracts/src/index';
 import { z } from 'zod';
 import type { DocumentTypeGuidanceModel, DocumentTypeGuidancePassage } from '../document-types/document-type-guidance';
 import { OllamaClient } from './ollama-client';
@@ -44,6 +44,7 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
     requestedModel?: string,
     seed = randomInt(1, 2_147_483_647),
     onUsage?: (usage: { input?: number; output?: number }) => void,
+    onRequest?: (request: ModelRequest) => Promise<void>,
   ) {
     if (!passages.length) throw new ProviderError('No readable source passages were supplied for guidance generation.');
     const model = requestedModel ?? this.model;
@@ -51,7 +52,7 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
       throw new ProviderError('The selected Ollama model is unavailable for local text generation. Refresh the model list and choose another model.');
     const source = passages.length <= PASSAGES_PER_SUMMARY
       ? { passages: passages.map(({ ordinal, text }) => ({ passage: ordinal, text })) }
-      : { summaries: await this.summarize(title, passages, model, signal, onUsage) };
+      : { summaries: await this.summarize(title, passages, model, signal, onUsage, onRequest) };
     const result = await this.client.complete({
       model,
       instructions: guidanceInstructions,
@@ -61,6 +62,7 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
       limitMessage: 'Ollama reached the output limit while writing reusable guidance. Try a shorter source.',
       input: { documentTypeTitle: title, currentGuidance, ...source },
       signal,
+      onRequest,
       sampling: { temperature: 0.5, seed },
     });
     onUsage?.(result.usage);
@@ -74,7 +76,8 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
   }
 
   private async summarize(title: string, passages: readonly DocumentTypeGuidancePassage[], model: string, signal?: AbortSignal,
-    onUsage?: (usage: { input?: number; output?: number }) => void) {
+    onUsage?: (usage: { input?: number; output?: number }) => void,
+    onRequest?: (request: ModelRequest) => Promise<void>) {
     const summaries: { firstPassage: number; lastPassage: number; summary: string }[] = [];
     for (let offset = 0; offset < passages.length; offset += PASSAGES_PER_SUMMARY) {
       const batch = passages.slice(offset, offset + PASSAGES_PER_SUMMARY);
@@ -89,6 +92,7 @@ export class OllamaDocumentTypeGuidanceModel implements DocumentTypeGuidanceMode
           passages: batch.map(({ ordinal, text }) => ({ passage: ordinal, text })),
         },
         signal,
+        onRequest,
       });
       onUsage?.(result.usage);
       const parsed = sourceSummarySchema.safeParse(result.output);

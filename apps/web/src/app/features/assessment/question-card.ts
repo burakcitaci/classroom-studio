@@ -38,6 +38,7 @@ export class QuestionCard {
   }
   protected readonly selectedSources = signal<string[] | null>(null);
   protected readonly answerEditing = signal(false);
+  protected readonly scoringEditing = signal(false);
   protected readonly score = scoringGuidance;
   protected readonly ui = ui;
   protected originalScale?: string;
@@ -89,7 +90,7 @@ export class QuestionCard {
       : $localize`:@@questionCardDerivedSection:Derived from section classification; read only.`;
   }
 
-  protected get answerRows() {
+  protected get scoringRows() {
     return this.edited.rubricRows?.filter((row) => row.points > 0) ?? [];
   }
 
@@ -137,7 +138,7 @@ export class QuestionCard {
     this.vm.stageQuestion(this.question(), (copy) => { Object.assign(copy, { [field]: value }); });
   }
 
-  protected changeAnswerRow(index: number, text: string) {
+  protected changeScoringRow(index: number, text: string) {
     this.vm.stageQuestion(this.question(), (copy) => {
       const rows = copy.rubricRows?.filter((row) => row.points > 0);
       const row = rows?.[index];

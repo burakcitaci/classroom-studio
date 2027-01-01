@@ -6,6 +6,9 @@ const modelQuestion = questionBodySchema.extend({
   rubricRows: z.array(rubricRowSchema.extend({ citation: z.number().int().positive().optional() })).max(12).optional(),
 });
 export const replacementQuestionSchema = modelQuestion.omit({ points: true });
+export const replacementScoringQuestionSchema = replacementQuestionSchema.extend({
+  rubricRows: replacementQuestionSchema.shape.rubricRows.unwrap().min(1),
+});
 export const modelAssessmentSchema = z.strictObject({
   title: z.string().trim().min(1).max(180),
   instructions: z.string().max(2500),

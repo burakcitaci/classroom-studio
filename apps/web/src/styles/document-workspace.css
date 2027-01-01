@@ -354,7 +354,7 @@ studio-generation-audit {
 }
 
 /* Version history */
-studio-audit-detail-sheet .audit-request-text {
+.audit-detail-content .audit-request-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow: auto;
@@ -364,6 +364,10 @@ studio-audit-detail-sheet .audit-request-text {
   border-radius: var(--radius-control);
   background: var(--muted);
   font-size: 12px;
+}
+
+.audit-detail-content .audit-model-message .audit-request-text {
+  max-height: 12rem;
 }
 
 studio-version-history {

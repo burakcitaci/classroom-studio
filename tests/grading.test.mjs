@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { scoringGuidance } from '../dist/api/libs/contracts/src/index.js';
+import { additiveRubricPoints, readinessIssues, rescaleAdditiveRubric, scoringGuidance } from '../dist/api/libs/contracts/src/index.js';
 
 test('full and partial credit follow task points without rewriting independent criteria', () => {
   const rubric = '1 Punkt: korrekte Zuordnung. 0 Punkte: falsche oder keine Zuordnung.';
@@ -12,6 +12,24 @@ test('full and partial credit follow task points without rewriting independent c
   for (const text of ['1 Punkt: A. 1 Punkt: B.', 'Mention 1 point: wind.', '2 points: A. 1 point: B.']) {
     assert.equal(scoringGuidance({ points: 5, rubric: text }), text);
   }
+});
+
+test('additive scoring notes match task points before grading', () => {
+  const note = '1 Punkt für die Definition, 1 Punkt für die Ziele, 3 Punkte für die Kombinationen.';
+  assert.equal(additiveRubricPoints(note), 5);
+  assert.equal(rescaleAdditiveRubric(note, 6),
+    '1 Punkt für die Definition, 1 Punkt für die Ziele, 4 Punkte für die Kombinationen.');
+  assert.equal(rescaleAdditiveRubric('2 Punkte für die Nachteile, 3 Punkte für die Chance.', 6),
+    '2 Punkte für die Nachteile, 4 Punkte für die Chance.');
+  assert.equal(rescaleAdditiveRubric('1 Punkt für A, 1 Punkt für B, 1 Punkt für C.', 6),
+    '2 Punkte für A, 2 Punkte für B, 2 Punkte für C.');
+  assert.equal(rescaleAdditiveRubric('1 Punkt für A, 1 Punkt für B, 1 Punkt für C.', 2), undefined);
+  assert.equal(additiveRubricPoints('3 Punkte: vollständig. 2 Punkte: teilweise. 0 Punkte: falsch.'), undefined);
+  const draft = { instructions: '', sections: [{ instructions: '', questions: [{
+    id: 'mismatch', prompt: 'Explain.', answer: 'An explanation.', points: 6, rubric: note, citations: [],
+  }] }] };
+  assert.deepEqual(readinessIssues(draft, { totalPoints: 6 }).map((issue) => issue.code), ['rubricPointsMismatch']);
+  assert.deepEqual(rubric({ kind: 'Ready', settings: { brief: { totalPoints: 6 } }, draft }).issues, [1]);
 });
 import { pdfStream } from './fixtures.mjs';
 import { extractText } from '../dist/api/apps/api/src/sources/extract-text.js';

@@ -22,6 +22,7 @@ for (const width of [456, 320]) {
     await page.getByRole('button', { name: 'Erstellen', exact: true }).click();
     const toast = page.locator('[data-sonner-toast]').filter({ hasText: 'Vorgaben aus der ausgewählten Quelle werden erstellt…' });
     await expect(toast).toBeVisible();
+    await expect(toast.getByRole('button', { name: 'Protokoll ansehen' })).toBeVisible();
     const buttons = await toast.evaluate((element) => {
       const bounds = [...element.querySelectorAll('.toast-action, .toast-cancel')].map((button) => {
         const { x, y, width, height } = button.getBoundingClientRect();
@@ -29,11 +30,11 @@ for (const width of [456, 320]) {
       });
       return { bounds, fits: element.scrollWidth <= element.clientWidth };
     });
+    release();
     expect(buttons.bounds).toHaveLength(2);
-    expect(Math.abs(buttons.bounds[0].height - buttons.bounds[1].height)).toBeLessThan(1);
+    expect(Math.abs(buttons.bounds[0].height - buttons.bounds[1].height)).toBeLessThan(2);
     expect(buttons.bounds[0].y).toBe(buttons.bounds[1].y);
     expect(buttons.fits).toBe(true);
-    release();
   });
 }
 

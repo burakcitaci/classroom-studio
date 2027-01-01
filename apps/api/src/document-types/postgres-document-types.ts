@@ -1,4 +1,4 @@
-import type { DocumentType, DocumentTypeInput } from '../../../../libs/contracts/src/index';
+import type { DocumentType, DocumentTypeInput, ModelRequest } from '../../../../libs/contracts/src/index';
 import { StudioStore, decode, encode, now } from '../persistence/studio-store';
 import type { DocumentTypeRepository, DocumentTypeUpdate } from './document-types.service';
 import type { CurriculumChunk } from './curriculum-suggestions';
@@ -49,6 +49,13 @@ export class PostgresDocumentTypes implements DocumentTypeRepository {
       `UPDATE document_type_guidance_runs SET stage = $2, duration = $3, usage = $4, guidance = $5, error = $6 WHERE id = $1`,
       id, outcome.stage, outcome.duration, outcome.usage ? encode(outcome.usage) : null,
       outcome.guidance ?? null, outcome.error ?? null,
+    );
+  }
+
+  async addGuidanceRequest(id: string, request: ModelRequest) {
+    await this.store.run(
+      `UPDATE document_type_guidance_runs SET model_requests = model_requests || $2::jsonb WHERE id = $1`,
+      id, encode([request]),
     );
   }
 

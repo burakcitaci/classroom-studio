@@ -154,49 +154,6 @@
           </ul>
         </section>
       }
-      @if (deliverable() !== 'student' && pendingPreviews.length) {
-        <div hlmCard
-          ><h2 i18n="@@ui_0967f88e485b">Question regeneration</h2>
-          @for (job of pendingPreviews; track job.id) {
-            <button
-              hlmBtn
-              variant="outline"
-              size="sm"
-              class="mt-2"
-              (click)="previewReplacement(job)"
-              >@switch (job.settings.taskEdit) {
-                @case ('wording') { <ng-container i18n="@@examPreviewWording">Preview task wording</ng-container> }
-                @case ('rubric') { <ng-container i18n="@@examPreviewRubric">Preview rubric fix</ng-container> }
-                @default { <ng-container i18n="@@ui_ff3f224a9426">Preview regenerated question</ng-container> }
-              }</button
-            >
-          }
-          @if (previewJob(); as job) {
-            <div class="note-form"
-              ><h3 i18n="@@ui_00e1ebf55cb1">Proposed replacement</h3><p>{{ job.preview?.prompt }}</p
-              ><p><strong i18n="@@ui_4b2a6a314956">Points</strong> {{ job.preview?.points }}</p>
-              <p><strong i18n="@@ui_a16a4eda7cb2">Answer</strong> {{ job.preview?.answer }}</p
-              ><p><strong i18n="@@ui_a6e081bd4fc6">Scoring</strong> {{ job.preview?.rubric }}</p>
-              @for (row of job.preview?.rubricRows ?? []; track $index) {
-                <p>{{ row.points }} {{ ui('pts') }} · {{ row.text }}</p>
-              }
-              <div class="button-row"
-                ><button hlmBtn variant="default" size="sm" [disabled]="vm.busy" (click)="replaceQuestion(job)"
-                  >@if (job.settings.taskEdit) {
-                    <ng-container i18n="@@examApplyTaskEdit">Apply task edit</ng-container>
-                  } @else {
-                    <ng-container i18n="@@ui_03aa2f263b0f">Replace question</ng-container>
-                  }</button
-                >
-                <button hlmBtn variant="outline" size="sm" [disabled]="rejectingPreview() || vm.busy"
-                  (click)="rejectReplacement(job)" i18n="@@examRejectQuestionProposal"
-                  >Reject</button
-                ></div
-              >
-            </div>
-          }
-        </div>
-      }
       @for (section of visibleSections; track section.id; let sectionIndex = $index) {
         <section hlmCard class="exam-section-card">
           <div class="section-head">
@@ -257,6 +214,48 @@
                 [deliverable]="deliverable()" [dragLabel]="copy.drag"
                 (reordered)="move(section, index, $event)"
                 (moved)="moveTo(section, question, $event)" (removed)="removeQuestion(section, index)" />
+              @if (deliverable() !== 'student') {
+                @for (job of pendingPreviews; track job.id) {
+                  @if (job.settings.questionId === question.id) {
+                    <div hlmCard class="p-3">
+                      <button hlmBtn variant="outline" size="sm" type="button" (click)="previewReplacement(job)">
+                        @switch (job.settings.taskEdit) {
+                          @case ('wording') { <ng-container i18n="@@examPreviewWording">Preview task wording</ng-container> }
+                          @case ('rubric') { <ng-container i18n="@@examPreviewRubric">Preview rubric fix</ng-container> }
+                          @default { <ng-container i18n="@@ui_ff3f224a9426">Preview regenerated question</ng-container> }
+                        }
+                      </button>
+                      @if (previewJob(); as detail) {
+                        @if (detail.id === job.id) {
+                          <div class="note-form">
+                            <h3 i18n="@@ui_00e1ebf55cb1">Proposed replacement</h3>
+                            <p>{{ detail.preview?.prompt }}</p>
+                            <p><strong i18n="@@ui_4b2a6a314956">Points</strong> {{ detail.preview?.points }}</p>
+                            <p><strong i18n="@@ui_a16a4eda7cb2">Answer</strong> {{ detail.preview?.answer }}</p>
+                            @if (detail.preview; as proposal) {
+                              <p><strong i18n="@@ui_a6e081bd4fc6">Scoring</strong> {{ score(proposal) }}</p>
+                            }
+                            @for (row of detail.preview?.rubricRows ?? []; track $index) {
+                              <p>{{ row.points }} {{ ui('pts') }} · {{ row.text }}</p>
+                            }
+                            <div class="button-row">
+                              <button hlmBtn variant="default" size="sm" [disabled]="vm.busy" (click)="replaceQuestion(detail)">
+                                @if (detail.settings.taskEdit) {
+                                  <ng-container i18n="@@examApplyTaskEdit">Apply task edit</ng-container>
+                                } @else {
+                                  <ng-container i18n="@@ui_03aa2f263b0f">Replace question</ng-container>
+                                }
+                              </button>
+                              <button hlmBtn variant="outline" size="sm" [disabled]="rejectingPreview() || vm.busy"
+                                (click)="rejectReplacement(detail)" i18n="@@examRejectQuestionProposal">Reject</button>
+                            </div>
+                          </div>
+                        }
+                      }
+                    </div>
+                  }
+                }
+              }
             }
           </div>
           <button hlmBtn variant="outline" size="sm" class="mt-3" (click)="addQuestion(section)"

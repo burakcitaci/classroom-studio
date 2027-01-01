@@ -115,23 +115,7 @@
               i18n="@@questionCardEditAnswer">Edit answer</button>
           }
         </div>
-        @if (answerRows.length) {
-          <div class="question-answer-lines mt-1 grid gap-1">
-            @for (row of answerRows; track $index; let rowIndex = $index) {
-              <div class="question-answer-line flex flex-wrap items-start gap-2 rounded-md border border-border bg-card p-2 text-xs"><strong class="whitespace-nowrap text-primary">{{ row.points }} {{ ui('pts') }}</strong>
-                @if (answerEditing()) {
-                  <textarea hlmTextarea class="min-w-0 flex-1" rows="2" maxlength="3500" [ngModel]="row.text"
-                    (ngModelChange)="changeAnswerRow(rowIndex, $event)"></textarea>
-                } @else { <span class="min-w-0 flex-1">{{ row.text }}</span> }
-                @if (row.citation; as citation) {
-                  @for (source of assessment().evidence; track source.id) {
-                  @if (source.id === citation) { <small class="whitespace-nowrap text-muted-foreground">{{ sourceLabel(source) }} · <ng-container i18n="@@questionCardPassageAbbr">Pass.</ng-container> {{ source.ordinal + 1 }}</small> }
-                  }
-                }
-              </div>
-            }
-          </div>
-        } @else if (edited.answer.trim()) {
+        @if (edited.answer.trim()) {
           <div class="question-answer-lines mt-1 grid gap-1">
             <div class="question-answer-line flex flex-wrap items-start gap-2 rounded-md border border-border bg-card p-2 text-xs"><strong class="whitespace-nowrap text-primary">{{ edited.points }} {{ ui('pts') }}</strong>
               <span class="min-w-0 flex-1">{{ edited.answer }}</span>
@@ -144,6 +128,30 @@
             [ngModel]="edited.answer" (ngModelChange)="changeField('answer', $event)"></textarea>
         }
       </div>
+      @if (scoringRows.length) {
+        <div class="question-card-scoring-rows">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span i18n="@@questionCardScoringCriteria">Scoring criteria</span>
+            <button hlmBtn type="button" variant="link" size="sm" (click)="scoringEditing.set(!scoringEditing())"
+              i18n="@@questionCardEditCriteria">Edit criteria</button>
+          </div>
+          <div class="mt-1 grid gap-1">
+            @for (row of scoringRows; track $index; let rowIndex = $index) {
+              <div class="question-scoring-line flex flex-wrap items-start gap-2 rounded-md border border-border bg-card p-2 text-xs"><strong class="whitespace-nowrap text-primary">{{ row.points }} {{ ui('pts') }}</strong>
+                @if (scoringEditing()) {
+                  <textarea hlmTextarea class="min-w-0 flex-1" rows="2" maxlength="3500" [ngModel]="row.text"
+                    (ngModelChange)="changeScoringRow(rowIndex, $event)"></textarea>
+                } @else { <span class="min-w-0 flex-1">{{ row.text }}</span> }
+                @if (row.citation; as citation) {
+                  @for (source of assessment().evidence; track source.id) {
+                  @if (source.id === citation) { <small class="whitespace-nowrap text-muted-foreground">{{ sourceLabel(source) }} · <ng-container i18n="@@questionCardPassageAbbr">Pass.</ng-container> {{ source.ordinal + 1 }}</small> }
+                  }
+                }
+              </div>
+            }
+          </div>
+        </div>
+      }
       <label hlmField class="text-xs"><ng-container i18n="@@questionCardScoringNote">Scoring note</ng-container>
         <textarea hlmTextarea class="min-h-16" [id]="'missingScoring-' + question().id" rows="2" maxlength="3500"
           [ngModel]="score(edited)" (ngModelChange)="changeField('rubric', $event)"></textarea>

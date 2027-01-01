@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { assessmentSchema, examQualityCheck, examStudentInstructions, scoringGuidance, type Assessment } from '../../../../../libs/contracts/src/index';
+import { additiveRubricPoints, assessmentSchema, examQualityCheck, examStudentInstructions, scoringGuidance, type Assessment } from '../../../../../libs/contracts/src/index';
 import type { GenerationContext } from '../generation-provider';
 import { modelAssessmentSchema, type ModelAssessment } from './assessment-output-schema';
 import { afbAreas, assessmentRequirements, atlasPlaceholder } from './assessment-requirements';
@@ -168,6 +168,12 @@ export function draftIssue(output: ModelAssessment, context: GenerationContext) 
     question.rubricRows.reduce((sum, row) => sum + row.points, 0) !== question.points
   ))) {
     issues.push('The rubric row points must add up to the points assigned to their task.');
+  }
+  if (requireKey && questions.some((question) => {
+    const awarded = additiveRubricPoints(question.rubric);
+    return awarded !== undefined && awarded !== question.points;
+  })) {
+    issues.push('The explicit scoring guidance points must add up to the points assigned to their task.');
   }
   const references = context.referenceText ?? context.format.map((item) => item.text);
   if (context.settings.taskEdit !== 'rubric' && references.length && context.settings.brief.documentType?.audience !== 'teacher') {

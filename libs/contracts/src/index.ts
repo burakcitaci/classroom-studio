@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { additiveRubricPoints } from './scoring-guidance';
 import { briefSchema, warningLengthLimit, type Brief } from './brief';
 import type { DocumentContext } from './document-summary';
 import { roles, sourceLimit, type Source } from './sources';
@@ -301,7 +302,9 @@ export function readinessIssues(draft: Assessment, brief: Brief, teacherKey = tr
   questions.forEach((question, index) => {
     if (teacherKey && (brief.documentType?.audience === 'teacher' || question.points > 0)) {
       const location = { questionId: question.id, question: index + 1 };
-      if (question.rubricRows?.length && question.rubricRows.reduce((sum, row) => sum + row.points, 0) !== question.points) {
+      const awarded = additiveRubricPoints(question.rubric);
+      if ((question.rubricRows?.length && question.rubricRows.reduce((sum, row) => sum + row.points, 0) !== question.points) ||
+          (awarded !== undefined && awarded !== question.points)) {
         issues.push({ code: 'rubricPointsMismatch', ...location });
       }
       if (!question.answer.trim()) issues.push({ code: 'missingAnswer', ...location });

@@ -1,3 +1,5 @@
+import type { ModelRequest } from '../../../../libs/contracts/src/index';
+
 export interface DocumentTypeGuidancePassage {
   ordinal: number;
   text: string;
@@ -13,6 +15,7 @@ export interface DocumentTypeGuidanceModel {
     model?: string,
     seed?: number,
     onUsage?: (usage: { input?: number; output?: number }) => void,
+    onRequest?: (request: ModelRequest) => Promise<void>,
   ): Promise<string>;
 }
 

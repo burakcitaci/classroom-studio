@@ -17,6 +17,7 @@ import {
   renumberTaskWarning,
   warningTaskNumber,
   totalPoints,
+  scoringGuidance,
   type Assessment,
   type Job,
   type JobSummary,
@@ -52,6 +53,7 @@ type Section = Assessment['sections'][number];
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AssessmentEditor {
+  protected readonly score = scoringGuidance;
   protected readonly ui = ui;
   private readonly workspace = inject(WorkspaceStore);
   private readonly sanitizer = inject(DomSanitizer);

@@ -1124,10 +1124,15 @@ test('document-type guidance is generated from a ready source without saving the
   assert.equal(typeof run.parameters.seed, 'number');
   assert.equal(run.guidance, suggestion.guidance);
   assert.equal('text' in run, false);
+  assert.equal('modelRequests' in run, false);
+  assert.deepEqual(await client.json('/audit/' + run.id), { id: run.id, modelRequests: [] });
   assert.equal((await client.json('/audit?query=' + encodeURIComponent(title) + '&stage=succeeded')).total, 1);
+  assert.equal((await client.json('/audit?query=' + encodeURIComponent(title) + '&activityKind=documentTypeGuidance')).total, 1);
+  assert.equal((await client.json('/audit?query=' + encodeURIComponent(title) + '&activityKind=assessment')).total, 0);
   const second = apiClient('http://127.0.0.1:' + port);
   await second.authenticate();
   assert.equal((await second.json('/audit?query=' + encodeURIComponent(title))).total, 0);
+  assert.equal((await second.send('/audit/' + run.id)).status, 404);
   assert.equal((await second.send('/audit/' + run.id, { method: 'DELETE' })).status, 409);
   assert.equal((await client.send('/audit/' + run.id, { method: 'DELETE' })).status, 204);
   assert.equal((await client.json('/audit?query=' + encodeURIComponent(title))).total, 0);
