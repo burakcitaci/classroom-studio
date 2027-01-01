@@ -83,6 +83,12 @@ export class AssessmentEditor {
   protected get vm() {
     return this.workspace.view;
   }
+  protected get canSaveVersion() {
+    const latest = this.vm.revisions[0];
+    return this.vm.hasEditorEdits || !latest ||
+      JSON.stringify(this.vm.draft) !== JSON.stringify(latest.draft) ||
+      JSON.stringify(this.vm.settings) !== JSON.stringify(latest.settings);
+  }
   protected readonly points = totalPoints;
   protected readonly copy = designCopy;
   protected readonly showRail = signal(false);

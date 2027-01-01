@@ -106,12 +106,15 @@ export class DocumentChanges {
           throw new ApplicationError('invalid', message, { message, issues });
         }
       }
-      const previous = kind === 'Ready' ? await this.store.latestSnapshot(id) : undefined;
-      if (kind === 'Ready' && previous &&
+      const previous = await this.store.latestSnapshot(id);
+      if (previous &&
         isDeepStrictEqual(previous.draft, current.draft) && isDeepStrictEqual(previous.settings, current.settings)) {
-        await this.store.markSnapshotReady(id, previous.id);
-        await this.store.markReady(id);
-        return { ...previous, kind: 'Ready' as const };
+        if (kind === 'Ready') {
+          await this.store.markSnapshotReady(id, previous.id);
+          await this.store.markReady(id);
+          return { ...previous, kind: 'Ready' as const };
+        }
+        return previous;
       }
       const revision = await this.store.addSnapshot(id, kind, current.draft, current.settings, undefined, 'minor');
       if (kind === 'Ready') await this.store.markReady(id);

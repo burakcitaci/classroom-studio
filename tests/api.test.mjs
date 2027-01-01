@@ -1225,7 +1225,10 @@ test('saving a plan or draft advances the minor version and generating a new dra
   };
   let doc = await client.update(created, { settings, draft });
   const save = () => client.json(path + '/versions', { method: 'POST', body: { edit: doc.edit, kind: 'Teacher' } });
-  assert.equal((await save()).versionLabel, '1');
+  const firstVersion = await save();
+  assert.equal(firstVersion.versionLabel, '1');
+  assert.equal((await save()).id, firstVersion.id);
+  assert.deepEqual((await client.json(path + '/versions')).map(row => row.versionLabel), ['1']);
   const updatedSettings = { ...settings, brief: { ...settings.brief, brief: 'Create a quiz about map skills.' } };
   const savePlan = () => client.json(path, {
     method: 'PATCH',
@@ -1256,5 +1259,8 @@ test('saving a plan or draft advances the minor version and generating a new dra
   assert.equal((await client.terminal(doc.id, generation)).stage, 'succeeded');
   const versions = await client.json(path + '/versions');
   assert.deepEqual(versions.map(row => row.versionLabel), ['2', '1.2', '1.1', '1']);
+  doc = await client.doc(doc.id);
+  assert.equal((await save()).id, versions[0].id);
+  assert.deepEqual((await client.json(path + '/versions')).map(row => row.versionLabel), ['2', '1.2', '1.1', '1']);
   assert.equal(versions[2].draft.sections[0].questions[0].prompt, 'Name a cardinal direction.');
 });

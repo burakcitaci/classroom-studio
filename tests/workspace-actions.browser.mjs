@@ -215,8 +215,10 @@ test('review notes stay visible, draft saving is allowed and readiness points to
   await expect(page.getByLabel('Task stem for students (Aufgabenstellung)')).toBeVisible();
   await expect(page.locator('.question-card-key').getByText('Expected answers')).toBeVisible();
   expect(await (await page.request.get('/api/documents/' + created.id + '/versions')).json()).toEqual([]);
+  await expect(page.getByRole('button', { name: 'Save version', exact: true })).toBeEnabled();
   await page.getByRole('button', { name: 'Save version', exact: true }).click();
   await expect(page.getByText('Version 1 saved.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save version', exact: true })).toBeDisabled();
   await notes.getByLabel(/Acknowledge checks/).check();
   await page.getByRole('button', { name: 'Approve exam', exact: true }).click();
   await expect(page.getByText('Version 1 is ready.', { exact: true })).toBeVisible();

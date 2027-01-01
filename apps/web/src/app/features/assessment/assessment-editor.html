@@ -88,7 +88,8 @@
             }
           </div>
           <div class="button-row editor-snapshot-actions">
-            <button hlmBtn type="button" variant="outline" size="sm" (click)="vm.saveVersion('Teacher')" [disabled]="vm.busy">
+            <button hlmBtn type="button" variant="outline" size="sm" (click)="vm.saveVersion('Teacher')"
+              [disabled]="vm.busy || !canSaveVersion">
               <studio-icon name="history" />
               <ng-container i18n="@@ui_80cb5875f9de">Save version</ng-container>
             </button>
